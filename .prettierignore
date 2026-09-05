@@ -1,0 +1,10 @@
+.expo/
+android/
+ios/
+node_modules/
+dist/
+coverage/
+*.db
+assets/sounds/
+locales/
+patches/

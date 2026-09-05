@@ -1,0 +1,775 @@
+import { useEffect, useRef, useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image } from "expo-image";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  Edit3,
+  ExternalLink,
+  FileText,
+  MapPinned,
+  MoreVertical,
+  NotebookPen,
+  Phone,
+  Send,
+  Tag,
+  Trash,
+  X,
+} from "lucide-react-native";
+import { Button } from "../components/ui/Button";
+import { IconButton } from "../components/ui/IconButton";
+import { InputField } from "../components/ui/InputField";
+import { RatingStars } from "../components/ui/RatingStars";
+import { WhatsAppIcon } from "../components/ui/WhatsAppIcon";
+import { MixedLanguageText } from "../components/ui/MixedLanguageText";
+import { getCategoryBilingualLabel, getCategoryDisplayLabel } from "../services/categoryLabels";
+import { openLocationInMaps } from "../services/location";
+import { openTelUrl, openWhatsAppNumber } from "../services/linking";
+import { sharePlace } from "../services/backup";
+import { getPlaceDirectoryCategoryTerms, getPlaceDirectoryTagTerms, getPlaceDisplayName } from "../services/placeLabels";
+import { canUseWhatsAppNumber, formatPhoneNumberForDisplay, getPlacePhoneNumbers } from "../services/placePhones";
+import { usePlacesStore } from "../store/placesStore";
+import { useTheme } from "../theme";
+import { RootStackParamList } from "../navigation/AppNavigator";
+
+type Props = NativeStackScreenProps<RootStackParamList, "PlaceDetails">;
+
+export function PlaceDetailsScreen({ route, navigation }: Props) {
+  const { t, i18n } = useTranslation();
+  const { colors, typography, spacing, radius, elevation } = useTheme();
+  const { width } = useWindowDimensions();
+  const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
+  const contentWidth = Math.max(0, width - spacing.md * 2);
+  const heroHeight = Math.min(238, Math.max(184, contentWidth * 0.5));
+  const snapshotPlace = usePlacesStore((state) => state.getPlace(route.params.placeId));
+  const getPlaceAsync = usePlacesStore((state) => state.getPlaceAsync);
+  const updatePlacePrivateFields = usePlacesStore((state) => state.updatePlacePrivateFields);
+  const deletePlace = usePlacesStore((state) => state.deletePlace);
+  const [loadedPlace, setLoadedPlace] = useState(snapshotPlace);
+  const place = snapshotPlace ?? loadedPlace;
+  const [ratingQuality, setRatingQuality] = useState<number | undefined>(place?.ratingQuality ?? place?.personalRating);
+  const [ratingPrice, setRatingPrice] = useState<number | undefined>(place?.ratingPrice ?? place?.personalRating);
+  const [note, setNote] = useState(place?.personalNote ?? "");
+  const [publicNote, setPublicNote] = useState(place?.publicNote ?? "");
+  const [showClosedWarning, setShowClosedWarning] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [previewPhotoUri, setPreviewPhotoUri] = useState<string | undefined>();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isNotesOpen, setIsNotesOpen] = useState(false);
+  const privateSaveTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    if (snapshotPlace) {
+      return;
+    }
+    let cancelled = false;
+    getPlaceAsync(route.params.placeId)
+      .then((nextPlace) => {
+        if (!cancelled) {
+          setLoadedPlace(nextPlace);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [getPlaceAsync, route.params.placeId, snapshotPlace]);
+
+  useEffect(() => {
+    if (!place) {
+      return;
+    }
+    setRatingQuality(place.ratingQuality ?? place.personalRating);
+    setRatingPrice(place.ratingPrice ?? place.personalRating);
+    setNote(place.personalNote ?? "");
+    setPublicNote(place.publicNote ?? "");
+    // Reset local drafts only when changing places; same-place store updates must not overwrite unsaved edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place?.id]);
+
+  if (!place) {
+    return (
+      <SafeAreaView style={[styles.screen, { backgroundColor: colors.background, padding: spacing.md }]}>
+        <Text style={{ color: colors.textMuted, fontFamily: font.regular }}>{t("common.empty")}</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const persistPrivateFields = (nextQuality = ratingQuality, nextPrice = ratingPrice, nextNote = note, nextPublicNote = publicNote) => {
+    try {
+      updatePlacePrivateFields(place.id, {
+        ratingQuality: normalizeRating(nextQuality),
+        ratingPrice: normalizeRating(nextPrice),
+        personalNote: nextNote,
+        publicNote: nextPublicNote,
+      });
+    } catch {
+      // Keep rating taps responsive even if a local persistence write fails.
+    }
+  };
+  const savePrivateFields = (nextQuality = ratingQuality, nextPrice = ratingPrice, nextNote = note, nextPublicNote = publicNote) => {
+    if (privateSaveTimeout.current) {
+      clearTimeout(privateSaveTimeout.current);
+    }
+    privateSaveTimeout.current = setTimeout(() => {
+      persistPrivateFields(nextQuality, nextPrice, nextNote, nextPublicNote);
+    }, 220);
+  };
+  const saveNotes = () => {
+    if (privateSaveTimeout.current) {
+      clearTimeout(privateSaveTimeout.current);
+    }
+    persistPrivateFields(ratingQuality, ratingPrice, note, publicNote);
+    setIsNotesOpen(false);
+  };
+  const isOpen = getOpenState(place.workingHours?.open, place.workingHours?.close);
+  const hasWorkingHours = Boolean(place.workingHours?.open && place.workingHours?.close);
+  const shouldWarnClosed = hasWorkingHours && !isOpen;
+  const title = getPlaceDisplayName(place, t("directory.unnamedPlace"));
+  const categoryLabels = getPlaceBilingualCategoryLabels(place, 20);
+  const tagLabels = getPlaceBilingualTagLabels(place, 20);
+  const phoneNumbers = getPlacePhoneNumbers(place);
+  const phoneCountryCode = place.location.countryCode;
+  const menuPhotos = place.menuPhotos ?? [];
+
+  const openMaps = () => {
+    if (shouldWarnClosed && !showClosedWarning) {
+      setShowClosedWarning(true);
+      return;
+    }
+    void openLocationInMaps(place.location);
+  };
+
+  const share = async () => {
+    setSharing(true);
+    try {
+      await sharePlace(place);
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const showOnAppMap = () => {
+    navigation.navigate("Tabs", {
+      screen: "MapTab",
+      params: {
+        focusPlaceId: place.id,
+        focusRequest: Date.now(),
+      },
+    });
+  };
+
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.md }]}>
+        <View style={[styles.detailTopBar, { width: contentWidth, gap: spacing.md }]}>
+          <IconButton
+            accessibilityLabel="Back"
+            icon={<ChevronLeft size={26} />}
+            onPress={() => navigation.goBack()}
+            size={56}
+            radius={22}
+          />
+          <MixedLanguageText
+            numberOfLines={2}
+            weight="bold"
+            style={{ color: colors.text, fontSize: typography.size.xl, flex: 1, textAlign: "center" }}
+          >
+            {title}
+          </MixedLanguageText>
+          <IconButton
+            accessibilityLabel={t("common.details")}
+            icon={<MoreVertical size={24} />}
+            onPress={() => setIsMenuOpen(true)}
+            size={56}
+            radius={22}
+            tone="ghost"
+          />
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ width: contentWidth }}
+          contentContainerStyle={{ gap: spacing.sm }}
+        >
+          {place.photos.map((uri) => (
+            <Pressable key={uri} onPress={() => setPreviewPhotoUri(uri)}>
+              <Image
+                source={{ uri }}
+                style={[styles.heroImage, { width: contentWidth, height: heroHeight, borderRadius: radius.lg }]}
+                transition={200}
+              />
+            </Pressable>
+          ))}
+        </ScrollView>
+        {showClosedWarning ? (
+          <View
+            style={[
+              styles.warning,
+              {
+                backgroundColor: colors.warningSoft,
+                borderColor: colors.warning,
+                borderRadius: radius.lg,
+                padding: spacing.md,
+                gap: spacing.sm,
+                shadowColor: colors.shadow,
+              },
+              elevation.soft,
+            ]}
+          >
+            <View style={[styles.warningTitle, { gap: spacing.sm }]}>
+              <AlertTriangle size={18} color={colors.warning} />
+              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md }}>
+                {t("details.closedWarningTitle")}
+              </Text>
+            </View>
+            <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm }}>
+              {t("details.closedWarningBody")}
+            </Text>
+            <Button title={t("details.openAnyway")} onPress={() => openLocationInMaps(place.location)} variant="secondary" />
+          </View>
+        ) : null}
+        <View style={[styles.chips, { width: contentWidth, gap: spacing.sm }]}>
+          {categoryLabels.map((category) => (
+            <View
+              key={`category-${category}`}
+              style={[
+                styles.categoryPill,
+                { backgroundColor: colors.categorySoft, borderColor: colors.categoryBorder, borderRadius: radius.lg },
+              ]}
+            >
+              <FileText size={15} color={colors.category} />
+              <MixedLanguageText
+                numberOfLines={2}
+                weight="semiBold"
+                style={[
+                  styles.categoryPillText,
+                  { color: colors.category, fontSize: typography.size.xs, lineHeight: typography.size.xs + 4 },
+                ]}
+              >
+                {category}
+              </MixedLanguageText>
+            </View>
+          ))}
+          {tagLabels.map((tag) => (
+            <View
+              key={`tag-${tag}`}
+              style={[styles.categoryPill, { backgroundColor: colors.tagSoft, borderColor: colors.tagBorder, borderRadius: radius.lg }]}
+            >
+              <Tag size={15} color={colors.tag} />
+              <MixedLanguageText
+                numberOfLines={2}
+                weight="semiBold"
+                style={[styles.categoryPillText, { color: colors.tag, fontSize: typography.size.xs, lineHeight: typography.size.xs + 4 }]}
+              >
+                {tag}
+              </MixedLanguageText>
+            </View>
+          ))}
+        </View>
+        <View style={[styles.actionWrap, { width: contentWidth, gap: spacing.sm }]}>
+          {phoneNumbers.map((phoneNumber) => {
+            const displayNumber = formatPhoneNumberForDisplay(phoneNumber, phoneCountryCode);
+            const showWhatsApp = canUseWhatsAppNumber(phoneNumber, phoneCountryCode);
+            return (
+              <View key={phoneNumber} style={styles.phoneRowShell}>
+                <View
+                  style={[
+                    styles.phoneActionRow,
+                    {
+                      backgroundColor: colors.surfaceGlass,
+                      borderColor: colors.glassBorder,
+                      borderRadius: radius.lg,
+                      gap: spacing.sm,
+                      padding: spacing.xs,
+                      shadowColor: colors.shadow,
+                    },
+                    elevation.soft,
+                  ]}
+                >
+                  <Phone size={20} color={colors.primary} />
+                  <Text style={{ color: colors.text, fontFamily: font.medium, fontSize: typography.size.sm, flex: 1 }}>
+                    {displayNumber}
+                  </Text>
+                  <IconButton
+                    accessibilityLabel={t("details.callNumber", { number: displayNumber })}
+                    hitSlop={6}
+                    icon={<Phone size={18} />}
+                    onPress={() => openTelUrl(displayNumber)}
+                    size={44}
+                    radius={radius.md}
+                  />
+                  {showWhatsApp ? (
+                    <IconButton
+                      accessibilityLabel={t("details.whatsAppNumber", { number: displayNumber })}
+                      hitSlop={6}
+                      icon={<WhatsAppIcon size={20} />}
+                      onPress={() => openWhatsAppNumber(phoneNumber, phoneCountryCode)}
+                      size={44}
+                      radius={radius.md}
+                      tone="success"
+                    />
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+        {menuPhotos.length ? (
+          <View style={{ width: contentWidth, gap: spacing.sm }}>
+            <View style={[styles.sectionTitle, { gap: spacing.sm }]}>
+              <FileText size={18} color={colors.text} />
+              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md }}>{t("add.menuPriceList")}</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+              {menuPhotos.map((uri) => (
+                <Pressable key={uri} onPress={() => setPreviewPhotoUri(uri)}>
+                  <Image source={{ uri }} style={[styles.menuImage, { borderRadius: radius.lg }]} transition={200} />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+        {place.workingHours?.open || place.workingHours?.close ? (
+          <Text style={{ color: isOpen ? colors.success : colors.warning, fontFamily: font.semiBold, fontSize: typography.size.md }}>
+            {isOpen ? t("common.open") : t("common.closed")} · {place.workingHours.open} - {place.workingHours.close}
+          </Text>
+        ) : null}
+        <View style={[styles.ratingPanel, { width: contentWidth, gap: spacing.sm }]}>
+          <View
+            style={[
+              styles.ratingCard,
+              {
+                backgroundColor: colors.surfaceGlass,
+                borderColor: colors.glassBorder,
+                borderRadius: radius.lg,
+                padding: spacing.sm,
+                shadowColor: colors.shadow,
+              },
+              elevation.soft,
+            ]}
+          >
+            <View style={styles.ratingHeader}>
+              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.sm, flex: 1 }}>
+                {t("details.ratingQuality")}
+              </Text>
+              {ratingQuality !== undefined ? (
+                <IconButton
+                  accessibilityLabel={t("details.clearRating")}
+                  hitSlop={8}
+                  icon={<X size={13} />}
+                  onPress={() => {
+                    setRatingQuality(undefined);
+                    savePrivateFields(undefined, ratingPrice, note);
+                  }}
+                  size={22}
+                  radius={radius.pill}
+                  tone="ghost"
+                />
+              ) : null}
+            </View>
+            <RatingStars
+              size={19}
+              touchSize={32}
+              value={ratingQuality}
+              onChange={(value) => {
+                const nextValue = normalizeRating(value);
+                setRatingQuality(nextValue);
+                savePrivateFields(nextValue, ratingPrice, note);
+              }}
+            />
+          </View>
+          <View
+            style={[
+              styles.ratingCard,
+              {
+                backgroundColor: colors.surfaceGlass,
+                borderColor: colors.glassBorder,
+                borderRadius: radius.lg,
+                padding: spacing.sm,
+                shadowColor: colors.shadow,
+              },
+              elevation.soft,
+            ]}
+          >
+            <View style={styles.ratingHeader}>
+              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.sm, flex: 1 }}>
+                {t("details.ratingPrice")}
+              </Text>
+              {ratingPrice !== undefined ? (
+                <IconButton
+                  accessibilityLabel={t("details.clearRating")}
+                  hitSlop={8}
+                  icon={<X size={13} />}
+                  onPress={() => {
+                    setRatingPrice(undefined);
+                    savePrivateFields(ratingQuality, undefined, note);
+                  }}
+                  size={22}
+                  radius={radius.pill}
+                  tone="ghost"
+                />
+              ) : null}
+            </View>
+            <RatingStars
+              size={19}
+              touchSize={32}
+              value={ratingPrice}
+              onChange={(value) => {
+                const nextValue = normalizeRating(value);
+                setRatingPrice(nextValue);
+                savePrivateFields(ratingQuality, nextValue, note);
+              }}
+            />
+          </View>
+        </View>
+        <View style={[styles.bottomActions, { width: contentWidth, gap: spacing.sm }]}>
+          <Button
+            title={t("details.showOnAppMap")}
+            onPress={showOnAppMap}
+            variant="secondary"
+            icon={<MapPinned size={18} color={colors.primary} />}
+            style={styles.halfActionButton}
+          />
+          <Button
+            title={t("details.openMaps")}
+            onPress={openMaps}
+            icon={<ExternalLink size={18} color={colors.primary} />}
+            style={styles.halfActionButton}
+          />
+        </View>
+      </ScrollView>
+      <Modal visible={isMenuOpen} transparent animationType="fade" onRequestClose={() => setIsMenuOpen(false)}>
+        <View style={styles.menuOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsMenuOpen(false)} />
+          <View
+            style={[
+              styles.overflowMenu,
+              {
+                backgroundColor: colors.surfaceGlassStrong,
+                borderColor: colors.glassBorder,
+                borderRadius: radius.lg,
+                shadowColor: colors.shadow,
+              },
+              elevation.raised,
+            ]}
+          >
+            <Button
+              title={t("details.notes")}
+              onPress={() => {
+                setIsMenuOpen(false);
+                setIsNotesOpen(true);
+              }}
+              variant="ghost"
+              icon={<NotebookPen size={18} color={colors.primary} />}
+              style={styles.menuActionButton}
+            />
+            <Button
+              title={t("details.shareWhatsApp")}
+              onPress={share}
+              variant="secondary"
+              loading={sharing}
+              icon={<Send size={18} color={colors.secondary} />}
+              style={styles.menuActionButton}
+            />
+            <Button
+              title={t("common.edit")}
+              onPress={() => {
+                setIsMenuOpen(false);
+                navigation.navigate("Tabs", { screen: "AddPlace", params: { placeId: place.id, returnTo: route.params.returnTo } });
+              }}
+              variant="ghost"
+              icon={<Edit3 size={18} color={colors.primary} />}
+              style={styles.menuActionButton}
+            />
+            <Button
+              title={t("common.delete")}
+              onPress={() => {
+                setIsMenuOpen(false);
+                deletePlace(place.id);
+                navigation.goBack();
+              }}
+              variant="danger"
+              icon={<Trash size={18} color={colors.danger} />}
+              style={styles.menuActionButton}
+            />
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={isNotesOpen} transparent animationType="fade" onRequestClose={() => setIsNotesOpen(false)}>
+        <View style={[styles.notesOverlay, { backgroundColor: colors.overlayStrong }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsNotesOpen(false)} />
+          <View
+            style={[
+              styles.notesPanel,
+              {
+                backgroundColor: colors.surfaceGlassStrong,
+                borderColor: colors.glassBorder,
+                borderRadius: radius.lg,
+                shadowColor: colors.shadow,
+              },
+              elevation.raised,
+            ]}
+          >
+            <View style={styles.notesHeader}>
+              <Text style={{ color: colors.text, fontFamily: font.bold, fontSize: typography.size.lg }}>{t("details.notes")}</Text>
+              <IconButton
+                accessibilityLabel={t("common.cancel")}
+                hitSlop={8}
+                icon={<X size={20} />}
+                onPress={() => setIsNotesOpen(false)}
+                size={38}
+                radius={radius.md}
+                tone="ghost"
+              />
+            </View>
+            <InputField
+              value={note}
+              onChangeText={setNote}
+              placeholder={t("details.privateNote")}
+              multiline
+              wrapperStyle={styles.noteEditorField}
+            />
+            <InputField
+              value={publicNote}
+              onChangeText={setPublicNote}
+              placeholder={t("details.publicNote")}
+              multiline
+              wrapperStyle={styles.noteEditorField}
+            />
+            <Button title={t("common.save")} onPress={saveNotes} style={styles.menuActionButton} />
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={Boolean(previewPhotoUri)} transparent animationType="fade" onRequestClose={() => setPreviewPhotoUri(undefined)}>
+        <View style={[styles.previewOverlay, { backgroundColor: colors.overlayStrong }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewPhotoUri(undefined)} />
+          {previewPhotoUri ? <Image source={{ uri: previewPhotoUri }} resizeMode="contain" style={styles.previewImage} /> : null}
+          <IconButton
+            accessibilityLabel={t("common.cancel")}
+            icon={<X size={24} />}
+            onPress={() => setPreviewPhotoUri(undefined)}
+            size={48}
+            radius={24}
+            style={styles.previewCloseButton}
+            tone="ghost"
+          />
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+function getOpenState(open?: string, close?: string) {
+  if (!open || !close) {
+    return false;
+  }
+  const [openHour, openMinute] = open.split(":").map(Number);
+  const [closeHour, closeMinute] = close.split(":").map(Number);
+  if ([openHour, openMinute, closeHour, closeMinute].some(Number.isNaN)) {
+    return false;
+  }
+  const now = new Date();
+  const current = now.getHours() * 60 + now.getMinutes();
+  return current >= openHour * 60 + openMinute && current <= closeHour * 60 + closeMinute;
+}
+
+function normalizeRating(value?: number) {
+  if (value === undefined || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return Math.min(5, Math.max(0, Math.round(value * 2) / 2));
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  content: {
+    paddingBottom: 80,
+    alignItems: "center",
+  },
+  detailTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  heroImage: {
+    overflow: "hidden",
+  },
+  menuImage: {
+    width: 220,
+    height: 300,
+  },
+  actionWrap: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  bottomActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  compactActionButton: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+  },
+  bottomActionButton: {
+    minWidth: 132,
+    flexGrow: 1,
+    flexShrink: 1,
+  },
+  fullActionButton: {
+    width: "100%",
+  },
+  halfActionButton: {
+    flexBasis: "48%",
+    flexGrow: 1,
+    minWidth: 0,
+  },
+  phoneActionRow: {
+    width: "100%",
+    minHeight: 50,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+  },
+  phoneRowShell: {
+    position: "relative",
+  },
+
+  categoryPill: {
+    minHeight: 32,
+    minWidth: 0,
+    maxWidth: "100%",
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 1,
+    alignSelf: "flex-start",
+  },
+  categoryPillText: {
+    flexShrink: 1,
+  },
+  sectionTitle: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  warning: {
+    borderWidth: 1,
+  },
+  ratingPanel: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  ratingCard: {
+    flex: 1,
+    minWidth: 0,
+    borderWidth: 1,
+    gap: 7,
+    alignItems: "center",
+    minHeight: 86,
+    position: "relative",
+  },
+
+  ratingHeader: {
+    width: "100%",
+    minHeight: 22,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+
+  ratingColumn: {
+    flex: 1,
+    gap: 10,
+  },
+  ratingDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
+  },
+  warningTitle: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  previewOverlay: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewImage: {
+    width: "96%",
+    height: "82%",
+  },
+  previewCloseButton: {
+    position: "absolute",
+    top: 48,
+    right: 18,
+  },
+  menuOverlay: {
+    flex: 1,
+    paddingTop: 98,
+    paddingHorizontal: 18,
+    alignItems: "flex-end",
+  },
+  overflowMenu: {
+    width: 292,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  menuActionButton: {
+    width: "100%",
+  },
+  notesOverlay: {
+    flex: 1,
+    padding: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notesPanel: {
+    width: "100%",
+    maxWidth: 430,
+    borderWidth: 1,
+    padding: 14,
+    gap: 12,
+  },
+  notesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  noteEditorField: {
+    width: "100%",
+    minHeight: 96,
+    borderRadius: 20,
+    alignItems: "flex-start",
+    paddingTop: 6,
+  },
+});
+
+function getPlaceBilingualCategoryLabels(place: Parameters<typeof getPlaceDirectoryCategoryTerms>[0], limit: number) {
+  return getPlaceDirectoryCategoryTerms(place)
+    .map((term) => getCategoryBilingualLabel(term))
+    .filter(Boolean)
+    .slice(0, limit);
+}
+
+function getPlaceBilingualTagLabels(place: Parameters<typeof getPlaceDirectoryTagTerms>[0], limit: number) {
+  return getPlaceDirectoryTagTerms(place)
+    .map((term) => getCategoryBilingualLabel(term) || getCategoryDisplayLabel(term, "en"))
+    .filter(Boolean)
+    .slice(0, limit);
+}

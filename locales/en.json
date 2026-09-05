@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "We need to use your camera so you can take a picture of the shop or place you found! Just like drawing a picture to remember something, we take a photo so you never forget where it is!",
+    "NSPhotoLibraryUsageDescription": "We need to look at your photos so you can pick an old picture of a place instead of taking a new one! Like looking through your drawing book to find a picture you drew before!",
+    "NSLocationWhenInUseUsageDescription": "We need to know where you are right now so we can save exactly where the shop is on the map! It's like putting a little flag on a treasure map so you can find it again later!",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "We need to know where you are even when the app is closed, so we can give you a little nudge when you walk near a place you saved! Like a friend whispering in your ear — hey, remember that shop you liked? It's right there!"
+  }
+}

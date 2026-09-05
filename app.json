@@ -1,0 +1,86 @@
+{
+  "expo": {
+    "name": "LocalScout",
+    "slug": "LocalScout",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "locales": {
+      "en": "./locales/en.json",
+      "ar": "./locales/ar.json"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "We need to use your camera so you can take a picture of the shop or place you found! Just like drawing a picture to remember something, we take a photo so you never forget where it is!",
+        "NSPhotoLibraryUsageDescription": "We need to look at your photos so you can pick an old picture of a place instead of taking a new one! Like looking through your drawing book to find a picture you drew before!",
+        "NSLocationWhenInUseUsageDescription": "We need to know where you are right now so we can save exactly where the shop is on the map! It's like putting a little flag on a treasure map so you can find it again later!",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "We need to know where you are even when the app is closed, so we can give you a little nudge when you walk near a place you saved! Like a friend whispering in your ear — hey, remember that shop you liked? It's right there!",
+        "NSMicrophoneUsageDescription": "Local Scout uses the microphone to transcribe shopping list voice input.",
+        "NSSpeechRecognitionUsageDescription": "Local Scout uses speech recognition to turn voice input into shopping list items."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#6FE1D8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "RECORD_AUDIO",
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "package": "com.itwrx.localscout"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "splash": {
+        "image": "./assets/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#F7F8F5"
+      }
+    },
+    "plugins": [
+      "@maplibre/maplibre-react-native",
+      "expo-speech-recognition",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/localscout_default.mp3"
+          ]
+        }
+      ],
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#F7F8F5",
+          "dark": {
+            "image": "./assets/splash-logo.png",
+            "backgroundColor": "#F7F8F5"
+          }
+        }
+      ],
+      "expo-image",
+      "expo-sqlite",
+      "expo-status-bar"
+    ]
+  }
+}
