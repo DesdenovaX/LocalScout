@@ -38,6 +38,8 @@ export const PlaceCard = memo(function PlaceCard({ compact, place, distance, onP
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -66,6 +68,7 @@ export const PlaceCard = memo(function PlaceCard({ compact, place, distance, onP
       {place.photos[0] ? (
         <Pressable
           accessibilityRole="imagebutton"
+          accessibilityLabel={t("details.viewPhoto")}
           onPress={(event) => {
             event.stopPropagation();
             setPreviewPhotoUri(place.photos[0]);

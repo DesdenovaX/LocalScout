@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -87,7 +99,6 @@ export function ShoppingListScreen() {
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
   const [voiceProcessing, setVoiceProcessing] = useState(false);
-  const [explorerModeBusy, setExplorerModeBusy] = useState(false);
   const [listPickerOpen, setListPickerOpen] = useState(false);
   const [listEditTargetId, setListEditTargetId] = useState<string | undefined>();
   const [, setItemTranslationRefresh] = useState(0);
@@ -226,14 +237,6 @@ export function ShoppingListScreen() {
   const voiceIsRecording = voice.isRecording;
   const voiceStart = voice.start;
   const voiceStop = voice.stop;
-  const closeVoiceModal = useCallback(() => {
-    if (voiceIsRecording) {
-      voiceStop();
-    }
-    setVoiceProcessing(false);
-    setVoiceModalOpen(false);
-  }, [voiceIsRecording, voiceStop]);
-
   const openVoiceModal = useCallback(() => {
     setVoiceStatus("");
     setVoiceProcessing(false);
@@ -244,6 +247,13 @@ export function ShoppingListScreen() {
     }
     void voiceStart("ar-EG");
   }, [apiEnabled, t, voiceStart]);
+  const closeVoiceModal = useCallback(() => {
+    if (voiceIsRecording) {
+      voiceStop();
+    }
+    setVoiceProcessing(false);
+    setVoiceModalOpen(false);
+  }, [voiceIsRecording, voiceStop]);
 
   useEffect(() => {
     if (!sheetOpen && voiceModalOpen) {
@@ -417,7 +427,6 @@ export function ShoppingListScreen() {
   };
 
   const enableExplorerMode = async () => {
-    setExplorerModeBusy(true);
     try {
       const notifications = await requestNotificationPermissionExplicit();
       if (!notifications.granted) {
@@ -439,7 +448,6 @@ export function ShoppingListScreen() {
       }
       setExplorerModeEnabled(true);
     } finally {
-      setExplorerModeBusy(false);
     }
   };
 
@@ -531,6 +539,22 @@ export function ShoppingListScreen() {
               {t("shopping.title")}
             </Text>
           </View>
+          <View style={styles.headerExplorerControl}>
+            <Compass size={16} color={explorerModeEnabled ? colors.primary : colors.textMuted} />
+            <Text numberOfLines={1} style={{ color: colors.textMuted, fontFamily: font.medium, fontSize: typography.size.xs }}>
+              {t("shopping.explorerTitle")}
+            </Text>
+            <Switch
+              accessibilityRole="switch"
+              accessibilityLabel={t("shopping.explorerTitle")}
+              accessibilityState={{ disabled: !hasAnyListItems && !explorerModeEnabled, checked: explorerModeEnabled }}
+              value={explorerModeEnabled}
+              onValueChange={toggleExplorerMode}
+              disabled={!hasAnyListItems && !explorerModeEnabled}
+              thumbColor={explorerModeEnabled ? "#FFFFFF" : mode === "dark" ? colors.textMuted : "#FFFFFF"}
+              trackColor={{ false: colors.borderStrong, true: colors.primary }}
+            />
+          </View>
         </View>
 
         <View style={[styles.headerActions, { gap: spacing.sm }]}>
@@ -613,306 +637,244 @@ export function ShoppingListScreen() {
           ) : null}
         </View>
 
-        <View
-          style={[
-            styles.explorerCard,
-            {
-              backgroundColor: mode === "dark" ? colors.surfaceGlass : colors.surfaceGlassStrong,
-              borderColor: explorerModeEnabled ? colors.primaryGlass : colors.border,
-              borderRadius: radius.lg,
-              paddingHorizontal: 12,
-              paddingVertical: 7,
-              gap: 9,
-              shadowColor: colors.shadow,
-              ...elevation.soft,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.explorerIcon,
-              {
-                backgroundColor: explorerModeEnabled ? colors.primarySoft : colors.backgroundTint,
-                borderColor: explorerModeEnabled ? colors.primaryGlass : colors.border,
-                borderRadius: radius.md,
-              },
-            ]}
-          >
-            <Compass size={18} color={explorerModeEnabled ? colors.primary : colors.textMuted} />
-          </View>
-          <View style={styles.explorerText}>
-            <Text
-              maxFontSizeMultiplier={1}
-              numberOfLines={1}
-              style={{
-                color: colors.text,
-                fontFamily: font.semiBold,
-                fontSize: typography.size.sm,
-                textAlign: isArabic ? "right" : "left",
-                writingDirection: isArabic ? "rtl" : "ltr",
-              }}
-            >
-              {t("shopping.explorerTitle")}
-            </Text>
-            <Text
-              maxFontSizeMultiplier={1}
-              numberOfLines={1}
-              style={{
-                color: colors.textMuted,
-                fontFamily: font.regular,
-                fontSize: typography.size.xs,
-                lineHeight: 16,
-                textAlign: isArabic ? "right" : "left",
-                writingDirection: isArabic ? "rtl" : "ltr",
-              }}
-            >
-              {t(
-                !hasAnyListItems ? "shopping.explorerNeedsItemsShort" : explorerModeEnabled ? "shopping.explorerOn" : "shopping.explorerOff"
-              )}
-            </Text>
-          </View>
-          {explorerModeBusy ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <Switch
-              accessibilityRole="switch"
-              accessibilityLabel={t("shopping.explorerTitle")}
-              value={explorerModeEnabled}
-              onValueChange={toggleExplorerMode}
-              disabled={!hasAnyListItems && !explorerModeEnabled}
-              thumbColor={explorerModeEnabled ? "#FFFFFF" : mode === "dark" ? colors.textMuted : "#FFFFFF"}
-              trackColor={{ false: colors.borderStrong, true: colors.primary }}
-            />
-          )}
-        </View>
         {listStatus ? (
           <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.sm }}>{listStatus}</Text>
         ) : null}
       </View>
-      <ScrollView
+      <FlatList
+        data={activeItems}
+        keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        updateCellsBatchingPeriod={40}
+        windowSize={9}
+        removeClippedSubviews
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.list, { paddingHorizontal: spacing.md, paddingTop: 8, gap: 10 }]}
-      >
-        {voiceStatus ? (
-          <View
-            style={[
-              styles.statusNotice,
-              {
-                backgroundColor: colors.successSoft,
-                borderColor: colors.success,
-                borderRadius: radius.md,
-              },
-            ]}
-          >
-            <Text style={{ color: colors.success, fontFamily: font.medium, fontSize: typography.size.sm }}>{voiceStatus}</Text>
-          </View>
-        ) : null}
-        {!activeList?.notificationsEnabled ? (
-          <View
-            style={[
-              styles.statusNotice,
-              {
-                backgroundColor: colors.warningSoft,
-                borderColor: colors.warning,
-                borderRadius: radius.md,
-              },
-            ]}
-          >
-            <BellOff size={16} color={colors.warning} />
-            <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.sm, flex: 1 }}>
-              {t("shopping.listNotificationsOff")}
-            </Text>
-          </View>
-        ) : null}
-        {activeItems.length === 0 ? (
-          <View style={styles.emptyState}>
-            <View
-              style={[
-                styles.emptyIconSurface,
-                {
-                  borderRadius: radius.xl,
-                  borderColor: colors.borderStrong,
-                  shadowColor: colors.glow,
-                  ...elevation.glass,
-                },
-              ]}
-            >
-              <VioletFace mode={mode} />
-              <SquareCheckBig size={34} color="#FFFFFF" strokeWidth={2.1} />
-            </View>
-            <Text
-              maxFontSizeMultiplier={1}
-              style={{
-                color: colors.text,
-                fontFamily: font.bold,
-                fontSize: typography.size.lg,
-                textAlign: "center",
-                writingDirection: isArabic ? "rtl" : "ltr",
-              }}
-            >
-              {t("shopping.empty")}
-            </Text>
-            {activeList ? (
-              <Text
-                maxFontSizeMultiplier={1}
-                style={{
-                  color: colors.textMuted,
-                  fontFamily: font.regular,
-                  fontSize: typography.size.sm,
-                  textAlign: "center",
-                  writingDirection: isArabic ? "rtl" : "ltr",
-                }}
+        ListHeaderComponent={
+          <>
+            {voiceStatus ? (
+              <View
+                style={[
+                  styles.statusNotice,
+                  {
+                    backgroundColor: colors.successSoft,
+                    borderColor: colors.success,
+                    borderRadius: radius.md,
+                  },
+                ]}
               >
-                {t("shopping.addingTo", { list: listDisplayName(activeList) })}
-              </Text>
-            ) : null}
-          </View>
-        ) : (
-          activeItems.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.item,
-                {
-                  backgroundColor: mode === "dark" ? colors.surfaceGlassStrong : colors.elevated,
-                  borderColor: colors.border,
-                  borderRadius: radius.lg,
-                  padding: 14,
-                  gap: 11,
-                  shadowColor: colors.shadow,
-                  ...elevation.soft,
-                },
-              ]}
-            >
-              <View style={styles.itemTopRow}>
-                <View style={styles.itemInfoColumn}>
-                  <ShoppingItemIdentity itemName={item.serviceName} linkedKeyword={item.linkedKeyword} showCategory={false} />
-                </View>
-                <Pressable
-                  accessibilityLabel={
-                    item.notificationsEnabled ? t("shopping.turnItemNotificationsOff") : t("shopping.turnItemNotificationsOn")
-                  }
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: item.notificationsEnabled }}
-                  hitSlop={8}
-                  onPress={() => {
-                    void handleToggleItemNotifications(item);
-                  }}
-                  style={({ pressed }) => [
-                    styles.itemBellButton,
-                    {
-                      backgroundColor: item.notificationsEnabled ? colors.primarySoft : colors.backgroundTint,
-                      borderColor: item.notificationsEnabled ? colors.primaryGlass : colors.border,
-                      borderRadius: radius.sm,
-                      opacity: pressed ? 0.64 : 1,
-                    },
-                  ]}
-                >
-                  {!item.notificationsEnabled ? (
-                    <BellOff size={18} color={colors.textMuted} />
-                  ) : item.isLinked ? (
-                    <BellRing size={18} color={colors.success} />
-                  ) : (
-                    <Bell size={18} color={colors.primary} />
-                  )}
-                  <View
-                    pointerEvents="none"
-                    style={[
-                      styles.itemPriorityBadge,
-                      {
-                        backgroundColor: getPriorityColor(item.priority),
-                        borderColor: mode === "dark" ? colors.backgroundAlt : "#FFFFFF",
-                      },
-                    ]}
-                  />
-                </Pressable>
+                <Text style={{ color: colors.success, fontFamily: font.medium, fontSize: typography.size.sm }}>{voiceStatus}</Text>
               </View>
-              <View style={[styles.itemInlineMeta, { gap: 7 }]}>
+            ) : null}
+            {!activeList?.notificationsEnabled ? (
+              <View
+                style={[
+                  styles.statusNotice,
+                  {
+                    backgroundColor: colors.warningSoft,
+                    borderColor: colors.warning,
+                    borderRadius: radius.md,
+                  },
+                ]}
+              >
+                <BellOff size={16} color={colors.warning} />
+                <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.sm, flex: 1 }}>
+                  {t("shopping.listNotificationsOff")}
+                </Text>
+              </View>
+            ) : null}
+            {activeItems.length === 0 ? (
+              <View style={styles.emptyState}>
                 <View
                   style={[
-                    styles.quantityRow,
+                    styles.emptyIconSurface,
                     {
-                      backgroundColor: colors.backgroundTint,
-                      borderColor: colors.separator,
-                      borderRadius: radius.md,
-                      paddingHorizontal: 9,
-                      paddingVertical: 4,
-                      gap: 6,
+                      borderRadius: radius.xl,
+                      borderColor: colors.borderStrong,
+                      shadowColor: colors.glow,
+                      ...elevation.glass,
                     },
                   ]}
                 >
-                  <Text
-                    maxFontSizeMultiplier={1}
-                    numberOfLines={1}
-                    style={{ color: colors.textMuted, fontFamily: font.semiBold, fontSize: typography.size.xs }}
-                  >
-                    {isArabic ? "كمية" : "Qty"}
-                  </Text>
-                  <Text
-                    maxFontSizeMultiplier={1}
-                    numberOfLines={1}
-                    style={[
-                      styles.quantityMiniInput,
-                      {
-                        color: cleanShoppingQuantity(item.quantity) ? colors.text : colors.textMuted,
-                        fontFamily: font.semiBold,
-                        fontSize: typography.size.sm,
-                        textAlign: isArabic ? "right" : "left",
-                        writingDirection: isArabic ? "rtl" : "ltr",
-                      },
-                    ]}
-                  >
-                    {localizeShoppingQuantity(item.quantity, i18n.language) || "-"}
-                  </Text>
+                  <VioletFace mode={mode} />
+                  <SquareCheckBig size={34} color="#FFFFFF" strokeWidth={2.1} />
                 </View>
-                {item.linkedKeyword ? <ShoppingCategoryIdentity linkedKeyword={item.linkedKeyword} /> : null}
-                {item.dueDate ? <KeywordChip label={new Date(item.dueDate).toLocaleDateString()} /> : null}
+                <Text
+                  maxFontSizeMultiplier={1}
+                  style={{
+                    color: colors.text,
+                    fontFamily: font.bold,
+                    fontSize: typography.size.lg,
+                    textAlign: "center",
+                    writingDirection: isArabic ? "rtl" : "ltr",
+                  }}
+                >
+                  {t("shopping.empty")}
+                </Text>
+                {activeList ? (
+                  <Text
+                    maxFontSizeMultiplier={1}
+                    style={{
+                      color: colors.textMuted,
+                      fontFamily: font.regular,
+                      fontSize: typography.size.sm,
+                      textAlign: "center",
+                      writingDirection: isArabic ? "rtl" : "ltr",
+                    }}
+                  >
+                    {t("shopping.addingTo", { list: listDisplayName(activeList) })}
+                  </Text>
+                ) : null}
+                <Button title={t("shopping.addItem")} onPress={() => setSheetOpen(true)} variant="primary" compact />
               </View>
-              <View style={[styles.itemDivider, { backgroundColor: colors.separator }]} />
-              <View style={[styles.itemBottomActions, { gap: 7 }]}>
-                <Button
-                  title={item.isLinked ? t("shopping.showSavedPlaces") : t("shopping.unlinked")}
-                  onPress={() => openSavedPlacesForItem(item)}
-                  disabled={!item.isLinked}
-                  variant="secondary"
-                  icon={<MapPin size={18} color={colors.secondary} />}
-                  style={styles.itemBottomIconButton}
-                  compact
-                  iconOnly
-                />
-                <Button
-                  title={t("shopping.complete")}
-                  onPress={() => completeItem(item.id)}
-                  variant="success"
-                  icon={<SquareCheckBig size={18} color={colors.success} />}
-                  style={styles.itemBottomIconButton}
-                  compact
-                  iconOnly
-                />
-                <Button
-                  title={t("common.edit")}
-                  onPress={() => handleEditPress(item)}
-                  variant="ghost"
-                  icon={<Pencil size={17} color={colors.primary} />}
-                  style={styles.itemBottomIconButton}
-                  compact
-                  iconOnly
-                />
-                <Button
-                  title={t("common.delete")}
-                  onPress={() => removeItem(item.id)}
-                  variant="danger"
-                  icon={<Trash2 size={17} color={colors.danger} />}
-                  style={styles.itemBottomIconButton}
-                  compact
-                  iconOnly
-                />
+            ) : null}
+          </>
+        }
+        renderItem={({ item }) => (
+          <View
+            style={[
+              styles.item,
+              {
+                backgroundColor: mode === "dark" ? colors.surfaceGlassStrong : colors.elevated,
+                borderColor: colors.border,
+                borderRadius: radius.lg,
+                padding: 14,
+                gap: 11,
+                shadowColor: colors.shadow,
+                ...elevation.soft,
+              },
+            ]}
+          >
+            <View style={styles.itemTopRow}>
+              <View style={styles.itemInfoColumn}>
+                <ShoppingItemIdentity itemName={item.serviceName} linkedKeyword={item.linkedKeyword} showCategory={false} />
               </View>
+              <Pressable
+                accessibilityLabel={
+                  item.notificationsEnabled ? t("shopping.turnItemNotificationsOff") : t("shopping.turnItemNotificationsOn")
+                }
+                accessibilityRole="switch"
+                accessibilityState={{ checked: item.notificationsEnabled }}
+                hitSlop={8}
+                onPress={() => {
+                  void handleToggleItemNotifications(item);
+                }}
+                style={({ pressed }) => [
+                  styles.itemBellButton,
+                  {
+                    backgroundColor: item.notificationsEnabled ? colors.primarySoft : colors.backgroundTint,
+                    borderColor: item.notificationsEnabled ? colors.primaryGlass : colors.border,
+                    borderRadius: radius.sm,
+                    opacity: pressed ? 0.64 : 1,
+                  },
+                ]}
+              >
+                {!item.notificationsEnabled ? (
+                  <BellOff size={18} color={colors.textMuted} />
+                ) : item.isLinked ? (
+                  <BellRing size={18} color={colors.success} />
+                ) : (
+                  <Bell size={18} color={colors.primary} />
+                )}
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.itemPriorityBadge,
+                    {
+                      backgroundColor: getPriorityColor(item.priority),
+                      borderColor: mode === "dark" ? colors.backgroundAlt : "#FFFFFF",
+                    },
+                  ]}
+                />
+              </Pressable>
             </View>
-          ))
+            <View style={[styles.itemInlineMeta, { gap: 7 }]}>
+              <View
+                style={[
+                  styles.quantityRow,
+                  {
+                    backgroundColor: colors.backgroundTint,
+                    borderColor: colors.separator,
+                    borderRadius: radius.md,
+                    paddingHorizontal: 9,
+                    paddingVertical: 4,
+                    gap: 6,
+                  },
+                ]}
+              >
+                <Text
+                  maxFontSizeMultiplier={1}
+                  numberOfLines={1}
+                  style={{ color: colors.textMuted, fontFamily: font.semiBold, fontSize: typography.size.xs }}
+                >
+                  {isArabic ? "كمية" : "Qty"}
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={1}
+                  numberOfLines={1}
+                  style={[
+                    styles.quantityMiniInput,
+                    {
+                      color: cleanShoppingQuantity(item.quantity) ? colors.text : colors.textMuted,
+                      fontFamily: font.semiBold,
+                      fontSize: typography.size.sm,
+                      textAlign: isArabic ? "right" : "left",
+                      writingDirection: isArabic ? "rtl" : "ltr",
+                    },
+                  ]}
+                >
+                  {localizeShoppingQuantity(item.quantity, i18n.language) || "-"}
+                </Text>
+              </View>
+              {item.linkedKeyword ? <ShoppingCategoryIdentity linkedKeyword={item.linkedKeyword} /> : null}
+              {item.dueDate ? <KeywordChip label={new Date(item.dueDate).toLocaleDateString()} /> : null}
+            </View>
+            <View style={[styles.itemDivider, { backgroundColor: colors.separator }]} />
+            <View style={[styles.itemBottomActions, { gap: 7 }]}>
+              <Button
+                title={item.isLinked ? t("shopping.showSavedPlaces") : t("shopping.unlinked")}
+                onPress={() => openSavedPlacesForItem(item)}
+                disabled={!item.isLinked}
+                variant="secondary"
+                icon={<MapPin size={18} color={colors.secondary} />}
+                style={styles.itemBottomIconButton}
+                compact
+                iconOnly
+              />
+              <Button
+                title={t("shopping.complete")}
+                onPress={() => completeItem(item.id)}
+                variant="success"
+                icon={<SquareCheckBig size={18} color={colors.success} />}
+                style={styles.itemBottomIconButton}
+                compact
+                iconOnly
+              />
+              <Button
+                title={t("common.edit")}
+                onPress={() => handleEditPress(item)}
+                variant="ghost"
+                icon={<Pencil size={17} color={colors.primary} />}
+                style={styles.itemBottomIconButton}
+                compact
+                iconOnly
+              />
+              <Button
+                title={t("common.delete")}
+                onPress={() => removeItem(item.id)}
+                variant="danger"
+                icon={<Trash2 size={17} color={colors.danger} />}
+                style={styles.itemBottomIconButton}
+                compact
+                iconOnly
+              />
+            </View>
+          </View>
         )}
-      </ScrollView>
-      <BottomSheet index={sheetOpen ? 0 : -1} snapPoints={["72%", "90%"]} onClose={() => setSheetOpen(false)}>
+      />
+      <BottomSheet index={sheetOpen ? 0 : -1} snapPoints={["72%"]} onClose={() => setSheetOpen(false)}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -950,24 +912,26 @@ export function ShoppingListScreen() {
           {voice.error ? (
             <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.sm }}>{t("shopping.voiceError")}</Text>
           ) : null}
-          <InputField
-            value={serviceName}
-            onChangeText={(value) => {
-              setServiceName(value);
-              setLinkedKeyword(undefined);
-              setVoiceStatus("");
-            }}
-            placeholder={t("shopping.servicePlaceholder")}
-            wrapperStyle={styles.sheetInput}
-            style={styles.sheetInputText}
-          />
-          <InputField
-            value={quantity}
-            onChangeText={setQuantity}
-            placeholder={t("shopping.quantityPlaceholder")}
-            wrapperStyle={styles.sheetInput}
-            style={styles.sheetInputText}
-          />
+          <View style={styles.sheetFieldRow}>
+            <InputField
+              value={serviceName}
+              onChangeText={(value) => {
+                setServiceName(value);
+                setLinkedKeyword(undefined);
+                setVoiceStatus("");
+              }}
+              placeholder={t("shopping.servicePlaceholder")}
+              wrapperStyle={[styles.sheetInput, styles.sheetFieldHalf]}
+              style={styles.sheetInputText}
+            />
+            <InputField
+              value={quantity}
+              onChangeText={setQuantity}
+              placeholder={t("shopping.quantityPlaceholder")}
+              wrapperStyle={[styles.sheetInput, styles.sheetFieldHalf]}
+              style={styles.sheetInputText}
+            />
+          </View>
           <View style={[styles.chips, { gap: spacing.sm }]}>
             {suggestions.map((suggestion) => (
               <KeywordChip
@@ -978,23 +942,28 @@ export function ShoppingListScreen() {
               />
             ))}
           </View>
-          <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md }}>{t("shopping.priority")}</Text>
-          <View style={[styles.chips, { gap: spacing.sm }]}>
-            {(["high", "medium", "low"] as ShoppingPriority[]).map((value) => (
-              <KeywordChip
-                key={value}
-                label={t(`shopping.priority.${value}`)}
-                selected={priority === value}
-                onPress={() => setPriority(value)}
-              />
-            ))}
+          <View style={styles.priorityDateRow}>
+            <View style={styles.priorityGroup}>
+              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.sm }}>{t("shopping.priority")}</Text>
+              <View style={[styles.chips, { gap: 6 }]}>
+                {["high", "medium", "low"].map((value) => (
+                  <KeywordChip
+                    key={value}
+                    label={t(`shopping.priority.${value}`)}
+                    selected={priority === value}
+                    onPress={() => setPriority(value as ShoppingPriority)}
+                  />
+                ))}
+              </View>
+            </View>
+            <Button
+              title={dueDate ? dueDate.toLocaleDateString() : t("shopping.dueDateOptional")}
+              onPress={() => setShowDate(true)}
+              variant="secondary"
+              compact
+              style={styles.dueDateCompactButton}
+            />
           </View>
-          <Button
-            title={dueDate ? dueDate.toLocaleDateString() : t("shopping.dueDateOptional")}
-            onPress={() => setShowDate(true)}
-            variant="secondary"
-            compact
-          />
           {dueDate ? <Button title={t("shopping.clearDueDate")} onPress={() => setDueDate(undefined)} variant="ghost" compact /> : null}
           {dueDate && activeList?.notificationsEnabled ? (
             <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm }}>
@@ -1013,7 +982,7 @@ export function ShoppingListScreen() {
             />
           ) : null}
           <View style={[styles.sheetActions, { gap: spacing.sm }]}>
-            <Button title={t("common.save")} onPress={save} style={styles.sheetActionButton} />
+            <Button title={t("common.save")} onPress={save} disabled={!serviceName.trim()} style={styles.sheetActionButton} />
             <Button title={t("common.cancel")} onPress={closeSheet} variant="ghost" style={styles.sheetActionButton} />
           </View>
         </ScrollView>
@@ -1470,6 +1439,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 1,
   },
+  headerExplorerControl: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minWidth: 112,
+    justifyContent: "flex-end",
+  },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
@@ -1707,6 +1683,26 @@ const styles = StyleSheet.create({
   },
   sheet: {
     paddingBottom: 40,
+  },
+  sheetFieldRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  sheetFieldHalf: {
+    flex: 1,
+  },
+  priorityDateRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+  },
+  priorityGroup: {
+    flex: 1,
+    gap: 6,
+  },
+  dueDateCompactButton: {
+    minWidth: 92,
+    flexShrink: 1,
   },
   sheetInput: {
     minHeight: 50,

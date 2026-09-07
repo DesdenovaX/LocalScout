@@ -629,6 +629,7 @@ function StylePreviewCard({ onPress, selected, styleId }: { onPress: () => void;
     <Pressable
       accessibilityLabel={t(style.titleKey)}
       accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.styleCard,

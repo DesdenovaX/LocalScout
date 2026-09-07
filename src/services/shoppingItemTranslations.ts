@@ -60,6 +60,22 @@ function findItemGroup(value: string) {
   return ITEM_GROUPS.find((group) => group.aliases.some((alias) => normalize(alias) === normalized));
 }
 
+/**
+ * Reload the cached shopping-item translations from the durable store after a
+ * restore replaces app_json (audit LS-06).
+ */
+export function reloadShoppingItemTranslationCache() {
+  const reloaded = readAppJsonSync<Record<string, TranslationPair>>(
+    SHOPPING_ITEM_TRANSLATIONS_KEY,
+    {},
+    readJson<Record<string, TranslationPair>>(SHOPPING_ITEM_TRANSLATIONS_KEY, {})
+  );
+  for (const key of Object.keys(itemTranslations)) {
+    delete itemTranslations[key];
+  }
+  Object.assign(itemTranslations, reloaded);
+}
+
 export function getShoppingItemTranslationPair(value: string) {
   const normalized = normalize(value);
   const dynamic = itemTranslations[normalized];

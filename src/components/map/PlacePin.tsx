@@ -4,12 +4,13 @@ import { useTheme } from "../../theme";
 
 type PlacePinProps = {
   community?: boolean;
+  accessibilityLabel?: string;
 };
 
-export const PlacePin = memo(function PlacePin({ community }: PlacePinProps) {
+export const PlacePin = memo(function PlacePin({ accessibilityLabel, community }: PlacePinProps) {
   const { colors } = useTheme();
   return (
-    <View style={styles.wrap}>
+    <View accessibilityLabel={accessibilityLabel} style={styles.wrap}>
       {/* 3D teardrop head — gradient face + top highlight + white core */}
       <View
         style={[

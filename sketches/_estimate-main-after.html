@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LocalScout — Main Window (after edits)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 20px;
+    background: linear-gradient(140deg, #E9E2F7, #F6F1FC 45%, #E2D8F3); padding: 24px;
+  }
+  body[data-mode="dark"] { background: radial-gradient(1200px 700px at 50% 30%, #1F1636, #0B0817 70%); }
+  .phone {
+    width: 380px; height: 800px; border-radius: 44px; overflow: hidden; position: relative;
+    background: #F6F2FB; box-shadow: 0 30px 80px rgba(45,25,75,.3), 0 0 0 1px rgba(124,58,237,.1);
+    display: flex; flex-direction: column;
+  }
+  body[data-mode="dark"] .phone { background: #0D0A18; }
+
+  /* map tiles (OSM Carto) */
+  .mapview { flex: 1; position: relative; overflow: hidden; }
+  .mapview .bg { position: absolute; inset: 0;
+    background: #F4F1EC; }
+  body[data-mode="dark"] .mapview .bg { background: #1a1428; filter: saturate(.6) brightness(.72); }
+  .road { position: absolute; background: #FFFFFF; border-radius: 2px; }
+  .road.major { background: #F2C576; }
+  .green { position: absolute; background: #D9EBD2; border-radius: 4px; }
+  .water { position: absolute; background: #BFDCEB; border-radius: 6px; }
+  .label { position: absolute; font-size: 9px; color: #71695F; }
+
+  /* status bar */
+  .statusbar { display:flex; justify-content:space-between; align-items:center; padding: 12px 26px 4px; font-size:13px; font-weight:800; color:#17121F; position:relative; z-index:30; }
+  body[data-mode="dark"] .statusbar { color:#F4F0FA; }
+  .status-right { display:flex; gap:6px; align-items:center; font-size:11px; }
+
+  /* header */
+  .header { padding: 10px 22px 2px; display:flex; flex-direction:column; gap:3px; position:relative; z-index:30; }
+  .header .greeting { font-size:11.5px; font-weight:600; color:#9890AD; }
+  .header h1 { font-size:23px; font-weight:900; color:#17121F; letter-spacing:-.03em; }
+  body[data-mode="dark"] .header h1 { color:#F4F0FA; }
+  .header h1 .accent { background: linear-gradient(120deg, #A855F7, #7C3AED); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .avatar { width:42px; height:42px; border-radius:14px; position:relative; margin-left:auto;
+    background: linear-gradient(145deg,#A855F7,#7C3AED 60%,#5B21B6);
+    display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:15px;
+    box-shadow: 0 10px 18px rgba(124,58,237,.4); }
+  .title-row { display:flex; align-items:center; }
+
+  /* search — clean single pill */
+  .search {
+    margin: 12px 22px 8px; position:relative; z-index:35;
+    display:flex; align-items:center; gap:10px;
+    background: rgba(255,255,255,.95); border: 1px solid rgba(124,58,237,.30);
+    border-radius: 18px; padding: 9px 14px;
+    box-shadow: 0 4px 12px rgba(76,29,149,.10), 0 18px 44px rgba(76,29,149,.10);
+  }
+  body[data-mode="dark"] .search { background: rgba(25,18,51,.96); border-color: rgba(196,151,255,.30); }
+  .search .menu {
+    width: 40px; height: 40px; border-radius: 20px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .search .menu svg { color:#17121F; }
+  body[data-mode="dark"] .search .menu svg { color:#F4F0FA; }
+  .search input { border:none; outline:none; background:transparent; flex:1; font-family:inherit; font-size:15px; color:#17121F; }
+  body[data-mode="dark"] .search input { color:#F4F0FA; }
+  .search input::placeholder { color:#9B94AD; }
+  .search .mic { width:32px; height:32px; border-radius:11px; display:flex; align-items:center; justify-content:center; background: linear-gradient(145deg,#A855F7,#7C3AED); }
+  .search .search2 { width:32px; height:32px; border-radius:11px; display:flex; align-items:center; justify-content:center; }
+
+  /* map controls — clean raised circles */
+  .map-controls { position:absolute; right:14px; top:86px; display:flex; flex-direction:column; gap:9px; z-index:22; }
+  .mctl { width:42px; height:42px; border-radius:14px; background:#fff; border:1px solid rgba(124,58,237,.16);
+    display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(76,29,149,.10), 0 18px 44px rgba(76,29,149,.10); }
+  .mctl svg { color:#7C3AED; }
+  body[data-mode="dark"] .mctl { background:#231A45; border-color:rgba(181,107,255,.22); }
+  body[data-mode="dark"] .mctl svg { color:#B56BFF; }
+
+  /* pins */
+  .pin { position:absolute; z-index:20; }
+  .pin .head { width:26px; height:26px; border-radius:50% 50% 50% 4px; transform:rotate(-45deg);
+    background: linear-gradient(145deg,#fff 0%,#A855F7 30%,#7C3AED 70%,#5B21B6 100%);
+    box-shadow: 0 6px 8px rgba(30,20,55,.3); display:flex; align-items:center; justify-content:center; }
+  .pin .head .dot { width:8px; height:8px; border-radius:50%; background:#fff; transform:rotate(45deg); }
+  .pin .sh { position:absolute; left:50%; bottom:-12px; transform:translateX(-50%); width:26px; height:8px; border-radius:50%; background:radial-gradient(ellipse at 50% 50%, rgba(23,20,63,.35), transparent 70%); }
+
+  /* explore panel — clean single surface */
+  .explore {
+    position:absolute; left:12px; right:12px; bottom:92px; z-index:40;
+    border-radius: 26px; overflow:hidden; border:1px solid rgba(124,58,237,.30);
+    box-shadow: 0 12px 32px rgba(76,29,149,.20), 0 34px 70px rgba(76,29,149,.16);
+  }
+  .explore .face { background: linear-gradient(140deg, rgba(255,255,255,.99), rgba(252,248,255,.98) 50%, rgba(240,232,255,.98)); padding: 12px 16px 14px; }
+  body[data-mode="dark"] .explore .face { background: linear-gradient(140deg, rgba(39,27,76,.95), rgba(19,12,43,.97) 50%, rgba(10,7,24,.99)); }
+  .explore .handle { width: 40px; height: 5px; border-radius: 999px; margin: 0 auto 8px;
+    background: linear-gradient(90deg, #D4B6FF, #7C3AED); }
+  .explore .title { font-size:16px; font-weight:800; color:#17121F; }
+  body[data-mode="dark"] .explore .title { color:#F4F0FA; }
+  .explore .sub { font-size:12px; color:#6C6580; margin-top:2px; }
+  body[data-mode="dark"] .explore .sub { color:#A79CC2; }
+  .place { display:flex; gap:12px; margin-top:12px; padding:12px; border-radius:16px;
+    background:#fff; border:1px solid rgba(124,58,237,.14); box-shadow:0 4px 12px rgba(76,29,149,.10), 0 18px 44px rgba(76,29,149,.10); }
+  body[data-mode="dark"] .place { background:#201833; border-color:rgba(196,151,255,.20); }
+  .place .thumb { width:54px; height:54px; border-radius:16px; flex-shrink:0;
+    background: linear-gradient(145deg,#F7F1FE,#F1EBF9); display:flex; align-items:center; justify-content:center; font-size:22px; }
+  .place .nm { font-size:14.5px; font-weight:800; color:#17121F; }
+  .place .sub2 { font-size:12px; color:#6C6580; margin-top:2px; }
+  .place .info { flex:1; }
+
+  /* tab bar — clean single glass surface */
+  .tabbar {
+    position:absolute; left:12px; right:12px; bottom:12px; z-index:50; height:64px;
+    display:flex; align-items:center; justify-content:space-around;
+    background: rgba(255,255,255,.92); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-radius: 30px; padding: 0 8px; border:1px solid rgba(124,58,237,.16);
+    box-shadow: 0 12px 32px rgba(76,29,149,.20), 0 34px 70px rgba(76,29,149,.16);
+  }
+  body[data-mode="dark"] .tabbar { background: rgba(23,18,38,.92); border-color:rgba(216,184,255,.20); }
+  .tab { display:flex; flex-direction:column; align-items:center; gap:2px; flex:1; }
+  .tab .ic { width:42px; height:26px; display:flex; align-items:center; justify-content:center; }
+  .tab span { font-size:10px; font-weight:600; color:#9890AD; }
+  .tab.on span { color:#7C3AED; }
+  .tab.on svg { color:#7C3AED; }
+  body[data-mode="dark"] .tab.on span, body[data-mode="dark"] .tab.on svg { color:#B56BFF; }
+  .tab svg { color:#9890AD; }
+  /* Add button — clean single bubble, no shelf */
+  .tab.cta { position:relative; }
+  .tab.cta .bubble {
+    width: 54px; height: 54px; border-radius: 18px; margin-top: -30px;
+    background: linear-gradient(145deg,#D8B4FE,#A855F7 55%,#7C3AED);
+    display:flex; align-items:center; justify-content:center; color:#fff;
+    box-shadow: 0 12px 24px rgba(124,58,237,.42), inset 0 2px 4px rgba(255,255,255,.6);
+  }
+  body[data-mode="dark"] .tab.cta .bubble { background: linear-gradient(145deg,#E2BFFF,#B56BFF 55%,#6930CD); }
+  .bubble .add-label { position:absolute; top:58px; font-size:10px; font-weight:800; color:#7C3AED; }
+  body[data-mode="dark"] .bubble .add-label { color:#D8B4FE; }
+</style>
+</head>
+<body data-mode="light">
+  <div class="phone">
+    <div class="statusbar"><span>6:22</span><div class="status-right"><span>▲</span><span>◼◼</span><span>🔋 84%</span></div></div>
+
+    <div class="header">
+      <div class="greeting">Good evening, Ahmed</div>
+      <div class="title-row">
+        <h1>Local<span class="accent">Scout</span></h1>
+        <div class="avatar">A</div>
+      </div>
+    </div>
+
+    <div class="search">
+      <div class="menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9B94AD" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+      <input placeholder="Search" />
+      <div class="mic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div>
+      <div class="search2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></div>
+    </div>
+
+    <div class="mapview">
+      <div class="bg"></div>
+      <div class="green" style="top:70px;left:-10px;width:140px;height:80px"></div>
+      <div class="green" style="top:220px;right:-20px;width:180px;height:120px"></div>
+      <div class="water" style="top:160px;left:120px;width:90px;height:50px"></div>
+      <div class="road major" style="top:180px;left:-20px;width:420px;height:10px"></div>
+      <div class="road" style="top:95px;left:40px;width:6px;height:320px"></div>
+      <div class="road" style="top:300px;left:-20px;width:420px;height:7px"></div>
+      <div class="label" style="top:150px;left:60px">شارع التسعين</div>
+      <div class="label" style="top:210px;left:180px">بتروسبورت</div>
+      <div class="pin" style="top:45%;left:34%"><div class="head"><div class="dot"></div></div><div class="sh"></div></div>
+      <div class="pin" style="top:32%;left:62%"><div class="head"><div class="dot"></div></div><div class="sh"></div></div>
+
+      <div class="map-controls">
+        <div class="mctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></div>
+        <div class="mctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v18M3 12h18"/></svg></div>
+        <div class="mctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></div>
+      </div>
+    </div>
+
+    <div class="explore">
+      <div class="face">
+        <div class="handle"></div>
+        <div class="title">Explore nearby</div>
+        <div class="sub">Saved places within 3 km</div>
+        <div class="place">
+          <div class="thumb">☕</div>
+          <div class="info"><div class="nm">Brew Lab Coffee</div><div class="sub2">★★★★☆ 4.6 · 350 m</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tab on"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM21 21l-4.35-4.35M9 7v4M7 9h4"/></svg></div><span>Map</span></div>
+      <div class="tab"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 10h6M9 14h4M4 4h16v12H4z"/><path d="M8 20h8"/></svg></div><span>Lists</span></div>
+      <div class="tab cta"><div class="bubble" style="position:relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg><div class="add-label">Add</div></div></div>
+      <div class="tab"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><span>Browse</span></div>
+      <div class="tab"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></div><span>Profile</span></div>
+    </div>
+  </div>
+</body>
+</html>

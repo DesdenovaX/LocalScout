@@ -307,10 +307,26 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       setReviewImageSize(undefined);
       return;
     }
+    // A fast photo switch used to let photo A's late getImageSize result
+    // land while photo B was displayed, corrupting the crop geometry
+    // (audit P2). Commit only if the reviewed URI is unchanged.
+    const requestedUri = photoReview.uri;
     setCropSelection({ x: 0.1, y: 0.1, width: 0.8, height: 0.8 });
-    getImageSize(photoReview.uri)
-      .then(setReviewImageSize)
-      .catch(() => setReviewImageSize(undefined));
+    let cancelled = false;
+    getImageSize(requestedUri)
+      .then((size) => {
+        if (!cancelled) {
+          setReviewImageSize(size);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setReviewImageSize(undefined);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [photoReview?.uri]);
 
   useEffect(() => {

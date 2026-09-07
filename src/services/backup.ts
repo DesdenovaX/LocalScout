@@ -18,9 +18,9 @@ import {
   loadAllPlacesFromDatabase,
   PLACE_DATABASE_NAME,
   readPlacesFromDatabaseSnapshot,
-  upsertPlacesInDatabase,
 } from "./placeDatabase";
 import { formatPhoneNumberForDisplay, getPlacePhoneNumbers, normalizePhoneNumbers } from "./placePhones";
+import { awaitPendingPlaceWrites } from "../store/placesStore";
 
 const BACKUP_VERSION = 2;
 const ENCRYPTED_BACKUP_VERSION = 1;
@@ -55,6 +55,9 @@ export type BackupTarget = "local" | "googleDrive";
 export type BackupCreationOptions = {
   interactive?: boolean;
   retention?: number;
+  /** Optional passphrase; when set, Google Drive payloads are encrypted with
+   *  a PBKDF2-derived key instead of uploaded as plaintext JSON (LS-01). */
+  passphrase?: string;
 };
 
 type BackupPhoto = {
@@ -87,6 +90,7 @@ type LocalScoutDatabaseBackup = {
     base64: string;
   };
   places?: BackupPlace[];
+  skippedPhotos?: number;
 };
 
 type LocalScoutSharedPlaces = {
@@ -103,7 +107,7 @@ type EncryptedBackupEnvelope = {
   version: number;
   createdAt: string;
   kdf: {
-    name: typeof LOCAL_BACKUP_KDF_NAME | typeof LEGACY_BACKUP_KDF_NAME;
+    name: typeof LOCAL_BACKUP_KDF_NAME | typeof LEGACY_BACKUP_KDF_NAME | typeof PASSPHRASE_BACKUP_KDF_NAME;
     iterations: number;
     salt: string;
   };
@@ -114,12 +118,34 @@ type EncryptedBackupEnvelope = {
   payload: string;
 };
 
-export async function createEncryptedPlacesBackup(places: Place[], target: BackupTarget, options: BackupCreationOptions = {}) {
-  await upsertPlacesInDatabase(places);
+let lastBackupSkippedPhotos = 0;
+
+/** Number of photos the most recent backup could not include (audit LS-07).
+ *  UI reads this after createEncryptedPlacesBackup to warn the user. */
+export function getLastBackupSkippedPhotos() {
+  return lastBackupSkippedPhotos;
+}
+
+export async function createEncryptedPlacesBackup(_places: Place[], target: BackupTarget, options: BackupCreationOptions = {}) {
+  // Never write the caller's (possibly stale) in-memory snapshot back into
+  // SQLite. Instead wait for the serialized write queue to settle, then read
+  // a consistent snapshot from the database itself.
+  await awaitPendingPlaceWrites();
   const backup = await createDatabaseBackupPayload();
   const retention = Math.max(1, options.retention ?? 4);
 
   if (target === "googleDrive") {
+    if (options.passphrase) {
+      // End-to-end encrypted cloud backup (audit LS-01): the Drive payload is
+      // an AEAD envelope derived from the user's passphrase, not plaintext
+      // JSON. Restore prompts for the same passphrase (LS-09 covers
+      // cross-device recovery for local backups).
+      const envelope = await encryptBackupPayload(backup, options.passphrase);
+      const encryptedBackup = JSON.stringify(envelope, null, 2);
+      assertBackupSize(encryptedBackup);
+      await uploadPrivateGoogleDriveBackup(encryptedBackup, { interactive: options.interactive ?? true, retention });
+      return "";
+    }
     const rawBackup = JSON.stringify(backup, null, 2);
     assertBackupSize(rawBackup);
     await uploadPrivateGoogleDriveBackup(rawBackup, { interactive: options.interactive ?? true, retention });
@@ -133,8 +159,14 @@ export async function createEncryptedPlacesBackup(places: Place[], target: Backu
 }
 
 async function createDatabaseBackupPayload(): Promise<LocalScoutDatabaseBackup> {
+  // Read both representations from one settled state so the serialized
+  // database and the portable places array cannot straddle a mutation.
+  await awaitPendingPlaceWrites();
   const snapshot = await exportPlaceDatabaseSnapshot();
   const places = await loadAllPlacesFromDatabase();
+  const skippedPhotos = { count: 0 };
+  const backupPlaces = await Promise.all(places.map((place) => placeToBackupPlace(place, skippedPhotos)));
+  lastBackupSkippedPhotos = skippedPhotos.count;
   return {
     app: "LocalScout",
     type: "database-backup",
@@ -145,7 +177,8 @@ async function createDatabaseBackupPayload(): Promise<LocalScoutDatabaseBackup> 
       format: "sqlite-serialized-base64",
       base64: bytesToBase64(snapshot),
     },
-    places: await Promise.all(places.map(placeToBackupPlace)),
+    places: backupPlaces,
+    skippedPhotos: skippedPhotos.count,
   };
 }
 
@@ -170,20 +203,28 @@ export async function pickAndReadEncryptedPlacesBackup(source: BackupTarget) {
   return { canceled: false as const, places };
 }
 
-export async function pickAndRestoreEncryptedPlacesBackup(source: BackupTarget) {
+export async function pickAndRestoreEncryptedPlacesBackup(source: BackupTarget, options: BackupCreationOptions = {}) {
   const raw = await readBackupSource(source);
   if (!raw.contents) {
     return { canceled: true as const, empty: raw.empty, places: [], restoredDatabase: false };
   }
 
-  const payload = await parseBackupPayload(raw.contents);
+  const payload = await parseBackupPayload(raw.contents, options.passphrase);
   if (isDatabaseBackupPayload(payload)) {
     const bytes = base64ToBytes(payload.database.base64);
     const durableData = await readDurableAppDataFromDatabaseSnapshot(bytes);
-    if (hasDurableAppData(durableData)) {
-      await replaceDurableAppDataInDatabase(durableData);
+    if (!durableData.validSnapshot) {
+      // Reject incompatible/corrupt snapshots before touching live state
+      // (audit LS-02): previously a corrupt image was indistinguishable from
+      // a valid empty one and silently wiped nothing or everything.
+      throw new Error("Backup database snapshot is missing required tables.");
     }
+
+    // Stage everything before committing (audit LS-03): decode places and
+    // write their photo files only after the durable commit succeeds, so a
+    // failure cannot leave a mixed-generation database behind.
     const parsed = await databaseBackupToLocalScoutBackup(payload);
+    await replaceDurableAppDataInDatabase(durableData);
     const places = await Promise.all(parsed.places.map((place) => backupPlaceToPlace(place)));
     return { canceled: false as const, places, restoredDatabase: true };
   }
@@ -191,16 +232,6 @@ export async function pickAndRestoreEncryptedPlacesBackup(source: BackupTarget) 
   const parsed = validateLocalScoutBackup(payload);
   const places = await Promise.all(parsed.places.map((place) => backupPlaceToPlace(place)));
   return { canceled: false as const, places, restoredDatabase: false };
-}
-
-function hasDurableAppData(data: Awaited<ReturnType<typeof readDurableAppDataFromDatabaseSnapshot>>) {
-  return (
-    Object.keys(data.appJson).length > 0 ||
-    data.managedCategories.length > 0 ||
-    data.managedTags.length > 0 ||
-    data.shopping.lists.length > 0 ||
-    data.shopping.items.length > 0
-  );
 }
 
 export async function sharePlacesWithUsers(places: Place[]) {
@@ -260,7 +291,7 @@ export function buildPlaceShareText(place: Place) {
   return [title, keywords, phones, mapsUrl].filter(Boolean).join("\n").slice(0, 1200);
 }
 
-async function placeToBackupPlace(place: Place): Promise<BackupPlace> {
+async function placeToBackupPlace(place: Place, skippedPhotos?: { count: number }): Promise<BackupPlace> {
   const photos: BackupPhoto[] = [];
   const menuPhotos: BackupPhoto[] = [];
 
@@ -268,6 +299,8 @@ async function placeToBackupPlace(place: Place): Promise<BackupPlace> {
     const backupPhoto = await uriToBackupPhoto(uri);
     if (backupPhoto) {
       photos.push(backupPhoto);
+    } else if (skippedPhotos) {
+      skippedPhotos.count += 1;
     }
   }
 
@@ -275,6 +308,8 @@ async function placeToBackupPlace(place: Place): Promise<BackupPlace> {
     const backupPhoto = await uriToBackupPhoto(uri);
     if (backupPhoto) {
       menuPhotos.push(backupPhoto);
+    } else if (skippedPhotos) {
+      skippedPhotos.count += 1;
     }
   }
 
@@ -538,10 +573,23 @@ async function shareFile(uri: string, mimeType: string, dialogTitle: string) {
   await Sharing.shareAsync(uri, { mimeType, dialogTitle });
 }
 
-async function encryptBackupPayload(backup: LocalScoutBackup | LocalScoutDatabaseBackup): Promise<EncryptedBackupEnvelope> {
+const PASSPHRASE_BACKUP_KDF_NAME = "PBKDF2-HMAC-SHA256-PASSPHRASE";
+const PASSPHRASE_KDF_ITERATIONS = 210_000;
+
+async function encryptBackupPayload(
+  backup: LocalScoutBackup | LocalScoutDatabaseBackup,
+  passphrase?: string
+): Promise<EncryptedBackupEnvelope> {
   const salt = randomBytes(16);
   const nonce = randomBytes(24);
-  const key = await deriveBackupKey(await getBackupKeyMaterial(), salt, LOCAL_BACKUP_KDF_NAME, ENCRYPTION_ITERATIONS);
+  const usePassphrase = Boolean(passphrase && passphrase.length > 0);
+  // Passphrase-encrypted backups derive their key from the user secret so
+  // they can be restored on any device (audit LS-01/LS-09). Device-key
+  // backups remain the default only for local same-device files.
+  const kdfName = usePassphrase ? PASSPHRASE_BACKUP_KDF_NAME : LOCAL_BACKUP_KDF_NAME;
+  const iterations = usePassphrase ? PASSPHRASE_KDF_ITERATIONS : ENCRYPTION_ITERATIONS;
+  const keyMaterial = usePassphrase ? passphrase! : await getBackupKeyMaterial();
+  const key = await deriveBackupKey(keyMaterial, salt, kdfName, iterations);
   const payload = xchacha20poly1305(key, nonce).encrypt(utf8ToBytes(JSON.stringify(backup)));
 
   return {
@@ -550,8 +598,8 @@ async function encryptBackupPayload(backup: LocalScoutBackup | LocalScoutDatabas
     version: ENCRYPTED_BACKUP_VERSION,
     createdAt: backup.exportedAt,
     kdf: {
-      name: LOCAL_BACKUP_KDF_NAME,
-      iterations: ENCRYPTION_ITERATIONS,
+      name: kdfName,
+      iterations,
       salt: bytesToHex(salt),
     },
     cipher: {
@@ -562,10 +610,12 @@ async function encryptBackupPayload(backup: LocalScoutBackup | LocalScoutDatabas
   };
 }
 
-async function decryptBackupPayload(envelope: EncryptedBackupEnvelope): Promise<unknown> {
+async function decryptBackupPayload(envelope: EncryptedBackupEnvelope, passphrase?: string): Promise<unknown> {
   if (
     envelope.version !== ENCRYPTED_BACKUP_VERSION ||
-    (envelope.kdf?.name !== LOCAL_BACKUP_KDF_NAME && envelope.kdf?.name !== LEGACY_BACKUP_KDF_NAME) ||
+    (envelope.kdf?.name !== LOCAL_BACKUP_KDF_NAME &&
+      envelope.kdf?.name !== LEGACY_BACKUP_KDF_NAME &&
+      envelope.kdf?.name !== PASSPHRASE_BACKUP_KDF_NAME) ||
     envelope.cipher?.name !== "XChaCha20-Poly1305"
   ) {
     throw new Error("BACKUP_IMPORT_UNSUPPORTED");
@@ -575,7 +625,8 @@ async function decryptBackupPayload(envelope: EncryptedBackupEnvelope): Promise<
   const nonce = safeHexToBytes(envelope.cipher.nonce, 24, "BACKUP_IMPORT_UNSUPPORTED");
   const payload = safeHexToBytes(envelope.payload, undefined, "BACKUP_IMPORT_UNSUPPORTED");
   const iterations = clampNumber(envelope.kdf.iterations, 50_000, 600_000, ENCRYPTION_ITERATIONS);
-  const key = await deriveBackupKey(await getBackupKeyMaterial(), salt, envelope.kdf.name, iterations);
+  const keyMaterial = envelope.kdf.name === PASSPHRASE_BACKUP_KDF_NAME ? passphrase ?? "" : await getBackupKeyMaterial();
+  const key = await deriveBackupKey(keyMaterial, salt, envelope.kdf.name, iterations);
 
   try {
     const decrypted = xchacha20poly1305(key, nonce).decrypt(payload);
@@ -629,7 +680,7 @@ async function readBackupSource(source: BackupTarget) {
   return { empty: !raw, contents: raw ?? "" };
 }
 
-async function parseBackupPayload(raw: string): Promise<LocalScoutBackup | LocalScoutDatabaseBackup> {
+async function parseBackupPayload(raw: string, passphrase?: string): Promise<LocalScoutBackup | LocalScoutDatabaseBackup> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -650,7 +701,7 @@ async function parseBackupPayload(raw: string): Promise<LocalScoutBackup | Local
     throw new Error("BACKUP_IMPORT_UNSUPPORTED");
   }
 
-  const decrypted = await decryptBackupPayload(parsed as EncryptedBackupEnvelope);
+  const decrypted = await decryptBackupPayload(parsed as EncryptedBackupEnvelope, passphrase);
   if (isRecord(decrypted) && decrypted.type === "database-backup") {
     return validateDatabaseBackup(decrypted);
   }
@@ -697,7 +748,7 @@ async function databaseBackupToLocalScoutBackup(value: unknown): Promise<LocalSc
     app: "LocalScout",
     version: BACKUP_VERSION,
     exportedAt: backup.exportedAt,
-    places: await Promise.all(places.map(placeToBackupPlace)),
+    places: await Promise.all(places.map((place) => placeToBackupPlace(place))),
   };
 }
 

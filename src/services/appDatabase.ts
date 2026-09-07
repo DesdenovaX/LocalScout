@@ -62,6 +62,7 @@ export type DurableAppDataSnapshot = {
   shopping: ShoppingDatabaseSnapshot;
 };
 
+type StringRow = { name: string };
 type AppJsonRow = {
   key: string;
   value: string;
@@ -266,8 +267,16 @@ export function replaceShoppingSnapshotSync(snapshot: ShoppingDatabaseSnapshot) 
   });
 }
 
-export async function readDurableAppDataFromDatabaseSnapshot(bytes: Uint8Array): Promise<DurableAppDataSnapshot> {
+export async function readDurableAppDataFromDatabaseSnapshot(
+  bytes: Uint8Array
+): Promise<DurableAppDataSnapshot & { validSnapshot: boolean }> {
   const snapshotDb = await SQLite.deserializeDatabaseAsync(bytes);
+  // An incompatible or corrupt snapshot is NOT the same as a valid empty one:
+  // distinguish them so restore can reject garbage instead of silently
+  // treating it as empty (audit LS-02).
+  const requiredTables = await getAllRowsAsync<StringRow>(snapshotDb, "SELECT name FROM sqlite_master WHERE type = 'table'");
+  const tableNames = new Set(requiredTables.map((row) => row.name));
+  const validSnapshot = ["app_json", "managed_terms", "shopping_lists", "shopping_items"].every((table) => tableNames.has(table));
   const appJsonRows = await safeGetAllAsync<AppJsonRow>(snapshotDb, "SELECT key, value FROM app_json");
   const appJson: Record<string, unknown> = {};
   appJsonRows.forEach((row) => {
@@ -307,6 +316,7 @@ export async function readDurableAppDataFromDatabaseSnapshot(bytes: Uint8Array):
     managedCategories,
     managedTags,
     shopping: { activeListId, lists, items },
+    validSnapshot,
   };
 }
 
@@ -434,6 +444,10 @@ async function writeManagedTermAsync(db: SQLite.SQLiteDatabase, type: ManagedTer
      VALUES (?, ?, ?, ?, ?, ?)`,
     [type, term, compact, term.toLocaleLowerCase(), now, now]
   );
+}
+
+async function getAllRowsAsync<T>(db: SQLite.SQLiteDatabase, query: string) {
+  return db.getAllAsync<T>(query, []);
 }
 
 async function safeGetAllAsync<T>(db: SQLite.SQLiteDatabase, query: string) {

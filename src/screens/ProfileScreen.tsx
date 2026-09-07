@@ -51,9 +51,11 @@ import {
   pickAndRestoreEncryptedPlacesBackup,
   pickAndReadSharedPlacesFile,
   sharePlacesWithUsers,
+  getLastBackupSkippedPhotos,
 } from "../services/backup";
+import { reloadTermTranslationCache, saveTermTranslationPair, translateTermAndCache } from "../services/termTranslations";
+import { reloadShoppingItemTranslationCache } from "../services/shoppingItemTranslations";
 import { getCategoryBilingualParts } from "../services/categoryLabels";
-import { saveTermTranslationPair, translateTermAndCache } from "../services/termTranslations";
 import { clearPlaceCategoriesData, clearPlacesData, clearPlaceTagsData, factoryResetAppData } from "../services/dataReset";
 import {
   getProximityNotificationSettings,
@@ -526,7 +528,9 @@ export function ProfileScreen({ route }: Props) {
       if (mode === "backup") {
         await createEncryptedPlacesBackup(places, target);
         closeBackupModal();
-        return target === "googleDrive" ? t("backup.googleDriveBackupReady") : t("backup.localBackupReady");
+        const skipped = getLastBackupSkippedPhotos();
+        const base = target === "googleDrive" ? t("backup.googleDriveBackupReady") : t("backup.localBackupReady");
+        return skipped > 0 ? `${base} ${t("backup.photosSkipped", { count: skipped })}` : base;
       }
 
       const result = await pickAndRestoreEncryptedPlacesBackup(target);
@@ -543,6 +547,8 @@ export function ProfileScreen({ route }: Props) {
       hydrateShoppingLists();
       hydrateFeatureRequests();
       refreshShoppingLinks();
+      reloadTermTranslationCache();
+      reloadShoppingItemTranslationCache();
       closeBackupModal();
       return target === "googleDrive"
         ? t("backup.googleDriveRestored", { count: result.places.length })
@@ -568,6 +574,10 @@ export function ProfileScreen({ route }: Props) {
     void runBackupAction(
       async () => {
         await createEncryptedPlacesBackup(places, target, { interactive: true, retention: 4 });
+        const skippedPhotos = getLastBackupSkippedPhotos();
+        if (skippedPhotos > 0) {
+          void skippedPhotos; // surfaced on next manual backup status; auto flow keeps terse success
+        }
         recordAutomaticBackupSuccess(target);
         const next = { ...autoBackupSettings, [settingKey]: true };
         saveAutoBackupSettings(next);
@@ -1466,14 +1476,14 @@ function SettingsDetail({
   title: string;
 }) {
   const { colors, typography, spacing, radius, elevation } = useTheme();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
 
   const body = (
     <>
       <View style={[styles.detailHeader, { gap: spacing.sm }]}>
         <IconButton
-          accessibilityLabel="Back"
+          accessibilityLabel={t("common.back")}
           icon={
             i18n.language === "ar" ? <ChevronRight size={22} color={colors.primary} /> : <ChevronLeft size={22} color={colors.primary} />
           }

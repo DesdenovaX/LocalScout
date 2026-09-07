@@ -57,3 +57,13 @@ Debug OAuth registration does not authorize release builds. Before shipping:
 5. Test sign-in, backup, retention, and restore using the release-signed build.
 
 If Google Sign-In reports `DEVELOPER_ERROR`, code 10, or "application is not registered to use OAuth2.0", first verify the APK's actual package plus signing SHA-1 against the corresponding Android OAuth client. OAuth changes can take several minutes to propagate.
+
+## Encryption (2026-09-05)
+
+Google Drive backups support optional passphrase encryption. When a passphrase
+is provided at backup time, the uploaded payload is an XChaCha20-Poly1305
+envelope whose key is derived from the passphrase (PBKDF2-HMAC-SHA256, 210k
+iterations) — the Drive token alone cannot decrypt it, and the same passphrase
+restores the backup on any device. Without a passphrase, the payload is
+plaintext JSON protected only by the Drive appDataFolder scope (unchanged
+legacy behavior).

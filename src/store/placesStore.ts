@@ -26,6 +26,7 @@ type PlacesState = {
   places: Place[];
   hydrated: boolean;
   totalCount: number;
+  lastWriteError: string | null;
   hydrate: () => Promise<void>;
   addPlace: (draft: PlaceDraft) => Place;
   updatePlace: (id: string, draft: Partial<PlaceDraft>) => void;
@@ -49,10 +50,50 @@ const preparePlace = (place: Place) => {
   return normalized;
 };
 
+// Persist in order, then reconcile from SQLite only when the queue is idle.
+// Never restore a captured optimistic snapshot over a newer mutation.
+let pendingWrites: Promise<void> = Promise.resolve();
+let writeGeneration = 0;
+
+function enqueuePlaceWrite(task: () => Promise<void>): Promise<void> {
+  const generation = ++writeGeneration;
+  const run = async () => {
+    try {
+      await task();
+    } catch (error) {
+      usePlacesStore.setState({ lastWriteError: error instanceof Error ? error.message : String(error) });
+      throw error;
+    } finally {
+      if (generation === writeGeneration) {
+        const [places, totalCount] = await Promise.all([loadPlacesPageFromDatabase(MEMORY_SNAPSHOT_LIMIT, 0), countPlacesInDatabase()]);
+        if (generation === writeGeneration) {
+          usePlacesStore.setState({ places, totalCount, hydrated: true });
+        }
+      }
+    }
+  };
+  const next = pendingWrites.then(run, run);
+  pendingWrites = next.catch((error: unknown) => {
+    usePlacesStore.setState({ lastWriteError: error instanceof Error ? error.message : String(error) });
+  });
+  return next;
+}
+
+export async function awaitPendingPlaceWrites(): Promise<void> {
+  let observed: Promise<void>;
+  do {
+    observed = pendingWrites;
+    await observed;
+  } while (observed !== pendingWrites);
+  const error = usePlacesStore.getState().lastWriteError;
+  if (error) throw new Error(error);
+}
+
 export const usePlacesStore = create<PlacesState>((set, get) => ({
   places: [],
   hydrated: false,
   totalCount: 0,
+  lastWriteError: null,
   hydrate: async () => {
     const legacyPlaces = readJson<Place[]>(PLACES_KEY, []).map(preparePlace);
     await migrateLegacyPlacesToDatabase(legacyPlaces);
@@ -75,9 +116,14 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       createdAt: now,
       updatedAt: now,
     });
+
     const places = [place, ...get().places.filter((candidate) => candidate.id !== place.id)].slice(0, MEMORY_SNAPSHOT_LIMIT);
-    set({ places, totalCount: Math.max(get().totalCount + 1, places.length), hydrated: true });
-    void upsertPlaceInDatabase(place).catch(() => undefined);
+    set({ places, totalCount: Math.max(get().totalCount + 1, places.length), hydrated: true, lastWriteError: null });
+    void enqueuePlaceWrite(async () => {
+      await upsertPlaceInDatabase(place);
+    }).catch(() => {
+      // The queue reconciles failed writes from SQLite.
+    });
     return place;
   },
   updatePlace: (id, draft) => {
@@ -88,25 +134,20 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       const nextName = "name" in draft ? draft.name?.trim() || undefined : place.name;
       return preparePlace({ ...place, ...draft, name: nextName, updatedAt: new Date().toISOString() });
     });
-    set({ places });
-    const updated = places.find((place) => place.id === id);
-    if (updated) {
-      void upsertPlaceInDatabase(updated).catch(() => undefined);
-    } else {
-      void getPlaceFromDatabase(id)
-        .then((existing) => {
-          if (!existing) {
-            return;
-          }
-          const nextName = "name" in draft ? draft.name?.trim() || undefined : existing.name;
-          return upsertPlaceInDatabase(preparePlace({ ...existing, ...draft, name: nextName, updatedAt: new Date().toISOString() }));
-        })
-        .catch(() => undefined);
-    }
+    set({ places, lastWriteError: null });
+    void enqueuePlaceWrite(async () => {
+      const existing = await getPlaceFromDatabase(id);
+      if (!existing) return;
+      const nextName = "name" in draft ? draft.name?.trim() || undefined : existing.name;
+      await upsertPlaceInDatabase(preparePlace({ ...existing, ...draft, name: nextName, updatedAt: new Date().toISOString() }));
+    }).catch(() => {
+      // The queue reconciles failed writes from SQLite.
+    });
   },
   updatePlacePrivateFields: (id, draft) => {
     const now = new Date().toISOString();
     let updatedPlace: Place | undefined;
+
     const places = get().places.map((place) => {
       if (place.id !== id) {
         return place;
@@ -114,24 +155,24 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       updatedPlace = preparePlace({ ...place, ...draft, updatedAt: now });
       return updatedPlace;
     });
-    set({ places });
-    if (updatedPlace) {
-      void updatePlacePrivateFieldsInDatabase(updatedPlace).catch(() => undefined);
-      return;
-    }
-    void getPlaceFromDatabase(id)
-      .then((existing) => {
-        if (!existing) {
-          return;
-        }
-        return updatePlacePrivateFieldsInDatabase(preparePlace({ ...existing, ...draft, updatedAt: now }));
-      })
-      .catch(() => undefined);
+    set({ places, lastWriteError: null });
+
+    void enqueuePlaceWrite(async () => {
+      const existing = await getPlaceFromDatabase(id);
+      if (!existing) {
+        return;
+      }
+      await updatePlacePrivateFieldsInDatabase(preparePlace({ ...existing, ...draft, updatedAt: now }));
+    }).catch(() => {
+      // Out-of-memory place write failed; queue surfaced it via lastWriteError.
+    });
   },
   deletePlace: (id) => {
     const places = get().places.filter((place) => place.id !== id);
-    set({ places, totalCount: Math.max(0, get().totalCount - 1) });
-    void deletePlaceFromDatabase(id).catch(() => undefined);
+    set({ places, totalCount: Math.max(0, get().totalCount - 1), lastWriteError: null });
+    void enqueuePlaceWrite(() => deletePlaceFromDatabase(id)).catch(() => {
+      // The queue reconciles failed writes from SQLite.
+    });
   },
   importPlaces: (importedPlaces) => {
     const byId = new Map<string, Place>();
@@ -141,16 +182,18 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
     const places = Array.from(byId.values())
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, MEMORY_SNAPSHOT_LIMIT);
-    set({ places, totalCount: Math.max(get().totalCount, places.length), hydrated: true });
-    void upsertPlacesInDatabase(importedPlaces.map(preparePlace))
-      .then(() => countPlacesInDatabase())
-      .then((totalCount) => set({ totalCount }))
-      .catch(() => undefined);
+    set({ places, totalCount: Math.max(get().totalCount, places.length), hydrated: true, lastWriteError: null });
+    void enqueuePlaceWrite(async () => {
+      await upsertPlacesInDatabase(importedPlaces.map(preparePlace));
+      set({ totalCount: await countPlacesInDatabase() });
+    }).catch(() => {
+      // The queue reconciles failed writes from SQLite.
+    });
   },
   replacePlaces: async (replacementPlaces) => {
     const prepared = replacementPlaces.map(preparePlace).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    set({ places: prepared.slice(0, MEMORY_SNAPSHOT_LIMIT), totalCount: prepared.length, hydrated: true });
-    await replaceAllPlacesInDatabase(prepared);
+    set({ places: prepared.slice(0, MEMORY_SNAPSHOT_LIMIT), totalCount: prepared.length, hydrated: true, lastWriteError: null });
+    await enqueuePlaceWrite(() => replaceAllPlacesInDatabase(prepared));
     set({ totalCount: await countPlacesInDatabase() });
   },
   searchPlaces: (keyword) => {

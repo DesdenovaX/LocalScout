@@ -103,6 +103,11 @@ function markNotified(key: string) {
   storage.set(NOTIFIED_KEY, JSON.stringify(notified));
 }
 
+// Process-wide in-flight gate: overlapping proximity checks (20s interval,
+// AppState resume, background task) used to both pass canNotify() before
+// either reached markNotified() and schedule duplicate alerts (audit P1).
+const inFlightProximityNotifications = new Set<string>();
+
 export async function notifyNearPlace(place: Place, item: ShoppingItem) {
   if (!isExplorerModeEnabled()) {
     await cancelScheduledProximityNotifications();
@@ -112,30 +117,35 @@ export async function notifyNearPlace(place: Place, item: ShoppingItem) {
     return;
   }
   const key = `${place.id}:${item.id}`;
-  const permission = await requestNotificationPermission();
-  if (!permission.granted) {
+  if (inFlightProximityNotifications.has(key) || !canNotify(key)) {
     return;
   }
-  if (!canNotify(key)) {
-    return;
+  inFlightProximityNotifications.add(key);
+  try {
+    const permission = await requestNotificationPermission();
+    if (!permission.granted) {
+      return;
+    }
+    const settings = getProximityNotificationSettings();
+    const soundFile = getProximityNotificationSoundFile(settings.sound);
+    await ensureProximityNotificationChannel(settings.sound);
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: i18n.t("appName"),
+        body: i18n.t("notifications.nearPlace", {
+          place: getPlaceDisplayName(place, i18n.t("common.nearby")),
+          service: item.serviceName,
+        }),
+        sound: soundFile ?? true,
+        data: { placeId: place.id, itemId: item.id, type: "proximity" },
+        priority: Notifications.AndroidNotificationPriority.HIGH,
+      },
+      trigger: Platform.OS === "android" ? { channelId: getProximityNotificationChannelId(settings.sound) } : null,
+    });
+    markNotified(key);
+  } finally {
+    inFlightProximityNotifications.delete(key);
   }
-  const settings = getProximityNotificationSettings();
-  const soundFile = getProximityNotificationSoundFile(settings.sound);
-  await ensureProximityNotificationChannel(settings.sound);
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: i18n.t("appName"),
-      body: i18n.t("notifications.nearPlace", {
-        place: getPlaceDisplayName(place, i18n.t("common.nearby")),
-        service: item.serviceName,
-      }),
-      sound: soundFile ?? true,
-      data: { placeId: place.id, itemId: item.id, type: "proximity" },
-      priority: Notifications.AndroidNotificationPriority.HIGH,
-    },
-    trigger: Platform.OS === "android" ? { channelId: getProximityNotificationChannelId(settings.sound) } : null,
-  });
-  markNotified(key);
 }
 
 export async function cancelScheduledProximityNotifications() {

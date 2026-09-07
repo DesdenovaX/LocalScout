@@ -9,6 +9,7 @@ type RatingStarsProps = {
   size?: number;
   touchSize?: number;
   readOnly?: boolean;
+  accessibilityLabel?: string;
 };
 
 class RatingGestureTracker {
@@ -27,7 +28,7 @@ class RatingGestureTracker {
   }
 }
 
-export function RatingStars({ value = 0, onChange, size = 26, touchSize, readOnly = false }: RatingStarsProps) {
+export function RatingStars({ value = 0, onChange, size = 26, touchSize, readOnly = false, accessibilityLabel }: RatingStarsProps) {
   const { colors, spacing } = useTheme();
   const containerSize = readOnly ? size : Math.max(touchSize ?? 36, size);
   const ratingValue = clampRating(value);
@@ -113,7 +114,9 @@ export function RatingStars({ value = 0, onChange, size = 26, touchSize, readOnl
 
   return (
     <View
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="adjustable"
+      accessibilityValue={{ now: ratingValue, min: 0, max: 5 }}
       {...panResponder.panHandlers}
       style={{ width: rowWidth, minHeight: containerSize, justifyContent: "center" }}
     >

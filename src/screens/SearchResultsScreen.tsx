@@ -45,14 +45,18 @@ export function SearchResultsScreen({ route, navigation }: Props) {
         : places.filter((place) => matchesKeyword(keyword, getPlaceSearchTerms(place, managedCategories))),
     [categoryOnly, keyword, managedCategories, managedTags, placeById, placeIds, places, route.params.type]
   );
-  const sorted = useMemo(
-    () =>
-      [...results].sort((a, b) => {
-        if (!location) return 0;
-        return distanceMeters(location, a.location) - distanceMeters(location, b.location);
-      }),
-    [results, location]
-  );
+  const sorted = useMemo(() => {
+    if (!location) {
+      return results;
+    }
+    // Compute each distance exactly once (audit P2): the old comparator
+    // recomputed distanceMeters on EVERY comparison — O(n log n) haversine
+    // calls per location update.
+    return results
+      .map((place) => ({ place, distance: distanceMeters(location, place.location) }))
+      .sort((a, b) => a.distance - b.distance)
+      .map((decorated) => decorated.place);
+  }, [results, location]);
   const mapCenter = sorted[0]?.location ?? location;
 
   return (

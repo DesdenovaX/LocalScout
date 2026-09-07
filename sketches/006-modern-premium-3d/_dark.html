@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LocalScout — Modern Premium + 3D (OSM Carto)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 24px;
+    background: linear-gradient(140deg, #E9E2F7, #F6F1FC 45%, #E2D8F3);
+  }
+  body[data-mode="dark"] { background: radial-gradient(1200px 700px at 50% 30%, #1F1636, #0B0817 70%); }
+
+  .controls { display: flex; gap: 10px; align-items: center; position: relative; z-index: 60; }
+  .controls button {
+    font-family: inherit; font-size: 12.5px; font-weight: 700;
+    padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(124,58,237,.35);
+    background: rgba(255,255,255,.9); color: #4C1D95; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(76,29,149,.16);
+  }
+  .controls button.active { background: linear-gradient(135deg,#A855F7,#7C3AED); border-color: transparent; color: #fff; }
+  .stage-label { font-size: 13px; font-weight: 800; color: #5B21B6; text-transform: uppercase; letter-spacing:.1em; position:relative; z-index:60; }
+  body[data-mode="dark"] .stage-label { color:#C9A9F5; }
+
+  /* ============ THEME TOKENS (violet preserved — Modern Premium palette) ============ */
+  :root, [data-mode="light"] {
+    --bg: #F6F2FB; --surface: #FFFFFF; --surface-2: #F1EBF9;
+    --text: #17121F; --text-muted: #6C6580; --text-faint: #9890AD;
+    --primary: #7C3AED; --primary-2: #A855F7; --primary-deep: #5B21B6;
+    --primary-soft: #F0E8FC; --border: rgba(76,29,149,.10); --border-strong: rgba(124,58,237,.3);
+    --success: #16A34A; --star: #D97706;
+    --tab-bg: rgba(255,255,255,.92);
+    --shadow-sm: 0 2px 6px rgba(76,29,149,.07), 0 10px 24px rgba(76,29,149,.06);
+    --shadow-md: 0 4px 12px rgba(76,29,149,.10), 0 18px 44px rgba(76,29,149,.10);
+    --shadow-lg: 0 12px 32px rgba(76,29,149,.20), 0 34px 70px rgba(76,29,149,.16);
+    --edge: #CBBDF0;
+  }
+  [data-mode="dark"] {
+    --bg: #0D0A18; --surface: #171226; --surface-2: #201833;
+    --text: #F4F0FA; --text-muted: #A79CC2; --text-faint: #7D7196;
+    --primary: #B56BFF; --primary-2: #D8B4FE; --primary-deep: #8B5CF6;
+    --primary-soft: #261A3E; --border: rgba(216,184,255,.14); --border-strong: rgba(196,151,255,.36);
+    --success: #4ADE80; --star: #FBBF24;
+    --tab-bg: rgba(23,18,38,.92);
+    --shadow-sm: 0 2px 6px rgba(0,0,0,.4); --shadow-md: 0 14px 34px rgba(0,0,0,.5); --shadow-lg: 0 24px 60px rgba(0,0,0,.6);
+    --edge: #06040C;
+  }
+
+  .phone {
+    width: 380px; height: 800px; border-radius: 44px; overflow: hidden; position: relative;
+    background: var(--bg);
+    box-shadow: 0 30px 80px rgba(45,25,75,.3), 0 0 0 1px rgba(124,58,237,.1);
+    display: flex; flex-direction: column;
+    transition: background .25s;
+  }
+  .statusbar { display:flex; justify-content:space-between; align-items:center; padding: 12px 26px 4px; font-size:13px; font-weight:800; color: var(--text); position:relative; z-index:30; }
+  .status-right { display:flex; gap:6px; align-items:center; font-size:11px; }
+  .status-right span { background: var(--text-muted); width:14px; height:8px; border-radius:2px; display:inline-block; }
+  .status-right span:nth-child(2){ width:10px; opacity:.55; }
+  .status-right span:nth-child(3){ width:6px; opacity:.3; }
+
+  .header { padding: 10px 22px 2px; display:flex; flex-direction:column; gap:3px; position:relative; z-index:30; }
+  .header .greeting { font-size:11.5px; font-weight:600; color:var(--text-faint); }
+  .header .title-row { display:flex; justify-content:space-between; align-items:center; }
+  .header h1 { font-size:23px; font-weight:900; color:var(--text); letter-spacing:-.03em; }
+  .header h1 .accent { background: linear-gradient(120deg, #A855F7, #7C3AED); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+  /* 3D avatar — gradient face + bottom edge + top highlight */
+  .avatar {
+    width: 42px; height: 42px; border-radius: 14px; position: relative;
+    background: linear-gradient(145deg, var(--primary-2), var(--primary) 60%, var(--primary-deep));
+    display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:15px;
+    box-shadow: inset 0 2px 4px rgba(255,255,255,.5), 0 10px 18px rgba(124,58,237,.4);
+  }
+  .avatar::after { content:""; position:absolute; left:8px; right:8px; bottom:-5px; height:6px; border-radius:0 0 8px 8px; background: var(--edge); opacity:.65; z-index:-1; }
+
+  /* search — floats, lifts on focus */
+  .search-wrap { margin: 12px 22px 8px; position:relative; z-index:35; }
+  .search {
+    display:flex; align-items:center; gap:10px;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 18px; padding: 11px 14px;
+    box-shadow: var(--shadow-md); transition: transform .2s, box-shadow .2s;
+  }
+  .search:focus-within { transform: translateY(-2px) scale(1.012); box-shadow: var(--shadow-lg); }
+  .search svg { flex-shrink:0; }
+  .search input { border:none; outline:none; background:transparent; flex:1; font-family:inherit; font-size:14px; color:var(--text); }
+  .search input::placeholder { color: var(--text-faint); }
+  .search .mic {
+    width:32px; height:32px; border-radius:11px; position:relative;
+    background: linear-gradient(145deg, var(--primary-2), var(--primary));
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: inset 0 1px 2px rgba(255,255,255,.5), inset 0 -3px 6px rgba(0,0,0,.22), 0 6px 12px rgba(124,58,237,.4);
+  }
+
+  .content { flex:1; overflow:hidden; position:relative; }
+
+  /* ============ REAL OSM CARTO MAP TILES (z17 → building numbers) ============ */
+  .mapview { position:absolute; inset:0; overflow:hidden; }
+  .mapview .tiles { position:absolute; inset:0; }
+  .mapview .tiles img { position:absolute; width:256px; height:256px; display:block; image-rendering:auto; }
+  .mapview .dim { position:absolute; inset:0; pointer-events:none; }
+  body[data-mode="light"] .mapview .dim { background: radial-gradient(120% 100% at 50% 0%, transparent 55%, rgba(255,255,255,.28)); }
+  body[data-mode="dark"] .mapview .dim { background: rgba(9,7,20,.38); }
+  body[data-mode="dark"] .mapview .tiles img { filter: saturate(.6) brightness(.72) contrast(1.02); }
+
+  /* 3D pins — floating with drop shadow + soft ground blur */
+  .pin3d { position:absolute; z-index:20; filter: drop-shadow(0 10px 8px rgba(30,20,55,.32)); }
+  .pin3d .head {
+    width: 28px; height: 28px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg);
+    background: linear-gradient(145deg, #fff 0%, var(--primary-2) 30%, var(--primary) 70%, var(--primary-deep) 100%);
+    box-shadow: inset 0 2px 3px rgba(255,255,255,.75), inset 0 -4px 6px rgba(0,0,0,.28);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .pin3d .head .dot { width:9px; height:9px; border-radius:50%; background:#fff; transform: rotate(45deg); box-shadow: inset 0 -2px 3px rgba(0,0,0,.2); }
+  .pin3d .sh { position:absolute; left:50%; bottom:-14px; transform:translateX(-50%); width:30px; height:9px; border-radius:50%; background: radial-gradient(ellipse at 50% 50%, rgba(23,20,63,.4), transparent 70%); }
+  .pin3d.b .head { background: linear-gradient(145deg,#7CFFB0,#22C55E 60%,#15803D); }
+  .pin3d.o .head { background: linear-gradient(145deg,#FFE4A3,#F59E0B 60%,#B45309); }
+
+  /* map controls — 3D raised buttons */
+  .map-controls { position:absolute; right:14px; top:86px; display:flex; flex-direction:column; gap:9px; z-index:22; }
+  .mctl {
+    width: 42px; height: 42px; border-radius: 14px; position:relative;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.7), var(--shadow-md);
+    transition: transform .16s, box-shadow .16s;
+  }
+  .mctl svg { color: var(--primary); }
+  .mctl::after { content:""; position:absolute; left:10px; right:10px; bottom:-5px; height:5px; border-radius:0 0 8px 8px; background: var(--edge); opacity:.85; z-index:-1; }
+  .mctl:active { transform: translateY(3px) scale(.96); box-shadow: inset 0 1px 1px rgba(255,255,255,.5), var(--shadow-sm); }
+
+  /* ============ FLOATING PLACE CARD (3D: top highlight + side edge + hover lift) ============ */
+  .card-pop {
+    position:absolute; left:16px; right:16px; bottom:128px; z-index:40;
+    background: var(--surface); border-radius: 24px; padding: 16px;
+    border: 1px solid var(--border-strong);
+    border-top: 2px solid rgba(255,255,255,.9);
+    box-shadow: var(--shadow-lg);
+    transform: translateY(0);
+    transition: transform .22s cubic-bezier(.2,.9,.3,1.15), box-shadow .22s;
+  }
+  .card-pop::after { content:""; position:absolute; left:24px; right:24px; bottom:-8px; height:10px; border-radius:0 0 16px 16px; background: var(--edge); opacity:.55; filter: blur(1px); z-index:-1; }
+  .card-pop:hover { transform: translateY(-5px) scale(1.01); box-shadow: 0 22px 52px rgba(76,29,149,.28), 0 50px 100px rgba(76,29,149,.22); }
+  .card-pop .name { font-size:16px; font-weight:800; color:var(--text); }
+  .card-pop .meta { font-size:12px; color:var(--text-muted); margin-top:3px; display:flex; align-items:center; gap:6px; }
+  .stars { color:var(--star); font-size:12px; letter-spacing:1px; }
+  .card-pop .row { display:flex; gap:8px; margin-top:12px; }
+  .chip { flex:1; text-align:center; font-size:12.5px; font-weight:700; padding:10px 0; border-radius:14px; position:relative; cursor:pointer; transition: transform .16s, box-shadow .16s; }
+  .chip.filled { background: linear-gradient(145deg, var(--primary-2), var(--primary) 60%, var(--primary-deep)); color:#fff; box-shadow: inset 0 1px 2px rgba(255,255,255,.55), inset 0 -4px 8px rgba(0,0,0,.2), 0 10px 22px rgba(124,58,237,.42); }
+  .chip.ghost { background: var(--surface-2); border:1px solid var(--border-strong); color:var(--text); box-shadow: inset 0 1px 2px rgba(255,255,255,.6), 0 6px 14px rgba(76,29,149,.1); }
+  .chip:active { transform: translateY(3px) scale(.97); box-shadow: 0 2px 6px rgba(76,29,149,.18); }
+
+  /* ============ DIRECTORY (3D list cards) ============ */
+  .dir-view { display:none; padding: 4px 18px 132px; overflow-y:auto; height:100%; scrollbar-width:none; }
+  .dir-view::-webkit-scrollbar { display:none; }
+  .dir-head { display:flex; justify-content:space-between; align-items:baseline; margin: 16px 2px 10px; }
+  .dir-head h2 { font-size:16px; font-weight:800; color:var(--text); }
+  .dir-head a { font-size:12px; font-weight:700; color:var(--primary); }
+  .cats { display:flex; gap:8px; overflow-x:auto; padding-bottom:12px; scrollbar-width:none; }
+  .cats::-webkit-scrollbar { display:none; }
+  .cat { flex-shrink:0; font-size:12.5px; font-weight:700; padding:8px 15px; border-radius:999px; background: var(--surface); border:1px solid var(--border-strong); color:var(--text-muted); box-shadow: var(--shadow-sm); transition: transform .16s; }
+  .cat.on { background: linear-gradient(145deg, var(--primary-2), var(--primary)); color:#fff; border-color:transparent; box-shadow: inset 0 1px 2px rgba(255,255,255,.5), 0 8px 16px rgba(124,58,237,.35); }
+  .cat:active { transform: translateY(2px) scale(.97); }
+  .pcard {
+    display:flex; gap:12px; background: var(--surface); border-radius: 20px; padding: 13px; margin-bottom: 14px;
+    border:1px solid var(--border-strong); border-top:2px solid rgba(255,255,255,.85);
+    box-shadow: var(--shadow-md);
+    transition: transform .22s cubic-bezier(.2,.9,.3,1.15), box-shadow .22s;
+  }
+  .pcard::after { content:""; position:absolute; left:24px; right:24px; bottom:-7px; height:9px; border-radius:0 0 14px 14px; background: var(--edge); opacity:.8; z-index:-1; }
+  .pcard:hover { transform: translateY(-4px) scale(1.012); box-shadow: 0 18px 44px rgba(76,29,149,.24), 0 40px 90px rgba(76,29,149,.2); }
+  .pcard .thumb {
+    width: 54px; height: 54px; border-radius: 16px; flex-shrink:0; position:relative;
+    background: linear-gradient(145deg, #F7F1FE, var(--surface-2));
+    display:flex; align-items:center; justify-content:center; font-size:22px;
+    box-shadow: inset 0 2px 3px rgba(255,255,255,.7), inset 0 -4px 8px rgba(76,29,149,.12), 0 6px 12px rgba(76,29,149,.14);
+  }
+  .pcard .info { flex:1; min-width:0; }
+  .pcard .nm { font-size:14.5px; font-weight:800; color:var(--text); }
+  .pcard .sub { font-size:12px; color:var(--text-muted); margin-top:2px; display:flex; gap:6px; align-items:center; }
+  .pcard .sub .dot { width:3px; height:3px; border-radius:50%; background:var(--text-faint); }
+  .pcard .dist { font-size:11.5px; color:var(--text-faint); margin-top:4px; }
+  .pcard .chevron { display:flex; align-items:center; color:var(--primary); }
+
+  /* ============ 3D TAB BAR ============ */
+  .tabbar {
+    position:absolute; left:12px; right:12px; bottom:14px; z-index:50;
+    display:flex; align-items:center; justify-content:space-around;
+    background: var(--tab-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-radius: 30px; padding: 6px 8px 10px;
+    border: 1px solid var(--border-strong); border-top: 2px solid rgba(255,255,255,.65);
+    box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .tabbar::after { content:""; position:absolute; left:36px; right:36px; bottom:-9px; height:12px; border-radius:0 0 20px 20px; background: var(--edge); opacity:.9; filter: blur(1px); z-index:-1; }
+  .tab { display:flex; flex-direction:column; align-items:center; gap:3px; flex:1; }
+  .tab .ic { width:42px; height:24px; display:flex; align-items:center; justify-content:center; }
+  .tab span { font-size:10px; font-weight:600; color:var(--text-faint); }
+  .tab.on span { color:var(--primary); }
+  .tab.on svg { color:var(--primary); }
+  .tab svg { color: var(--text-faint); }
+  .tab.cta .bubble {
+    width: 52px; height: 52px; border-radius: 18px; margin-top: -32px; position:relative;
+    background: linear-gradient(145deg, var(--primary-2), var(--primary) 55%, var(--primary-deep));
+    display:flex; align-items:center; justify-content:center; color:#fff;
+    box-shadow: inset 0 2px 4px rgba(255,255,255,.55), inset 0 -6px 12px rgba(0,0,0,.3), 0 16px 30px rgba(124,58,237,.5);
+    transition: transform .16s;
+  }
+  .tab.cta .bubble::after { content:""; position:absolute; left:14px; right:14px; bottom:-7px; height:8px; border-radius:0 0 12px 12px; background: var(--primary-deep); opacity:.75; z-index:-1; }
+  .tab.cta span { margin-top:2px; color:var(--primary); font-weight:800; }
+  .tab.cta .bubble:active { transform: translateY(4px) scale(.94); }
+</style>
+</head>
+<body data-mode="light">
+  <div class="stage-label">Final — Modern Premium + 3D · OSM Carto map</div>
+  <div class="controls">
+    <button id="modeBtn" onclick="toggleMode()">Switch to Dark</button>
+    <button id="viewBtn" class="active" onclick="toggleView()">Showing: Map</button>
+  </div>
+
+  <div class="phone">
+    <div class="statusbar"><span>9:41</span><div class="status-right"><span></span><span></span><span></span></div></div>
+    <div class="header">
+      <div class="greeting">Good evening, Ahmed</div>
+      <div class="title-row">
+        <h1>Local<span class="accent">Scout</span></h1>
+        <div class="avatar">A</div>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <div class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9890AD" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input placeholder="Search places, shops, services…" />
+        <div class="mic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- MAP (real OSM Carto tiles at z17, building numbers visible) -->
+      <div class="mapview" id="mapView">
+        <div class="tiles" id="tiles"></div>
+        <div class="dim"></div>
+        <div class="pin3d" style="top:30%;left:36%"><div class="head"><div class="dot"></div></div><div class="sh"></div></div>
+        <div class="pin3d b" style="top:52%;left:62%"><div class="head"><div class="dot"></div></div><div class="sh"></div></div>
+        <div class="pin3d o" style="top:43%;left:14%"><div class="head"><div class="dot"></div></div><div class="sh"></div></div>
+        <div class="map-controls">
+          <div class="mctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></div>
+          <div class="mctl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M3 12h18" /></svg></div>
+        </div>
+      </div>
+
+      <!-- DIRECTORY -->
+      <div class="dir-view" id="dirView">
+        <div class="dir-head"><h2>Near you</h2><a href="#">See all</a></div>
+        <div class="cats">
+          <div class="cat on">All</div><div class="cat">Cafés</div><div class="cat">Restaurants</div><div class="cat">Pharmacies</div><div class="cat">Markets</div><div class="cat">Services</div>
+        </div>
+        <div class="pcard">
+          <div class="thumb">☕</div>
+          <div class="info"><div class="nm">Café Riche</div><div class="sub"><span class="stars">★★★★★</span> 4.8 <span class="dot"></span> Downtown</div><div class="dist">420 m · Open until 1:00 AM</div></div>
+          <div class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></div>
+        </div>
+        <div class="pcard">
+          <div class="thumb">🍽️</div>
+          <div class="info"><div class="nm">El Safwa Grill</div><div class="sub"><span class="stars">★★★★☆</span> 4.4 <span class="dot"></span> Masr El Gedida</div><div class="dist">650 m · Open now</div></div>
+          <div class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></div>
+        </div>
+        <div class="pcard">
+          <div class="thumb">💊</div>
+          <div class="info"><div class="nm">Seif Pharmacy</div><div class="sub"><span class="stars">★★★★☆</span> 4.5 <span class="dot"></span> 24h Pharmacy</div><div class="dist">800 m · Open 24 hours</div></div>
+          <div class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></div>
+        </div>
+        <div class="pcard">
+          <div class="thumb">🛒</div>
+          <div class="info"><div class="nm">Fresh Market</div><div class="sub"><span class="stars">★★★★☆</span> 4.3 <span class="dot"></span> Maadi</div><div class="dist">1.2 km · Closes 11:00 PM</div></div>
+          <div class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></div>
+        </div>
+      </div>
+
+      <!-- FLOATING PLACE CARD -->
+      <div class="card-pop">
+        <div class="name">Brew Lab Coffee</div>
+        <div class="meta"><span class="stars">★★★★☆</span> 4.6 (210) <span>·</span> 350 m</div>
+        <div class="row">
+          <div class="chip filled">Directions</div>
+          <div class="chip ghost">Details</div>
+        </div>
+      </div>
+
+      <!-- TAB BAR -->
+      <div class="tabbar">
+        <div class="tab on"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM21 21l-4.35-4.35M9 7v4M7 9h4"/></svg></div><span>Map</span></div>
+        <div class="tab"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 10h6M9 14h4M4 4h16v12H4z" /><path d="M8 20h8"/></svg></div><span>Lists</span></div>
+        <div class="tab cta"><div class="bubble"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><span>Add</span></div>
+        <div class="tab"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><span>Browse</span></div>
+        <div class="tab"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></div><span>Profile</span></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ---- Real OSM Carto raster tiles at z17 (building numbers visible) ----
+  // Center: Maadi / New Cairo area, Egypt
+  const LAT = 29.9686, LON = 31.2584, Z = 17;
+  const n = Math.pow(2, Z);
+  const latRad = LAT * Math.PI / 180;
+  const fx = (LON + 180) / 360 * n;
+  const fy = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n;
+  const TILE = 256;
+  const mapEl = document.getElementById("tiles");
+  const parent = mapEl.parentElement;
+  const rectW = parent.clientWidth, rectH = parent.clientHeight;
+  // tile grid needed to cover the viewport
+  const minCol = Math.floor(fx - rectW / 2 / TILE);
+  const maxCol = Math.ceil(fx + rectW / 2 / TILE);
+  const minRow = Math.floor(fy - rectH / 2 / TILE);
+  const maxRow = Math.ceil(fy + rectH / 2 / TILE);
+  let frag = "";
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let col = minCol; col <= maxCol; col++) {
+      const x = col, y = row;
+      if (y < 0 || y >= n) continue;
+      const left = Math.round((x - fx) * TILE + rectW / 2 - TILE / 2);
+      const top = Math.round((y - fy) * TILE + rectH / 2 - TILE / 2);
+      frag += `<img src="https://tile.openstreetmap.org/${Z}/${x}/${y}.png" style="left:${left}px;top:${top}px" alt="" />`;
+    }
+  }
+  mapEl.innerHTML = frag;
+
+  function toggleMode() {
+    const body = document.body;
+    const dark = body.getAttribute("data-mode") === "light";
+    body.setAttribute("data-mode", dark ? "dark" : "light");
+    document.getElementById("modeBtn").textContent = dark ? "Switch to Light" : "Switch to Dark";
+  }
+  const showMap = (yes) => {
+    document.getElementById("mapView").style.display = yes ? "block" : "none";
+    document.getElementById("dirView").style.display = yes ? "block" : "none";
+    document.querySelector(".card-pop").style.display = yes ? "block" : "none";
+    document.getElementById("viewBtn").textContent = yes ? "Showing: Map" : "Showing: Directory";
+  };
+  document.getElementById("viewBtn").addEventListener("click", () => showMap(document.getElementById("mapView").style.display === "none"));
+</script>
+<script>setTimeout(()=>toggleMode(),50);</script></body>
+</html>

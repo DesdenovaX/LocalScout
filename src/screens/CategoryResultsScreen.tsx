@@ -55,7 +55,7 @@ export function CategoryResultsScreen({ route, navigation }: Props) {
           <View style={[styles.header, { gap: spacing.md }]}>
             <View style={[styles.titleRow, { gap: spacing.sm }]}>
               <IconButton
-                accessibilityLabel={t("common.cancel")}
+                accessibilityLabel={t("common.back")}
                 icon={isArabic ? <ArrowRight size={22} /> : <ArrowLeft size={22} />}
                 onPress={() => navigation.goBack()}
                 size={46}

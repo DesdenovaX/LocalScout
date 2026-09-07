@@ -28,6 +28,10 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
   const restartTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const processing = useRef(false);
   const manuallyStopping = useRef(false);
+  // Token that invalidates in-flight start()s across stop()/unmount so a
+  // permission-prompt resolve cannot resurrect recognition afterwards
+  // (audit P1).
+  const startGeneration = useRef(0);
   const currentLanguage = useRef("ar-EG");
   const currentRecognitionLanguages = useRef<string[]>(DEFAULT_ALTERNATE_LANGUAGES);
   const accumulatedTranscript = useRef("");
@@ -226,7 +230,12 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
       manuallyStopping.current = false;
       clearSilenceTimer();
       clearRestartTimer();
+      const generation = startGeneration.current;
       const permission = await requestSpeechPermission();
+      if (startGeneration.current !== generation) {
+        // stop() or unmount happened while the permission prompt was open.
+        return;
+      }
       if (!permission.granted) {
         setError("permission");
         return;
@@ -251,6 +260,7 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
 
   const stop = useCallback(() => {
     manuallyStopping.current = true;
+    startGeneration.current += 1;
     clearSilenceTimer();
     clearRestartTimer();
     ExpoSpeechRecognitionModule.stop();
@@ -273,10 +283,16 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
 
   useEffect(
     () => () => {
+      startGeneration.current += 1;
       clearSilenceTimer();
       clearRestartTimer();
       if (activeVoiceSessionId === sessionId.current) {
         activeVoiceSessionId = undefined;
+        try {
+          ExpoSpeechRecognitionModule.stop();
+        } catch {
+          // Already stopped — nothing to do.
+        }
       }
     },
     [clearRestartTimer, clearSilenceTimer]

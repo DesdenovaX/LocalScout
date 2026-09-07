@@ -39,7 +39,11 @@ async function requestFeaturePermission<T extends PermissionLike>(
   getPermission: PermissionGetter<T>,
   requestPermission: PermissionRequester<T>
 ) {
-  return requestIfAllowed(getPermission, requestPermission, !hasCompletedInitialPermissionSetup());
+  // Feature screens own their own prompt: a first-run denial (canAskAgain
+  // still true) stays recoverable from the feature UI instead of becoming a
+  // permanent in-app dead end (audit P1). requestIfAllowed already skips the
+  // OS prompt only for granted or permanently-denied permissions.
+  return requestIfAllowed(getPermission, requestPermission, true);
 }
 
 export async function runInitialPermissionSetup() {

@@ -90,6 +90,8 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place?.id]);
 
+  // Pending rating saves retain their place and values when navigating away.
+
   if (!place) {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: colors.background, padding: spacing.md }]}>
@@ -167,7 +169,7 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
       <ScrollView contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.md }]}>
         <View style={[styles.detailTopBar, { width: contentWidth, gap: spacing.md }]}>
           <IconButton
-            accessibilityLabel="Back"
+            accessibilityLabel={t("common.back")}
             icon={<ChevronLeft size={26} />}
             onPress={() => navigation.goBack()}
             size={56}
@@ -372,6 +374,7 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
               ) : null}
             </View>
             <RatingStars
+              accessibilityLabel={t("details.ratingQuality")}
               size={19}
               touchSize={32}
               value={ratingQuality}
@@ -415,6 +418,7 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
               ) : null}
             </View>
             <RatingStars
+              accessibilityLabel={t("details.ratingPrice")}
               size={19}
               touchSize={32}
               value={ratingPrice}

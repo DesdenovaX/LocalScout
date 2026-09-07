@@ -124,7 +124,11 @@ export function LocalScoutMap({
   const defaultBearing = use3dCamera ? -24 : 0;
   const resolvedBearing = bearingOverride?.styleId === styleId ? bearingOverride.bearing : defaultBearing;
   const [viewportZoom, setViewportZoom] = useState(resolvedZoom);
-  const shouldClusterPlaces = !mini && viewportZoom <= PLACE_CLUSTER_MAX_ZOOM;
+  // Cluster whenever zoom is low OR the loaded set exceeds the custom-marker
+  // render cap: previously an unclustered >800-place set produced an EMPTY
+  // marker array while all native layers stayed hidden — a populated map
+  // rendered blank at the normal default zoom (audit P1).
+  const shouldClusterPlaces = !mini && (viewportZoom <= PLACE_CLUSTER_MAX_ZOOM || places.length > MAX_RENDERED_PLACE_MARKERS);
   const nativePlaceLayerVisibility = "none";
   const [initialViewState] = useState(() => ({
     center: [mapCenter.longitude, mapCenter.latitude] as [number, number],
@@ -151,7 +155,9 @@ export function LocalScoutMap({
     if (shouldClusterPlaces) {
       return placesGeoJson.features;
     }
-    return placesGeoJson.features.length <= MAX_RENDERED_PLACE_MARKERS ? placesGeoJson.features : [];
+    // With clustering forced on for over-cap sets, reaching here means the
+    // feature count is within the cap — render it.
+    return placesGeoJson.features;
   }, [mini, placesGeoJson.features, shouldClusterPlaces]);
 
   const emitViewportChange = useCallback(
@@ -445,7 +451,7 @@ export function LocalScoutMap({
               lngLat={[longitude, latitude]}
               onPress={() => selectFeaturePlace(feature.properties.id)}
             >
-              <PlacePin />
+              <PlacePin accessibilityLabel={feature.properties.name} />
             </Marker>
           );
         })}

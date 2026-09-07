@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -130,6 +130,11 @@ export function DirectoryScreen() {
     let cancelled = false;
     setDirectoryLoading(true);
 
+    // Capture the current store state for the empty-database fallback.
+    const currentPlaces = usePlacesStore.getState().places;
+    const currentCategories = useCategoriesStore.getState().categories;
+    const currentTags = useTagsStore.getState().tags;
+
     Promise.all([loadDirectoryEntriesFromPlaceDatabase(i18n.language), countPlacesInDatabase()])
       .then(([entries, databasePlaceCount]) => {
         if (cancelled) {
@@ -140,13 +145,13 @@ export function DirectoryScreen() {
           setPlaceCount(databasePlaceCount);
           return;
         }
-        setDirectoryEntries(getCachedDirectoryEntries(places, managedCategories, managedTags, i18n.language));
-        setPlaceCount(places.length);
+        setDirectoryEntries(getCachedDirectoryEntries(currentPlaces, currentCategories, currentTags, i18n.language));
+        setPlaceCount(currentPlaces.length);
       })
       .catch(() => {
         if (!cancelled) {
-          setDirectoryEntries(getCachedDirectoryEntries(places, managedCategories, managedTags, i18n.language));
-          setPlaceCount(places.length);
+          setDirectoryEntries(getCachedDirectoryEntries(currentPlaces, currentCategories, currentTags, i18n.language));
+          setPlaceCount(currentPlaces.length);
         }
       })
       .finally(() => {
@@ -158,7 +163,9 @@ export function DirectoryScreen() {
     return () => {
       cancelled = true;
     };
-  }, [directorySignature, i18n.language, managedCategories, managedTags, places]);
+    // Assignment edits can change directory counts without changing the
+    // number of places, so observe the places snapshot as well.
+  }, [directorySignature, i18n.language, places]);
   const categoryEntries = useMemo(() => directoryEntries.filter((entry) => entry.type === "category"), [directoryEntries]);
   const tagEntries = useMemo(() => directoryEntries.filter((entry) => entry.type === "tag"), [directoryEntries]);
   const topCategoryEntries = useMemo(
@@ -495,6 +502,7 @@ export function DirectoryScreen() {
                   <Pressable
                     key={letter}
                     accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     onPress={() => setSelectedLetter(letter === alphabet[0] ? undefined : selectedLetter === letter ? undefined : letter)}
                     style={[
                       styles.alphabetItem,
@@ -637,6 +645,7 @@ function AllCategoryCard({ count, onPress, selected }: { count: number; onPress:
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.categoryCard,
@@ -691,6 +700,7 @@ function DirectoryCategoryCard({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.categoryCard,
@@ -771,6 +781,7 @@ function DirectoryTagChip({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tagChip,
@@ -823,7 +834,7 @@ function DirectoryTagChip({
   );
 }
 
-function PremiumDirectoryPlaceCard({ place, onPress }: { place: Place; onPress: () => void }) {
+const PremiumDirectoryPlaceCard = memo(function PremiumDirectoryPlaceCard({ place, onPress }: { place: Place; onPress: () => void }) {
   const { colors, typography, radius } = useTheme();
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
@@ -839,6 +850,7 @@ function PremiumDirectoryPlaceCard({ place, onPress }: { place: Place; onPress: 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       onPress={onPress}
       style={({ pressed }) => [
         styles.placeCard,
@@ -914,7 +926,7 @@ function PremiumDirectoryPlaceCard({ place, onPress }: { place: Place; onPress: 
       </View>
     </Pressable>
   );
-}
+});
 
 function FilterGroup({ children, title }: { children: React.ReactNode; title: string }) {
   const { colors, typography } = useTheme();

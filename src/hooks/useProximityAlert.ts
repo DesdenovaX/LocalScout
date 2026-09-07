@@ -155,15 +155,26 @@ async function checkProximityAtLocation(currentLocation: { latitude: number; lon
     places = memoryPlaces;
   }
 
+  // Pre-filter by distance ONCE per run and precompute each candidate's
+  // search terms once (audit P2): previously every item re-computed
+  // distanceMeters and getPlaceSearchTerms for every place —
+  // O(items x places) fuzzy work every 20 seconds.
+  const candidates = places
+    .filter((candidate) => distanceMeters(currentLocation, candidate.location) <= radiusMeters)
+    .map((candidate) => ({ place: candidate, terms: getPlaceSearchTerms(candidate) }));
+
+  if (candidates.length === 0 || items.length === 0) {
+    return;
+  }
+
   for (const item of items) {
     const itemTerms = getItemProximityTerms(item);
-    const place = places.find(
-      (candidate) =>
-        distanceMeters(currentLocation, candidate.location) <= radiusMeters &&
-        itemTerms.some((term) => matchesKeyword(term, getPlaceSearchTerms(candidate)))
-    );
-    if (place) {
-      await notifyNearPlace(place, item);
+    if (itemTerms.length === 0) {
+      continue;
+    }
+    const match = candidates.find((candidate) => itemTerms.some((term) => matchesKeyword(term, candidate.terms)));
+    if (match) {
+      await notifyNearPlace(match.place, item);
     }
   }
 }

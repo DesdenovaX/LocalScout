@@ -6,6 +6,7 @@ import { getBestShoppingCategory } from "../services/shoppingIntent";
 import { cleanShoppingQuantity, formatShoppingItemName } from "../services/shoppingText";
 import { ShoppingItem, ShoppingItemDraft, ShoppingList } from "../types/shoppingItem";
 import { usePlacesStore } from "./placesStore";
+import { cancelScheduledNotificationsForItem } from "../services/notifications";
 
 const SHOPPING_KEY = "shopping_items";
 const LISTS_KEY = "shopping_lists";
@@ -152,15 +153,26 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     }
     const items = current.items.filter((item) => item.listId !== id);
     const activeListId = current.activeListId === id ? lists[0].id : current.activeListId;
+    current.items
+      .filter((item) => item.listId === id)
+      .forEach((item) => void cancelScheduledNotificationsForItem(item.id).catch(() => undefined));
     persist(lists, items, activeListId);
     set({ lists, items, activeListId });
     return true;
   },
   toggleListNotifications: (id) => {
     const current = get();
+    const target = current.lists.find((list) => list.id === id);
     const lists = current.lists.map((list) =>
       list.id === id ? { ...list, notificationsEnabled: !list.notificationsEnabled, updatedAt: new Date().toISOString() } : list
     );
+    if (target && target.notificationsEnabled) {
+      // Turning notifications OFF must also drop already-scheduled reminders
+      // for this list's items (audit P1).
+      current.items
+        .filter((item) => item.listId === id)
+        .forEach((item) => void cancelScheduledNotificationsForItem(item.id).catch(() => undefined));
+    }
     persist(lists, current.items, current.activeListId);
     set({ lists });
   },
@@ -176,6 +188,9 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     });
     if (!updatedItem) {
       return undefined;
+    }
+    if (updatedItem.notificationsEnabled === false) {
+      void cancelScheduledNotificationsForItem(updatedItem.id).catch(() => undefined);
     }
     persist(current.lists, items, current.activeListId);
     set({ items });
@@ -226,18 +241,27 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
           draft.serviceName !== undefined || draft.linkedKeyword !== undefined ? hasLinkedPlace(serviceName, linkedKeyword) : next.isLinked,
       };
     });
+    const updated = items.find((item) => item.id === id);
+    if (
+      updated &&
+      ((draft.dueDate !== undefined && !updated.dueDate) || (draft.notificationsEnabled === false && !updated.notificationsEnabled))
+    ) {
+      void cancelScheduledNotificationsForItem(updated.id).catch(() => undefined);
+    }
     persist(current.lists, items, current.activeListId);
     set({ items });
   },
   completeItem: (id) => {
     const current = get();
     const items = current.items.filter((item) => item.id !== id);
+    void cancelScheduledNotificationsForItem(id).catch(() => undefined);
     persist(current.lists, items, current.activeListId);
     set({ items });
   },
   removeItem: (id) => {
     const current = get();
     const items = current.items.filter((item) => item.id !== id);
+    void cancelScheduledNotificationsForItem(id).catch(() => undefined);
     persist(current.lists, items, current.activeListId);
     set({ items });
   },
@@ -252,6 +276,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
   },
   resetShoppingLists: () => {
     const defaultList = createDefaultList();
+    get().items.forEach((item) => void cancelScheduledNotificationsForItem(item.id).catch(() => undefined));
     persist([defaultList], [], defaultList.id);
     set({ lists: [defaultList], items: [], activeListId: defaultList.id });
   },

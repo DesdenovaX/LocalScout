@@ -184,6 +184,24 @@ function normalize(value: string) {
   return normalizeTermForMatch(value);
 }
 
+/**
+ * Reload the dynamic translation cache from the durable store. Restore calls
+ * this after replacing app_json so a same-session restore cannot keep using
+ * (and later write back) the stale pre-restore cache (audit LS-06).
+ */
+export function reloadTermTranslationCache() {
+  const reloaded = readAppJsonSync<Record<string, TranslationPair>>(
+    DYNAMIC_TRANSLATIONS_KEY,
+    {},
+    readJson<Record<string, TranslationPair>>(DYNAMIC_TRANSLATIONS_KEY, {})
+  );
+  for (const key of Object.keys(dynamicTranslations)) {
+    delete dynamicTranslations[key];
+  }
+  Object.assign(dynamicTranslations, reloaded);
+  translationVersion += 1;
+}
+
 export function getTranslatedTerm(value: string, language: string) {
   const normalized = normalize(value);
   const group = groupsByAlias.get(normalized)?.[0];
