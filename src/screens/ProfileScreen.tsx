@@ -49,7 +49,7 @@ import {
   BackupTarget,
   createEncryptedPlacesBackup,
   pickAndRestoreEncryptedPlacesBackup,
-  pickAndReadSharedPlacesFile,
+  pickAndImportSharedPlacesFile,
   sharePlacesWithUsers,
   getLastBackupSkippedPhotos,
 } from "../services/backup";
@@ -65,9 +65,13 @@ import {
   saveProximityNotificationCustomSound,
   saveProximityNotificationRange,
   saveProximityNotificationSound,
+  channelSettingsExtras,
+  channelSettingsIntent,
 } from "../services/notificationSettings";
-import { ensureProximityNotificationChannels } from "../services/notifications";
+import { ensureProximityNotificationChannels, reconcileShoppingReminders } from "../services/notifications";
 import { pickNotificationRingtone } from "../services/androidRingtonePicker";
+import * as IntentLauncher from "expo-intent-launcher";
+
 import { AppLanguage, setAppLanguage } from "../i18n";
 import { useCategoriesStore } from "../store/categoriesStore";
 import { FeatureRequestItem, FeatureRequestVote, useFeatureRequestStore } from "../store/featureRequestStore";
@@ -91,7 +95,6 @@ export function ProfileScreen({ route }: Props) {
   const places = usePlacesStore((state) => state.places);
   const placeCount = usePlacesStore((state) => state.totalCount);
   const hydratePlaces = usePlacesStore((state) => state.hydrate);
-  const importPlaces = usePlacesStore((state) => state.importPlaces);
   const replacePlaces = usePlacesStore((state) => state.replacePlaces);
   const updatePlace = usePlacesStore((state) => state.updatePlace);
   const categories = useCategoriesStore((state) => state.categories);
@@ -136,6 +139,8 @@ export function ProfileScreen({ route }: Props) {
   const [tagSelectedLetter, setTagSelectedLetter] = useState("All");
   const [termAddModalType, setTermAddModalType] = useState<"category" | "tag" | undefined>();
   const [backupBusy, setBackupBusy] = useState(false);
+  // CR-06: passphrase for manual encrypted backups (never persisted).
+  const [backupPassphrase, setBackupPassphrase] = useState("");
   const [backupStatus, setBackupStatus] = useState("");
   const [backupStatusTone, setBackupStatusTone] = useState<"info" | "success" | "error">("info");
   const [backupMode, setBackupMode] = useState<BackupMode | undefined>();
@@ -270,7 +275,16 @@ export function ProfileScreen({ route }: Props) {
       saveProximityNotificationCustomSound(result.uri, name);
       setProximitySound("custom");
       setProximityCustomSoundName(name);
-      void ensureProximityNotificationChannels();
+      await ensureProximityNotificationChannels();
+      // CR-16: Android applies custom notification sounds through the
+      // channel's system settings; open that screen right after the pick so
+      // the selection actually changes the delivered sound.
+      try {
+        await IntentLauncher.startActivityAsync(channelSettingsIntent(), { extra: channelSettingsExtras() });
+      } catch {
+        // Some launchers block the intent; the saved name + note remain,
+        // and the user can still reach channel settings manually.
+      }
     } catch {
       Alert.alert(t("notifications.soundPickerFailedTitle"), t("notifications.soundPickerFailedBody"));
     }
@@ -472,6 +486,8 @@ export function ProfileScreen({ route }: Props) {
 
   const closeBackupModal = () => {
     setBackupMode(undefined);
+    // CR-06: the passphrase draft lives only while the modal is open.
+    setBackupPassphrase("");
   };
 
   const openBackupModal = (mode: BackupMode) => {
@@ -526,14 +542,14 @@ export function ProfileScreen({ route }: Props) {
 
     void runBackupAction(async () => {
       if (mode === "backup") {
-        await createEncryptedPlacesBackup(places, target);
+        await createEncryptedPlacesBackup(places, target, { passphrase: backupPassphrase.trim() || undefined });
         closeBackupModal();
         const skipped = getLastBackupSkippedPhotos();
         const base = target === "googleDrive" ? t("backup.googleDriveBackupReady") : t("backup.localBackupReady");
         return skipped > 0 ? `${base} ${t("backup.photosSkipped", { count: skipped })}` : base;
       }
 
-      const result = await pickAndRestoreEncryptedPlacesBackup(target);
+      const result = await pickAndRestoreEncryptedPlacesBackup(target, { passphrase: backupPassphrase.trim() || undefined });
       if (result.canceled) {
         if ("empty" in result && result.empty) {
           closeBackupModal();
@@ -541,10 +557,21 @@ export function ProfileScreen({ route }: Props) {
         }
         return t("backup.importCanceled");
       }
-      await replacePlaces(result.places);
+      if (result.restoredDatabase) {
+        // CR-01: the restore coordinator committed places inside its single
+        // durable transaction; rehydrate the store from the committed state
+        // instead of writing the whole table a second time.
+        await hydratePlaces();
+      } else {
+        await replacePlaces(result.places);
+      }
       hydrateCategories();
       hydrateTags();
       hydrateShoppingLists();
+      // CR-14: reconcile reminders with the restored dataset — stale
+      // reminders for removed items are dropped and eligible items are
+      // scheduled, converging to exactly one reminder per item.
+      await reconcileShoppingReminders(useShoppingListStore.getState().getNotificationItems(), { replaceAll: true });
       hydrateFeatureRequests();
       refreshShoppingLinks();
       reloadTermTranslationCache();
@@ -608,11 +635,11 @@ export function ProfileScreen({ route }: Props) {
 
   const importSharedEntries = () => {
     void runBackupAction(async () => {
-      const result = await pickAndReadSharedPlacesFile();
+      const result = await pickAndImportSharedPlacesFile();
       if (result.canceled) {
         return t("backup.importCanceled");
       }
-      importPlaces(result.places);
+      await hydratePlaces();
       refreshShoppingLinks();
       return t("backup.sharedImported", { count: result.places.length });
     });
@@ -858,6 +885,18 @@ export function ProfileScreen({ route }: Props) {
             />
           ))}
         </View>
+        {proximitySound === "custom" ? (
+          <Text
+            style={{
+              color: colors.textMuted,
+              fontFamily: font.regular,
+              fontSize: typography.size.sm,
+              lineHeight: typography.lineHeight.sm,
+            }}
+          >
+            {t("notifications.customSoundNote")}
+          </Text>
+        ) : null}
       </View>
     </SettingsDetail>
   );
@@ -1234,6 +1273,17 @@ export function ProfileScreen({ route }: Props) {
                 {backupStatus}
               </Text>
             ) : null}
+            <InputField value={backupPassphrase} onChangeText={setBackupPassphrase} placeholder={t("backup.passphrase")} secureTextEntry />
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontFamily: font.regular,
+                fontSize: typography.size.sm,
+                lineHeight: typography.lineHeight.sm,
+              }}
+            >
+              {t("backup.passphraseHint")}
+            </Text>
             <Button
               title={backupMode === "backup" ? t("backup.localBackup") : t("backup.localRestore")}
               onPress={() => runBackupChoice("local")}

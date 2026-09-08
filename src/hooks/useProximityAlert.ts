@@ -1,3 +1,4 @@
+import { createTrackingController } from "../services/trackingController";
 import { useEffect } from "react";
 import { AppState, AppStateStatus } from "react-native";
 import * as Location from "expo-location";
@@ -35,53 +36,35 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }) => {
   await checkProximityAtLocation(currentLocation);
 });
 
+const trackingController = createTrackingController({
+  isStarted: () => Location.hasStartedLocationUpdatesAsync(TASK_NAME),
+  requestPermission: async () => (await requestBackgroundLocation()).granted,
+  start: () =>
+    Location.startLocationUpdatesAsync(TASK_NAME, {
+      accuracy: Location.Accuracy.Balanced,
+      distanceInterval: 35,
+      deferredUpdatesDistance: 35,
+      deferredUpdatesInterval: 30_000,
+      pausesUpdatesAutomatically: false,
+      foregroundService: {
+        notificationTitle: "Local Scout",
+        notificationBody: "Checking nearby saved places.",
+      },
+    }),
+  stop: () => Location.stopLocationUpdatesAsync(TASK_NAME),
+  cancelNotifications: cancelScheduledProximityNotifications,
+});
+
 export function useProximityAlert() {
   const itemCount = useShoppingListStore((state) => state.getNotificationItems().length);
-  const totalItemCount = useShoppingListStore((state) => state.items.length);
   const explorerModeEnabled = useExplorerModeEnabled();
 
   useEffect(() => {
-    let mounted = true;
-    const syncTask = async () => {
-      const started = await Location.hasStartedLocationUpdatesAsync(TASK_NAME);
-      if (!mounted) {
-        return;
-      }
-      if ((!explorerModeEnabled || totalItemCount === 0) && started) {
-        await Location.stopLocationUpdatesAsync(TASK_NAME);
-        await cancelScheduledProximityNotifications();
-        return;
-      }
-      if (!explorerModeEnabled || totalItemCount === 0) {
-        await cancelScheduledProximityNotifications();
-        return;
-      }
-      if (explorerModeEnabled && totalItemCount > 0 && !started) {
-        const permission = await requestBackgroundLocation();
-        if (!permission.granted) {
-          return;
-        }
-        await Location.startLocationUpdatesAsync(TASK_NAME, {
-          accuracy: Location.Accuracy.Balanced,
-          distanceInterval: 35,
-          deferredUpdatesDistance: 35,
-          deferredUpdatesInterval: 30_000,
-          pausesUpdatesAutomatically: false,
-          foregroundService: {
-            notificationTitle: "Local Scout",
-            notificationBody: "Checking nearby saved places.",
-          },
-        });
-      }
-      if (explorerModeEnabled && totalItemCount > 0) {
-        await runCurrentLocationProximityCheck();
-      }
-    };
-    syncTask();
+    void trackingController.setDesired(explorerModeEnabled && itemCount > 0).catch(() => undefined);
     return () => {
-      mounted = false;
+      void trackingController.setDesired(false).catch(() => undefined);
     };
-  }, [explorerModeEnabled, itemCount, totalItemCount]);
+  }, [explorerModeEnabled, itemCount]);
 
   useEffect(() => {
     if (!explorerModeEnabled || itemCount === 0) {
@@ -122,19 +105,6 @@ export function useProximityAlert() {
       clearInterval(interval);
     };
   }, [explorerModeEnabled, itemCount]);
-}
-
-async function runCurrentLocationProximityCheck() {
-  const currentLocation = await getCurrentLocation({
-    preferFast: true,
-    preferFresh: true,
-    maxCacheAgeMs: 20_000,
-    requiredAccuracy: 150,
-    timeoutMs: 10_000,
-  });
-  if (currentLocation) {
-    await checkProximityAtLocation(currentLocation);
-  }
 }
 
 async function checkProximityAtLocation(currentLocation: { latitude: number; longitude: number }) {

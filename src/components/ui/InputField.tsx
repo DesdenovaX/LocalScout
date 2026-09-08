@@ -6,6 +6,7 @@ import { useTheme } from "../../theme";
 type InputFieldProps = TextInputProps & {
   left?: ReactNode;
   right?: ReactNode;
+  outerStyle?: StyleProp<ViewStyle>;
   wrapperStyle?: StyleProp<ViewStyle>;
 };
 
@@ -19,7 +20,7 @@ type InputFieldProps = TextInputProps & {
  *
  * Upgrade is app-wide: every screen that uses InputField gets the treatment.
  */
-export function InputField({ left, right, style, wrapperStyle, onFocus, onBlur, ...props }: InputFieldProps) {
+export function InputField({ left, right, style, outerStyle, wrapperStyle, onFocus, onBlur, ...props }: InputFieldProps) {
   const { colors, typography, spacing, radius, elevation3d } = useTheme();
   const { i18n } = useTranslation();
   const [focused, setFocused] = useState(false);
@@ -28,7 +29,7 @@ export function InputField({ left, right, style, wrapperStyle, onFocus, onBlur, 
   const textAlign = direction === "rtl" ? "right" : "left";
 
   return (
-    <View style={styles.outer}>
+    <View style={[styles.outer, outerStyle]}>
       <View
         style={[
           styles.wrapper,

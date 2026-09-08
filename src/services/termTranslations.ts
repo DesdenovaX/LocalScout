@@ -1,3 +1,4 @@
+import { getDataGeneration, isDataGenerationCurrent } from "./dataMaintenance";
 import { normalizeTermForMatch } from "./termFormatting";
 import { generateAiContent } from "./aiClient";
 import { hasAiApiKey } from "./aiSettings";
@@ -270,6 +271,8 @@ function buildGroupsByAlias() {
 }
 
 export async function translateTermAndCache(term: string): Promise<TranslationPair | undefined> {
+  const generation = getDataGeneration();
+  if (!isDataGenerationCurrent(generation)) return undefined;
   const normalized = normalize(term);
   const existing = getTermTranslationPair(term);
   if (existing.en && existing.ar) {
@@ -295,6 +298,7 @@ export async function translateTermAndCache(term: string): Promise<TranslationPa
           en: parsed.en.trim(),
           ar: parsed.ar.trim(),
         };
+        if (!isDataGenerationCurrent(generation)) return undefined;
         dynamicTranslations[normalized] = pair;
         translationVersion += 1;
         writeAppJsonSync(DYNAMIC_TRANSLATIONS_KEY, dynamicTranslations);

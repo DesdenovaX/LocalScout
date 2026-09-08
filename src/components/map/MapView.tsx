@@ -43,6 +43,8 @@ type LocalScoutMapProps = {
     left?: number;
   };
   cameraRequest?: number;
+  /** CR-20: recenter when `center` changes without an explicit cameraRequest. */
+  followCenter?: boolean;
   northRequest?: number;
   onGestureStart?: () => void;
   onGestureEnd?: () => void;
@@ -96,6 +98,7 @@ export function LocalScoutMap({
   popupBottomOffset = 18,
   cameraPadding,
   cameraRequest,
+  followCenter = false,
   northRequest,
   onGestureStart,
   onGestureEnd,
@@ -195,7 +198,11 @@ export function LocalScoutMap({
   const hasCameraPadding = cameraPadding !== undefined;
 
   useEffect(() => {
-    if (cameraRequest === undefined || cameraCenterLatitude === undefined || cameraCenterLongitude === undefined) {
+    // CR-20: callers may either drive the camera explicitly (cameraRequest
+    // counter) or opt into following meaningful center changes (followCenter),
+    // so an async-arriving location no longer leaves the map at the initial
+    // fallback center.
+    if (!(cameraRequest !== undefined || followCenter) || cameraCenterLatitude === undefined || cameraCenterLongitude === undefined) {
       return;
     }
     cameraRef.current?.flyTo({
@@ -217,6 +224,7 @@ export function LocalScoutMap({
     cameraPaddingRight,
     cameraPaddingTop,
     cameraRequest,
+    followCenter,
     hasCameraPadding,
     resolvedBearing,
     resolvedPitch,
@@ -325,7 +333,6 @@ export function LocalScoutMap({
         style={styles.map}
         mapStyle={mapStyle.style}
         logo={false}
-        attribution={!mini ? false : undefined}
         onPress={handleMapPress}
         onDidFinishLoadingMap={emitCurrentViewport}
         onRegionDidChange={(event: NativeSyntheticEvent<ViewStateChangeEvent>) => emitViewportChange(event.nativeEvent)}

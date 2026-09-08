@@ -1,3 +1,4 @@
+import { getDataGeneration, isDataGenerationCurrent } from "../services/dataMaintenance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { ExtractedShoppingItem, extractShoppingItems } from "../services/voiceExtraction";
@@ -15,7 +16,10 @@ let activeVoiceSessionId: string | undefined;
 let voiceSessionSequence = 0;
 const DEFAULT_ALTERNATE_LANGUAGES = ["ar-EG", "en-US"];
 
-export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcript: string) => void, options: VoiceInputOptions = {}) {
+export function useVoiceInput(
+  onResult: (items: ExtractedShoppingItem[], transcript: string, isCurrent: () => boolean) => void | Promise<void>,
+  options: VoiceInputOptions = {}
+) {
   const extractItems = options.extractShoppingItems ?? true;
   const alternateLanguages = options.alternateLanguages ?? DEFAULT_ALTERNATE_LANGUAGES;
   const silenceMs = options.silenceMs ?? 2_000;
@@ -37,10 +41,14 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
   const accumulatedTranscript = useRef("");
   const currentSegment = useRef("");
   const sessionId = useRef("");
+  const sessionDataGeneration = useRef(getDataGeneration());
   const latestTranscript = useRef("");
   const lastScheduledTranscript = useRef("");
 
-  const isActiveSession = useCallback(() => activeVoiceSessionId === sessionId.current, []);
+  const isActiveSession = useCallback(
+    () => activeVoiceSessionId === sessionId.current && isDataGenerationCurrent(sessionDataGeneration.current),
+    []
+  );
 
   const clearSilenceTimer = useCallback(() => {
     if (silenceTimer.current) {
@@ -92,6 +100,9 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
       if (!clean || processing.current || !isActiveSession()) {
         return;
       }
+      const token = sessionId.current;
+      const dataGeneration = sessionDataGeneration.current;
+      const isCurrent = () => activeVoiceSessionId === token && sessionId.current === token && isDataGenerationCurrent(dataGeneration);
       processing.current = true;
       clearSilenceTimer();
       clearRestartTimer();
@@ -103,21 +114,26 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
       // Recording has ended even if AI extraction still needs a moment.
       setRecording(false);
       try {
-        if (!extractItems) {
-          onResult([], clean);
-          return;
+        let extracted: ExtractedShoppingItem[] = [];
+        if (extractItems) {
+          try {
+            extracted = await extractShoppingItems(clean);
+          } catch {
+            if (!isCurrent()) return;
+            extracted = [{ serviceName: clean }];
+            setError("extraction");
+          }
         }
-        const extracted = await extractShoppingItems(clean);
-        onResult(extracted, clean);
+        if (isCurrent()) await onResult(extracted, clean, isCurrent);
       } catch {
-        onResult([{ serviceName: clean }], clean);
-        setError("extraction");
+        // A callback failure must not deliver the same item a second time.
+        if (isCurrent()) setError("result");
       } finally {
-        setRecording(false);
-        if (activeVoiceSessionId === sessionId.current) {
-          activeVoiceSessionId = undefined;
+        if (sessionId.current === token) {
+          setRecording(false);
+          processing.current = false;
+          if (activeVoiceSessionId === token) activeVoiceSessionId = undefined;
         }
-        processing.current = false;
       }
     },
     [clearRestartTimer, clearSilenceTimer, extractItems, isActiveSession, onResult]
@@ -196,7 +212,8 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
       return;
     }
     clearSilenceTimer();
-    if (manuallyStopping.current || processing.current) {
+    if (processing.current) return;
+    if (manuallyStopping.current) {
       setRecording(false);
       activeVoiceSessionId = undefined;
       manuallyStopping.current = false;
@@ -217,11 +234,12 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
     async (language = "ar-EG") => {
       setError(undefined);
       setTranscript("");
-      // Generate a unique session id lazily (avoids mutating module state during render).
-      if (!sessionId.current) {
-        voiceSessionSequence += 1;
-        sessionId.current = `voice-session-${voiceSessionSequence}`;
-      }
+      voiceSessionSequence += 1;
+      const token = `voice-session-${voiceSessionSequence}`;
+      sessionId.current = token;
+      sessionDataGeneration.current = getDataGeneration();
+      activeVoiceSessionId = token;
+      startGeneration.current += 1;
       latestTranscript.current = "";
       lastScheduledTranscript.current = "";
       accumulatedTranscript.current = "";
@@ -232,11 +250,16 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
       clearRestartTimer();
       const generation = startGeneration.current;
       const permission = await requestSpeechPermission();
-      if (startGeneration.current !== generation) {
+      if (
+        startGeneration.current !== generation ||
+        activeVoiceSessionId !== token ||
+        !isDataGenerationCurrent(sessionDataGeneration.current)
+      ) {
         // stop() or unmount happened while the permission prompt was open.
         return;
       }
       if (!permission.granted) {
+        activeVoiceSessionId = undefined;
         setError("permission");
         return;
       }
@@ -263,7 +286,13 @@ export function useVoiceInput(onResult: (items: ExtractedShoppingItem[], transcr
     startGeneration.current += 1;
     clearSilenceTimer();
     clearRestartTimer();
-    ExpoSpeechRecognitionModule.stop();
+    if (activeVoiceSessionId === sessionId.current) {
+      try {
+        ExpoSpeechRecognitionModule.stop();
+      } catch {
+        /* Already stopped. */
+      }
+    }
     setRecording(false);
     if (activeVoiceSessionId === sessionId.current) {
       activeVoiceSessionId = undefined;

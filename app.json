@@ -18,7 +18,10 @@
         "NSLocationWhenInUseUsageDescription": "We need to know where you are right now so we can save exactly where the shop is on the map! It's like putting a little flag on a treasure map so you can find it again later!",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "We need to know where you are even when the app is closed, so we can give you a little nudge when you walk near a place you saved! Like a friend whispering in your ear — hey, remember that shop you liked? It's right there!",
         "NSMicrophoneUsageDescription": "Local Scout uses the microphone to transcribe shopping list voice input.",
-        "NSSpeechRecognitionUsageDescription": "Local Scout uses speech recognition to turn voice input into shopping list items."
+        "NSSpeechRecognitionUsageDescription": "Local Scout uses speech recognition to turn voice input into shopping list items.",
+        "UIBackgroundModes": [
+          "location"
+        ]
       }
     },
     "android": {
@@ -80,7 +83,13 @@
       ],
       "expo-image",
       "expo-sqlite",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true
+        }
+      ]
     ]
   }
 }

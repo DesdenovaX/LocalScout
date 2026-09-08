@@ -1,3 +1,4 @@
+import { getDataGeneration, isDataGenerationCurrent } from "./dataMaintenance";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { storage } from "./storage";
@@ -52,7 +53,12 @@ export async function ensureProximityNotificationChannels() {
 async function ensureProximityNotificationChannel(sound: ProximityNotificationSound) {
   const soundFile = getProximityNotificationSoundFile(sound);
   const channelConfig: Notifications.NotificationChannelInput = {
-    name: soundFile ? "Nearby place alerts - Home Run" : "Nearby place alerts - custom",
+    // CR-16: the "custom" channel intentionally leaves `sound` unset. A
+    // system ringtone content:// URI cannot be attached to a channel
+    // (channels accept only bundled assets, and are immutable after
+    // creation); the effective path for custom sounds is the channel's
+    // system sound settings, which the picker flow opens for the user.
+    name: soundFile ? "Nearby place alerts - Home Run" : "Nearby place alerts - custom (system sound settings)",
     importance: Notifications.AndroidImportance.MAX,
     vibrationPattern: [0, 250, 250, 250],
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
@@ -160,9 +166,34 @@ export async function cancelScheduledProximityNotifications() {
   );
 }
 
+let reminderEpoch = 0;
+const itemNotificationVersions = new Map<string, number>();
+export async function reconcileShoppingReminders(items: ShoppingItem[], options: { replaceAll?: boolean } = {}) {
+  const epoch = options.replaceAll ? ++reminderEpoch : reminderEpoch;
+  if (options.replaceAll) {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    if (epoch !== reminderEpoch) return;
+    await Promise.all(
+      scheduled
+        .filter((notification) => notification.content.data?.type === "dueDate")
+        .map((notification) => Notifications.cancelScheduledNotificationAsync(notification.identifier))
+    );
+  }
+  for (const item of items.filter((candidate) => !candidate.isCompleted && candidate.notificationsEnabled)) {
+    if (epoch !== reminderEpoch) return;
+    await scheduleDueDateNotification(item).catch(() => undefined);
+  }
+}
+
 export async function scheduleDueDateNotification(item: ShoppingItem) {
-  await cancelScheduledNotificationsForItem(item.id);
-  if (!item.notificationsEnabled || !item.dueDate) {
+  const epoch = reminderEpoch;
+  const dataGeneration = getDataGeneration();
+  const cancellation = cancelScheduledNotificationsForItem(item.id);
+  const version = itemNotificationVersions.get(item.id);
+  const isCurrent = () =>
+    epoch === reminderEpoch && version === itemNotificationVersions.get(item.id) && isDataGenerationCurrent(dataGeneration);
+  await cancellation;
+  if (!isCurrent() || item.isCompleted || !item.notificationsEnabled || !item.dueDate) {
     return;
   }
   const date = new Date(item.dueDate);
@@ -170,10 +201,10 @@ export async function scheduleDueDateNotification(item: ShoppingItem) {
     return;
   }
   const permission = await requestNotificationPermission();
-  if (!permission.granted) {
+  if (!permission.granted || !isCurrent()) {
     return;
   }
-  await Notifications.scheduleNotificationAsync({
+  const identifier = await Notifications.scheduleNotificationAsync({
     content: {
       title: i18n.t("appName"),
       body: i18n.t("notifications.dueDate", { service: item.serviceName }),
@@ -187,9 +218,11 @@ export async function scheduleDueDateNotification(item: ShoppingItem) {
       channelId: ALERT_CHANNEL_ID,
     },
   });
+  if (!isCurrent()) await Notifications.cancelScheduledNotificationAsync(identifier);
 }
 
 export async function cancelScheduledNotificationsForItem(itemId: string) {
+  itemNotificationVersions.set(itemId, (itemNotificationVersions.get(itemId) ?? 0) + 1);
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled

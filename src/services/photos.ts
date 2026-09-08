@@ -14,6 +14,7 @@ type StorePhotoOptions = {
   maxWidth?: number;
   quality?: number;
   maxBytes?: number;
+  owner?: object;
 };
 
 const DEFAULT_PHOTO_MAX_WIDTH = 1800;
@@ -66,7 +67,14 @@ export async function compressAndStorePhoto(uri: string, crop?: PhotoCrop, optio
   }
 
   const destinationFile = new File(directory, `${uuid()}.jpg`);
-  await file.copy(destinationFile);
+  if (options.owner) retainPhoto(options.owner, destinationFile.uri);
+  try {
+    await file.copy(destinationFile);
+  } catch (error) {
+    if (options.owner) releasePhoto(options.owner, destinationFile.uri);
+    deletePhotoFileIfUnreferenced(destinationFile.uri);
+    throw error;
+  }
 
   return destinationFile.uri;
 }
@@ -89,11 +97,99 @@ export async function normalizePhotoForReview(uri: string) {
   return result.uri;
 }
 
-export function clearStoredPlacePhotos() {
-  const directory = new Directory(Paths.document, "places");
-  if (directory.exists) {
-    directory.delete();
+// Leases protect files attached to active drafts or queued writes from orphan sweeps.
+const photoLeases = new Map<object, Set<string>>();
+export function retainPhoto(owner: object, uri: string) {
+  const uris = photoLeases.get(owner) ?? new Set<string>();
+  uris.add(uri);
+  photoLeases.set(owner, uris);
+}
+export function releasePhoto(owner: object, uri: string) {
+  photoLeases.get(owner)?.delete(uri);
+}
+export function releasePhotos(owner: object) {
+  photoLeases.delete(owner);
+}
+function isLeasedPhoto(uri: string) {
+  return [...photoLeases.values()].some((uris) => uris.has(uri));
+}
+
+// CR-29: photo files live in document/places; when references disappear
+// (place deleted, draft abandoned, photo removed, restore replaced) the
+// unreferenced files must be deleted. Shared references (a file referenced
+// by another saved place) are preserved.
+export function isPlacePhotoUri(uri: string): boolean {
+  try {
+    const file = new File(uri);
+    return file.exists && file.uri.startsWith(new Directory(Paths.document, "places").uri.replace(/\/$/, "") + "/");
+  } catch {
+    return false;
   }
+}
+
+export function deletePhotoFileIfUnreferenced(uri: string | undefined, ...stillReferenced: (string | undefined)[]): boolean {
+  if (!uri || !isPlacePhotoUri(uri) || isLeasedPhoto(uri)) {
+    return false;
+  }
+  // A URI referenced by any remaining consumer must not be deleted.
+  if (stillReferenced.some((reference) => reference === uri)) {
+    return false;
+  }
+  try {
+    const file = new File(uri);
+    if (file.exists) {
+      file.delete();
+      return true;
+    }
+  } catch {
+    // Best-effort: an undeletable file must not break the flow.
+  }
+  return false;
+}
+
+// Conversion must settle all its workers before resolving/rejecting.
+// Only files created by this operation can be removed on failure.
+export async function withPhotoImport<T>(
+  convert: (track: (uri: string) => void) => Promise<T>,
+  commit: (value: T, markCommitted: () => void) => Promise<unknown>
+): Promise<T> {
+  const owner = {};
+  const written: string[] = [];
+  let committed = false;
+  try {
+    const result = await convert((uri) => {
+      written.push(uri);
+      retainPhoto(owner, uri);
+    });
+    await commit(result, () => {
+      committed = true;
+    });
+    committed = true;
+    return result;
+  } finally {
+    releasePhotos(owner);
+    if (!committed) for (const uri of written) deletePhotoFileIfUnreferenced(uri);
+  }
+}
+
+export async function sweepUnreferencedPhotos(referencedUris: Set<string>) {
+  // Delete every file under document/places that is not referenced by any
+  // saved place (called after whole-dataset replacements/restores).
+  try {
+    const directory = new Directory(Paths.document, "places");
+    if (!directory.exists) {
+      return;
+    }
+    for (const entry of directory.list()) {
+      if (entry instanceof File && !referencedUris.has(entry.uri)) deletePhotoFileIfUnreferenced(entry.uri);
+    }
+  } catch {
+    // Best-effort sweep: never fail the restore because cleanup errored.
+  }
+}
+
+export async function clearStoredPlacePhotos() {
+  await sweepUnreferencedPhotos(new Set());
 }
 
 function getImageSize(uri: string): Promise<{ width: number; height: number }> {

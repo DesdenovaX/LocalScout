@@ -1,3 +1,4 @@
+import { getDataGeneration, isDataGenerationCurrent } from "./dataMaintenance";
 import { generateAiContent } from "./aiClient";
 import { hasAiApiKey } from "./aiSettings";
 import { readAppJsonSync, writeAppJsonSync } from "./appDatabase";
@@ -108,6 +109,8 @@ export function getShoppingItemBilingualParts(value: string) {
 }
 
 export async function translateShoppingItemAndCache(term: string): Promise<TranslationPair | undefined> {
+  const generation = getDataGeneration();
+  if (!isDataGenerationCurrent(generation)) return undefined;
   const clean = formatCustomTerm(term);
   const normalized = normalize(clean);
   if (!normalized) {
@@ -143,6 +146,7 @@ export async function translateShoppingItemAndCache(term: string): Promise<Trans
     if (!en || !ar) {
       return undefined;
     }
+    if (!isDataGenerationCurrent(generation)) return undefined;
     const pair = { en, ar };
     itemTranslations[normalized] = pair;
     writeAppJsonSync(SHOPPING_ITEM_TRANSLATIONS_KEY, itemTranslations);

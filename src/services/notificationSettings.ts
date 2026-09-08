@@ -75,6 +75,21 @@ export function getProximityNotificationSoundFile(sound = getProximityNotificati
   return PROXIMITY_SOUND_OPTIONS.find((option) => option.key === sound)?.fileName;
 }
 
+// CR-16: a system ringtone content:// URI cannot be attached to an
+// expo-notifications channel sound (channels accept only bundled assets and
+// are immutable once created). The effective custom-sound path on Android is
+// the channel's system settings screen. This intent opens it directly.
+export function channelSettingsIntent(): string {
+  return "android.settings.CHANNEL_NOTIFICATION_SETTINGS";
+}
+
+export function channelSettingsExtras(): Record<string, string> {
+  return {
+    "android.provider.extra.CHANNEL_ID": getProximityNotificationChannelId("custom"),
+    "android.provider.extra.APP_PACKAGE": "com.itwrx.localscout",
+  };
+}
+
 export function getProximityNotificationChannelId(sound = getProximityNotificationSound()) {
   return `local-scout-proximity-${sound}-v5`;
 }

@@ -1,3 +1,12 @@
+import { runDataMaintenance } from "./dataMaintenance";
+import { withPhotoImport } from "./photos";
+import {
+  MAX_BACKUP_BYTES,
+  MAX_BACKUP_PAYLOAD_BYTES,
+  MAX_DATABASE_BACKUP_BYTES,
+  MAX_AGGREGATE_PHOTO_BYTES,
+  assertTextBudget,
+} from "./backupLimits";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, EncodingType, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
@@ -12,13 +21,17 @@ import { v4 as uuid } from "uuid";
 import { Place } from "../types/place";
 import { downloadPrivateGoogleDriveBackup, uploadPrivateGoogleDriveBackup } from "./googleDriveBackup";
 import { sanitizeCountryCode } from "./location";
-import { readDurableAppDataFromDatabaseSnapshot, replaceDurableAppDataInDatabase } from "./appDatabase";
+
 import {
   exportPlaceDatabaseSnapshot,
+  replaceAllPlacesInDatabase,
+  upsertPlacesInDatabase,
+  cleanupUnreferencedPlacePhotos,
   loadAllPlacesFromDatabase,
   PLACE_DATABASE_NAME,
   readPlacesFromDatabaseSnapshot,
 } from "./placeDatabase";
+import { readDurableAppDataFromDatabaseSnapshot, restorePlacesTransaction } from "./appDatabase";
 import { formatPhoneNumberForDisplay, getPlacePhoneNumbers, normalizePhoneNumbers } from "./placePhones";
 import { awaitPendingPlaceWrites } from "../store/placesStore";
 
@@ -29,8 +42,36 @@ const ENCRYPTION_ITERATIONS = 1;
 const LOCAL_BACKUP_KDF_NAME = "SHA256-DEVICE-KEY";
 const LEGACY_BACKUP_KDF_NAME = "PBKDF2-HMAC-SHA256";
 const BACKUP_KEY_MATERIAL = "localscout_backup_key_material";
-const MAX_BACKUP_BYTES = 512 * 1024 * 1024;
 const MAX_PHOTO_BYTES = 700 * 1024;
+// CR-08: aggregate decoded-photo budget for imports — many small photos
+// must not cumulatively exhaust memory even when each passes its cap.
+// Photo conversion (native image decode + file writes) runs with bounded
+// concurrency instead of Promise.all over every place at once.
+const PHOTO_CONCURRENCY = 4;
+
+async function mapWithBoundedConcurrency<TIn, TOut>(items: TIn[], limit: number, worker: (item: TIn) => Promise<TOut>): Promise<TOut[]> {
+  const results: TOut[] = new Array(items.length);
+  let nextIndex = 0;
+  let failed = false;
+  let failure: unknown;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (failed || index >= items.length) {
+        return;
+      }
+      try {
+        results[index] = await worker(items[index]);
+      } catch (error) {
+        if (!failed) failure = error;
+        failed = true;
+      }
+    }
+  });
+  await Promise.all(runners);
+  if (failed) throw failure;
+  return results;
+}
 const MAX_COMPRESSED_PHOTO_BYTES = 220 * 1024;
 const BACKUP_PHOTO_TIMEOUT_MS = 2500;
 const BACKUP_PHOTO_PROCESS_TIMEOUT_MS = 7000;
@@ -55,8 +96,7 @@ export type BackupTarget = "local" | "googleDrive";
 export type BackupCreationOptions = {
   interactive?: boolean;
   retention?: number;
-  /** Optional passphrase; when set, Google Drive payloads are encrypted with
-   *  a PBKDF2-derived key instead of uploaded as plaintext JSON (LS-01). */
+  /** Optional recovery passphrase for either target. Never persisted. Without it, recovery requires this device key. */
   passphrase?: string;
 };
 
@@ -134,27 +174,14 @@ export async function createEncryptedPlacesBackup(_places: Place[], target: Back
   const backup = await createDatabaseBackupPayload();
   const retention = Math.max(1, options.retention ?? 4);
 
+  // Both targets use the existing authenticated envelope; readers retain legacy JSON support.
+  const envelope = await encryptBackupPayload(backup, options.passphrase);
+  const encryptedBackup = JSON.stringify(envelope);
+  assertBackupSize(encryptedBackup);
   if (target === "googleDrive") {
-    if (options.passphrase) {
-      // End-to-end encrypted cloud backup (audit LS-01): the Drive payload is
-      // an AEAD envelope derived from the user's passphrase, not plaintext
-      // JSON. Restore prompts for the same passphrase (LS-09 covers
-      // cross-device recovery for local backups).
-      const envelope = await encryptBackupPayload(backup, options.passphrase);
-      const encryptedBackup = JSON.stringify(envelope, null, 2);
-      assertBackupSize(encryptedBackup);
-      await uploadPrivateGoogleDriveBackup(encryptedBackup, { interactive: options.interactive ?? true, retention });
-      return "";
-    }
-    const rawBackup = JSON.stringify(backup, null, 2);
-    assertBackupSize(rawBackup);
-    await uploadPrivateGoogleDriveBackup(rawBackup, { interactive: options.interactive ?? true, retention });
+    await uploadPrivateGoogleDriveBackup(encryptedBackup, { interactive: options.interactive ?? true, retention });
     return "";
   }
-
-  const envelope = await encryptBackupPayload(backup);
-  const encryptedBackup = JSON.stringify(envelope, null, 2);
-  assertBackupSize(encryptedBackup);
   return writeLocalBackupFile(encryptedBackup, retention);
 }
 
@@ -162,10 +189,16 @@ async function createDatabaseBackupPayload(): Promise<LocalScoutDatabaseBackup> 
   // Read both representations from one settled state so the serialized
   // database and the portable places array cannot straddle a mutation.
   await awaitPendingPlaceWrites();
-  const snapshot = await exportPlaceDatabaseSnapshot();
-  const places = await loadAllPlacesFromDatabase();
+  const snapshot = await exportPlaceDatabaseSnapshot(MAX_DATABASE_BACKUP_BYTES);
+  // CR-07: derive the portable places array from the SAME serialized bytes
+  // that go into the backup. A second live read could observe a different
+  // database generation if a mutation landed between the two awaits.
+  const places = await readPlacesFromDatabaseSnapshot(snapshot);
   const skippedPhotos = { count: 0 };
-  const backupPlaces = await Promise.all(places.map((place) => placeToBackupPlace(place, skippedPhotos)));
+  const budget = { bytes: 0 };
+  const backupPlaces = await mapWithBoundedConcurrency(places, PHOTO_CONCURRENCY, (place) =>
+    placeToBackupPlace(place, skippedPhotos, budget)
+  );
   lastBackupSkippedPhotos = skippedPhotos.count;
   return {
     app: "LocalScout",
@@ -182,66 +215,39 @@ async function createDatabaseBackupPayload(): Promise<LocalScoutDatabaseBackup> 
   };
 }
 
-export async function pickAndReadEncryptedPlacesBackup(source: BackupTarget) {
-  if (source === "googleDrive") {
-    const result = await downloadPrivateGoogleDriveBackup();
-    if (result.canceled) {
-      return { canceled: true as const, empty: result.empty, places: [] };
-    }
-    assertBackupSize(result.contents);
-    const parsed = await parseBackup(result.contents);
-    const places = await Promise.all(parsed.places.map((place) => backupPlaceToPlace(place)));
-    return { canceled: false as const, places };
-  }
-
-  const raw = await readLatestLocalBackupFile();
-  if (!raw) {
-    return { canceled: true as const, empty: true as const, places: [] };
-  }
-  const parsed = await parseBackup(raw);
-  const places = await Promise.all(parsed.places.map((place) => backupPlaceToPlace(place)));
-  return { canceled: false as const, places };
-}
-
 export async function pickAndRestoreEncryptedPlacesBackup(source: BackupTarget, options: BackupCreationOptions = {}) {
   const raw = await readBackupSource(source);
   if (!raw.contents) {
     return { canceled: true as const, empty: raw.empty, places: [], restoredDatabase: false };
   }
 
-  const payload = await parseBackupPayload(raw.contents, options.passphrase);
-  if (isDatabaseBackupPayload(payload)) {
-    const bytes = base64ToBytes(payload.database.base64);
-    const durableData = await readDurableAppDataFromDatabaseSnapshot(bytes);
-    if (!durableData.validSnapshot) {
-      // Reject incompatible/corrupt snapshots before touching live state
-      // (audit LS-02): previously a corrupt image was indistinguishable from
-      // a valid empty one and silently wiped nothing or everything.
-      throw new Error("Backup database snapshot is missing required tables.");
+  return runDataMaintenance(awaitPendingPlaceWrites, async () => {
+    // Reserve before conversion; no new user mutation can enter during restore.
+    await loadAllPlacesFromDatabase();
+    const payload = await parseBackupPayload(raw.contents, options.passphrase);
+    if (isDatabaseBackupPayload(payload)) {
+      const durableData = await readDurableAppDataFromDatabaseSnapshot(base64ToBytes(payload.database.base64));
+      if (!durableData.validSnapshot) throw new Error("BACKUP_IMPORT_UNSUPPORTED");
+      const parsed = await databaseBackupToLocalScoutBackup(payload);
+      const places = await importBackupPlaces(parsed.places, {}, (converted) => restorePlacesTransaction(durableData, converted));
+      return { canceled: false as const, places, restoredDatabase: true };
     }
-
-    // Stage everything before committing (audit LS-03): decode places and
-    // write their photo files only after the durable commit succeeds, so a
-    // failure cannot leave a mixed-generation database behind.
-    const parsed = await databaseBackupToLocalScoutBackup(payload);
-    await replaceDurableAppDataInDatabase(durableData);
-    const places = await Promise.all(parsed.places.map((place) => backupPlaceToPlace(place)));
+    const places = await importBackupPlaces(validateLocalScoutBackup(payload).places, {}, (converted, markCommitted) =>
+      replaceAllPlacesInDatabase(converted, [], [], markCommitted)
+    );
     return { canceled: false as const, places, restoredDatabase: true };
-  }
-
-  const parsed = validateLocalScoutBackup(payload);
-  const places = await Promise.all(parsed.places.map((place) => backupPlaceToPlace(place)));
-  return { canceled: false as const, places, restoredDatabase: false };
+  });
 }
 
 export async function sharePlacesWithUsers(places: Place[]) {
   const placesToShare = await loadAllPlacesFromDatabase().catch(() => places);
+  const budget = { bytes: 0 };
   const sharedPlaces: LocalScoutSharedPlaces = {
     app: "LocalScout",
     type: "shared-places",
     version: SHARED_PLACES_VERSION,
     exportedAt: new Date().toISOString(),
-    places: await Promise.all(placesToShare.map(placeToSharedPlace)),
+    places: await mapWithBoundedConcurrency(placesToShare, PHOTO_CONCURRENCY, (place) => placeToSharedPlace(place, budget)),
   };
   const sharedFile = JSON.stringify(sharedPlaces, null, 2);
   assertBackupSize(sharedFile);
@@ -250,16 +256,18 @@ export async function sharePlacesWithUsers(places: Place[]) {
   return uri;
 }
 
-export async function pickAndReadSharedPlacesFile() {
+export async function pickAndImportSharedPlacesFile() {
   const raw = await pickTextDocument();
   if (!raw) {
     return { canceled: true as const, places: [] };
   }
-  const shared = parseSharedPlaces(raw);
-  const places = await Promise.all(
-    shared.places.map((place) => backupPlaceToPlace(place, { regenerateId: true, clearPrivateFields: true }))
-  );
-  return { canceled: false as const, places };
+  return runDataMaintenance(awaitPendingPlaceWrites, async () => {
+    const shared = parseSharedPlaces(raw);
+    const places = await importBackupPlaces(shared.places, { regenerateId: true, clearPrivateFields: true }, (converted) =>
+      upsertPlacesInDatabase(converted)
+    );
+    return { canceled: false as const, places };
+  });
 }
 
 export async function sharePlace(place: Place) {
@@ -291,13 +299,15 @@ export function buildPlaceShareText(place: Place) {
   return [title, keywords, phones, mapsUrl].filter(Boolean).join("\n").slice(0, 1200);
 }
 
-async function placeToBackupPlace(place: Place, skippedPhotos?: { count: number }): Promise<BackupPlace> {
+async function placeToBackupPlace(place: Place, skippedPhotos?: { count: number }, budget = { bytes: 0 }): Promise<BackupPlace> {
   const photos: BackupPhoto[] = [];
   const menuPhotos: BackupPhoto[] = [];
 
   for (const uri of place.photos.slice(0, 5)) {
     const backupPhoto = await uriToBackupPhoto(uri);
     if (backupPhoto) {
+      budget.bytes += Math.floor(backupPhoto.base64.length / 4) * 3;
+      if (budget.bytes > MAX_AGGREGATE_PHOTO_BYTES) throw new Error("BACKUP_TOO_LARGE");
       photos.push(backupPhoto);
     } else if (skippedPhotos) {
       skippedPhotos.count += 1;
@@ -307,6 +317,8 @@ async function placeToBackupPlace(place: Place, skippedPhotos?: { count: number 
   for (const uri of (place.menuPhotos ?? []).slice(0, 5)) {
     const backupPhoto = await uriToBackupPhoto(uri);
     if (backupPhoto) {
+      budget.bytes += Math.floor(backupPhoto.base64.length / 4) * 3;
+      if (budget.bytes > MAX_AGGREGATE_PHOTO_BYTES) throw new Error("BACKUP_TOO_LARGE");
       menuPhotos.push(backupPhoto);
     } else if (skippedPhotos) {
       skippedPhotos.count += 1;
@@ -328,8 +340,8 @@ async function placeToBackupPlace(place: Place, skippedPhotos?: { count: number 
   };
 }
 
-async function placeToSharedPlace(place: Place): Promise<BackupPlace> {
-  const backupPlace = await placeToBackupPlace(place);
+async function placeToSharedPlace(place: Place, budget: { bytes: number }): Promise<BackupPlace> {
+  const backupPlace = await placeToBackupPlace(place, undefined, budget);
   return {
     ...backupPlace,
     personalRating: 0,
@@ -413,7 +425,7 @@ async function readSmallOriginalPhoto(uri: string) {
 
 async function backupPlaceToPlace(
   place: BackupPlace,
-  options: { regenerateId?: boolean; clearPrivateFields?: boolean } = {}
+  options: { regenerateId?: boolean; clearPrivateFields?: boolean; trackPhoto?: (uri: string) => void } = {}
 ): Promise<Place> {
   const photos: string[] = [];
   const menuPhotos: string[] = [];
@@ -423,14 +435,14 @@ async function backupPlaceToPlace(
   const now = new Date().toISOString();
 
   for (const photo of rawPhotos.slice(0, 5)) {
-    const uri = await writeImportedPhoto(photo);
+    const uri = await writeImportedPhoto(photo, options.trackPhoto);
     if (uri) {
       photos.push(uri);
     }
   }
 
   for (const photo of rawMenuPhotos.slice(0, 5)) {
-    const uri = await writeImportedPhoto(photo);
+    const uri = await writeImportedPhoto(photo, options.trackPhoto);
     if (uri) {
       menuPhotos.push(uri);
     }
@@ -462,7 +474,7 @@ async function backupPlaceToPlace(
   };
 }
 
-async function writeImportedPhoto(photo: unknown) {
+async function writeImportedPhoto(photo: unknown, trackPhoto?: (uri: string) => void) {
   if (!isRecord(photo) || photo.mimeType !== "image/jpeg" || !isSafeBase64(photo.base64, MAX_PHOTO_BYTES)) {
     return undefined;
   }
@@ -472,8 +484,25 @@ async function writeImportedPhoto(photo: unknown) {
     directory.create({ intermediates: true, idempotent: true });
   }
   const file = new File(directory, `${uuid()}.jpg`);
+  trackPhoto?.(file.uri);
   file.write(base64, { encoding: EncodingType.Base64 });
   return file.uri;
+}
+
+async function importBackupPlaces(
+  places: BackupPlace[],
+  options: { regenerateId?: boolean; clearPrivateFields?: boolean },
+  commit: (places: Place[], markCommitted: () => void) => Promise<unknown>
+) {
+  if (!places.every(isValidBackupPlace)) throw new Error("BACKUP_IMPORT_UNSUPPORTED");
+  assertPhotoBudget(places);
+  const converted = await withPhotoImport(
+    (trackPhoto) => mapWithBoundedConcurrency(places, PHOTO_CONCURRENCY, (place) => backupPlaceToPlace(place, { ...options, trackPhoto })),
+    commit
+  );
+  // Cleanup failure cannot roll back files referenced by an already committed restore.
+  await cleanupUnreferencedPlacePhotos().catch(() => undefined);
+  return converted;
 }
 
 async function writeTextFile(filename: string, text: string) {
@@ -514,7 +543,12 @@ async function readLatestLocalBackupFile() {
   if (!latest) {
     return undefined;
   }
-  const raw = await new File(directory, latest).text();
+  // CR-08: check the file's size BEFORE reading it into a string.
+  const file = new File(directory, latest);
+  if (file.size && file.size > MAX_BACKUP_BYTES) {
+    throw new Error("BACKUP_IMPORT_TOO_LARGE");
+  }
+  const raw = await file.text();
   if (raw.length > MAX_BACKUP_BYTES) {
     throw new Error("BACKUP_IMPORT_TOO_LARGE");
   }
@@ -580,17 +614,19 @@ async function encryptBackupPayload(
   backup: LocalScoutBackup | LocalScoutDatabaseBackup,
   passphrase?: string
 ): Promise<EncryptedBackupEnvelope> {
+  const plaintext = JSON.stringify(backup);
+  assertTextBudget(plaintext, MAX_BACKUP_PAYLOAD_BYTES);
   const salt = randomBytes(16);
   const nonce = randomBytes(24);
   const usePassphrase = Boolean(passphrase && passphrase.length > 0);
   // Passphrase-encrypted backups derive their key from the user secret so
   // they can be restored on any device (audit LS-01/LS-09). Device-key
-  // backups remain the default only for local same-device files.
+  // backups require the original device key, for either storage target.
   const kdfName = usePassphrase ? PASSPHRASE_BACKUP_KDF_NAME : LOCAL_BACKUP_KDF_NAME;
   const iterations = usePassphrase ? PASSPHRASE_KDF_ITERATIONS : ENCRYPTION_ITERATIONS;
   const keyMaterial = usePassphrase ? passphrase! : await getBackupKeyMaterial();
   const key = await deriveBackupKey(keyMaterial, salt, kdfName, iterations);
-  const payload = xchacha20poly1305(key, nonce).encrypt(utf8ToBytes(JSON.stringify(backup)));
+  const payload = xchacha20poly1305(key, nonce).encrypt(utf8ToBytes(plaintext));
 
   return {
     app: "LocalScout",
@@ -623,9 +659,11 @@ async function decryptBackupPayload(envelope: EncryptedBackupEnvelope, passphras
 
   const salt = safeHexToBytes(envelope.kdf.salt, 16, "BACKUP_IMPORT_UNSUPPORTED");
   const nonce = safeHexToBytes(envelope.cipher.nonce, 24, "BACKUP_IMPORT_UNSUPPORTED");
+  if (typeof envelope.payload !== "string" || envelope.payload.length > (MAX_BACKUP_PAYLOAD_BYTES + 16) * 2)
+    throw new Error("BACKUP_TOO_LARGE");
   const payload = safeHexToBytes(envelope.payload, undefined, "BACKUP_IMPORT_UNSUPPORTED");
   const iterations = clampNumber(envelope.kdf.iterations, 50_000, 600_000, ENCRYPTION_ITERATIONS);
-  const keyMaterial = envelope.kdf.name === PASSPHRASE_BACKUP_KDF_NAME ? passphrase ?? "" : await getBackupKeyMaterial();
+  const keyMaterial = envelope.kdf.name === PASSPHRASE_BACKUP_KDF_NAME ? (passphrase ?? "") : await getBackupKeyMaterial();
   const key = await deriveBackupKey(keyMaterial, salt, envelope.kdf.name, iterations);
 
   try {
@@ -636,7 +674,16 @@ async function decryptBackupPayload(envelope: EncryptedBackupEnvelope, passphras
   }
 }
 
+let backupKeyPromise: Promise<string> | undefined;
 async function getBackupKeyMaterial() {
+  if (!backupKeyPromise)
+    backupKeyPromise = loadOrCreateBackupKey().finally(() => {
+      backupKeyPromise = undefined;
+    });
+  return backupKeyPromise;
+}
+
+async function loadOrCreateBackupKey() {
   const existing = await SecureStore.getItemAsync(BACKUP_KEY_MATERIAL, SECURE_OPTIONS);
   if (existing) {
     return existing;
@@ -708,11 +755,6 @@ async function parseBackupPayload(raw: string, passphrase?: string): Promise<Loc
   return validateLocalScoutBackup(decrypted);
 }
 
-async function parseBackup(raw: string): Promise<LocalScoutBackup> {
-  const payload = await parseBackupPayload(raw);
-  return isDatabaseBackupPayload(payload) ? databaseBackupToLocalScoutBackup(payload) : validateLocalScoutBackup(payload);
-}
-
 function parseSharedPlaces(raw: string): LocalScoutSharedPlaces {
   let parsed: unknown;
   try {
@@ -744,11 +786,12 @@ async function databaseBackupToLocalScoutBackup(value: unknown): Promise<LocalSc
     });
   }
   const places = await readPlacesFromDatabaseSnapshot(base64ToBytes(backup.database.base64));
+  const budget = { bytes: 0 };
   return {
     app: "LocalScout",
     version: BACKUP_VERSION,
     exportedAt: backup.exportedAt,
-    places: await Promise.all(places.map((place) => placeToBackupPlace(place))),
+    places: await mapWithBoundedConcurrency(places, PHOTO_CONCURRENCY, (place) => placeToBackupPlace(place, undefined, budget)),
   };
 }
 
@@ -761,7 +804,7 @@ function validateDatabaseBackup(value: unknown): LocalScoutDatabaseBackup {
     !isRecord(value.database) ||
     value.database.name !== PLACE_DATABASE_NAME ||
     value.database.format !== "sqlite-serialized-base64" ||
-    typeof value.database.base64 !== "string"
+    !isSafeBase64(value.database.base64, MAX_DATABASE_BACKUP_BYTES)
   ) {
     throw new Error("BACKUP_IMPORT_UNSUPPORTED");
   }
@@ -773,7 +816,7 @@ function validateDatabaseBackup(value: unknown): LocalScoutDatabaseBackup {
     database: {
       name: PLACE_DATABASE_NAME,
       format: "sqlite-serialized-base64",
-      base64: value.database.base64,
+      base64: value.database.base64 as string,
     },
     places: Array.isArray(value.places) ? (value.places as BackupPlace[]) : undefined,
   };
@@ -783,32 +826,67 @@ function isDatabaseBackupPayload(value: LocalScoutBackup | LocalScoutDatabaseBac
   return value.type === "database-backup";
 }
 
+// CR-08: cheap pre-decode photo byte accounting (base64 length -> bytes).
+function countBackupPlacePhotoBytes(place: unknown): number {
+  if (!isRecord(place)) {
+    return 0;
+  }
+  let total = 0;
+  for (const key of ["photos", "menuPhotos"]) {
+    const list = place[key];
+    if (!Array.isArray(list)) {
+      continue;
+    }
+    for (const photo of list) {
+      if (isRecord(photo) && typeof photo.base64 === "string") {
+        total += Math.floor((photo.base64.length / 4) * 3);
+      }
+    }
+  }
+  return total;
+}
+
+function isValidBackupPlace(value: unknown): boolean {
+  // Minimal structural contract for a restorable place entry: conversion
+  // (backupPlaceToPlace) must be able to run on every element, so no null /
+  // scalar entries survive validation (CR-01: a bad element previously
+  // failed only AFTER the durable commit).
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    value.id.length > 0 &&
+    isRecord(value.location) &&
+    typeof value.location.latitude === "number" &&
+    typeof value.location.longitude === "number"
+  );
+}
+
 function validateLocalScoutBackup(value: unknown): LocalScoutBackup {
   if (!isRecord(value) || value.app !== "LocalScout" || value.version !== BACKUP_VERSION || !Array.isArray(value.places)) {
     throw new Error("BACKUP_IMPORT_UNSUPPORTED");
   }
+  if (!value.places.every(isValidBackupPlace)) {
+    // CR-01: reject malformed place elements before any durable mutation.
+    throw new Error("BACKUP_IMPORT_UNSUPPORTED");
+  }
+  assertPhotoBudget(value.places as BackupPlace[]);
   return value as LocalScoutBackup;
 }
 
-function assertBackupSize(raw: string) {
-  if (raw.length > MAX_BACKUP_BYTES) {
+function assertPhotoBudget(places: BackupPlace[]) {
+  if (places.reduce((sum, place) => sum + countBackupPlacePhotoBytes(place), 0) > MAX_AGGREGATE_PHOTO_BYTES)
     throw new Error("BACKUP_TOO_LARGE");
-  }
+}
+function assertBackupSize(raw: string) {
+  assertTextBudget(raw, MAX_BACKUP_BYTES);
 }
 
 function bytesToBase64(bytes: Uint8Array) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  let output = "";
-  for (let index = 0; index < bytes.length; index += 3) {
-    const first = bytes[index];
-    const second = bytes[index + 1];
-    const third = bytes[index + 2];
-    output += alphabet[first >> 2];
-    output += alphabet[((first & 3) << 4) | ((second ?? 0) >> 4)];
-    output += index + 1 < bytes.length ? alphabet[((second & 15) << 2) | ((third ?? 0) >> 6)] : "=";
-    output += index + 2 < bytes.length ? alphabet[(third ?? 0) & 63] : "=";
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 3 * 8192) {
+    chunks.push(btoa(String.fromCharCode(...bytes.subarray(offset, offset + 3 * 8192))));
   }
-  return output;
+  return chunks.join("");
 }
 
 function base64ToBytes(value: string) {
@@ -816,8 +894,12 @@ function base64ToBytes(value: string) {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean) || clean.length % 4 !== 0) {
     throw new Error("BACKUP_IMPORT_UNSUPPORTED");
   }
+  // CR-08: allocate the typed array up front. Building a JS number[] first
+  // roughly doubles peak memory on multi-hundred-MB payloads.
+  const byteCount = Math.floor((clean.length / 4) * 3) - (clean.endsWith("==") ? 2 : clean.endsWith("=") ? 1 : 0);
+  const bytes = new Uint8Array(byteCount);
   const lookup = new Map("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".split("").map((char, index) => [char, index]));
-  const bytes: number[] = [];
+  let out = 0;
   for (let index = 0; index < clean.length; index += 4) {
     const a = lookup.get(clean[index]);
     const b = lookup.get(clean[index + 1]);
@@ -831,15 +913,15 @@ function base64ToBytes(value: string) {
     ) {
       throw new Error("BACKUP_IMPORT_UNSUPPORTED");
     }
-    bytes.push((a << 2) | (b >> 4));
+    bytes[out++] = (a << 2) | (b >> 4);
     if (c !== undefined) {
-      bytes.push(((b & 15) << 4) | (c >> 2));
+      bytes[out++] = ((b & 15) << 4) | (c >> 2);
     }
-    if (c !== undefined && d !== undefined) {
-      bytes.push(((c & 3) << 6) | d);
+    if (d !== undefined) {
+      bytes[out++] = (((c ?? 0) & 3) << 6) | d;
     }
   }
-  return new Uint8Array(bytes);
+  return bytes;
 }
 
 function sanitizePlaceLocation(location: Place["location"]) {

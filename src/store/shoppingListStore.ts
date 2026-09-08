@@ -1,12 +1,24 @@
+import { getDataGeneration, isDataGenerationCurrent } from "../services/dataMaintenance";
 import { create } from "zustand";
 import { v4 as uuid } from "uuid";
-import { loadShoppingSnapshotSync, replaceShoppingSnapshotSync } from "../services/appDatabase";
+import {
+  deleteShoppingItemSync,
+  deleteShoppingListSync,
+  loadShoppingSnapshotSync,
+  replaceShoppingSnapshotSync,
+  upsertShoppingItemSync,
+  upsertShoppingItemsSync,
+  updateShoppingLinksSync,
+  upsertShoppingListSync,
+  writeActiveShoppingListSync,
+} from "../services/appDatabase";
+import { searchPlacesInDatabase } from "../services/placeDatabase";
 import { readJson, storage } from "../services/storage";
 import { getBestShoppingCategory } from "../services/shoppingIntent";
 import { cleanShoppingQuantity, formatShoppingItemName } from "../services/shoppingText";
 import { ShoppingItem, ShoppingItemDraft, ShoppingList } from "../types/shoppingItem";
 import { usePlacesStore } from "./placesStore";
-import { cancelScheduledNotificationsForItem } from "../services/notifications";
+import { cancelScheduledNotificationsForItem, reconcileShoppingReminders } from "../services/notifications";
 
 const SHOPPING_KEY = "shopping_items";
 const LISTS_KEY = "shopping_lists";
@@ -31,13 +43,29 @@ type ShoppingListState = {
   updateItem: (id: string, draft: Partial<ShoppingItem>) => void;
   completeItem: (id: string) => void;
   removeItem: (id: string) => void;
-  refreshLinks: () => void;
+  refreshLinks: () => Promise<void>;
   resetShoppingLists: () => void;
 };
 
-const hasLinkedPlace = (serviceName: string, linkedKeyword?: string) => {
+// CR-18: link detection must see the FULL place dataset. The in-memory
+// snapshot is bounded (page-load), so a matching older place beyond it made
+// items look unlinked. Detection is now database-backed; synchronous callers
+// get an optimistic value and reconcile through refreshLinks.
+const hasLinkedPlaceSync = (serviceName: string, linkedKeyword?: string) => {
   const query = getBestShoppingCategory(serviceName, linkedKeyword) || serviceName;
   return usePlacesStore.getState().searchPlaces(query).length > 0;
+};
+
+const hasLinkedPlaceInDatabase = async (serviceName: string, linkedKeyword?: string) => {
+  const query = getBestShoppingCategory(serviceName, linkedKeyword) || serviceName;
+  try {
+    const results = await searchPlacesInDatabase(query, { limit: 1 });
+    return results.length > 0;
+  } catch {
+    // Database unavailable: fall back to the bounded snapshot rather than
+    // blocking item creation.
+    return hasLinkedPlaceSync(serviceName, linkedKeyword);
+  }
 };
 
 const createDefaultList = (): ShoppingList => ({
@@ -104,7 +132,8 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     if (!get().lists.some((list) => list.id === id)) {
       return;
     }
-    persist(get().lists, get().items, id);
+    // CR-22: selecting a list writes only the active-list value.
+    writeActiveShoppingListSync(id);
     set({ activeListId: id });
   },
   addList: (name) => {
@@ -123,9 +152,10 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    const lists = [...current.lists, list];
-    persist(lists, current.items, list.id);
-    set({ lists, activeListId: list.id });
+    // CR-22: single-row insert + lightweight active-list write.
+    upsertShoppingListSync(list);
+    writeActiveShoppingListSync(list.id);
+    set({ lists: [...current.lists, list], activeListId: list.id });
     return list;
   },
   renameList: (id, name) => {
@@ -137,8 +167,19 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     if (current.lists.some((list) => list.id !== id && list.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase())) {
       return false;
     }
-    const lists = current.lists.map((list) => (list.id === id ? { ...list, name: cleanName, updatedAt: new Date().toISOString() } : list));
-    persist(lists, current.items, current.activeListId);
+    let renamed: ShoppingList | undefined;
+    const lists = current.lists.map((list) => {
+      if (list.id !== id) {
+        return list;
+      }
+      renamed = { ...list, name: cleanName, updatedAt: new Date().toISOString() };
+      return renamed;
+    });
+    if (!renamed) {
+      return false;
+    }
+    // CR-22: write only the renamed list.
+    upsertShoppingListSync(renamed);
     set({ lists });
     return true;
   },
@@ -156,7 +197,12 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     current.items
       .filter((item) => item.listId === id)
       .forEach((item) => void cancelScheduledNotificationsForItem(item.id).catch(() => undefined));
-    persist(lists, items, activeListId);
+    // CR-22: delete the list and its items in one small transaction; fix
+    // the active list with a lightweight write when it was removed.
+    deleteShoppingListSync(id);
+    if (activeListId !== current.activeListId) {
+      writeActiveShoppingListSync(activeListId);
+    }
     set({ lists, items, activeListId });
     return true;
   },
@@ -172,8 +218,14 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
       current.items
         .filter((item) => item.listId === id)
         .forEach((item) => void cancelScheduledNotificationsForItem(item.id).catch(() => undefined));
+    } else if (target && !target.notificationsEnabled) {
+      // CR-14: turning notifications back ON must reschedule future due
+      // reminders for this list's eligible (non-completed) items — they were
+      // canceled when the list was toggled off.
+      void reconcileShoppingReminders(current.items.filter((item) => item.listId === id && item.notificationsEnabled));
     }
-    persist(lists, current.items, current.activeListId);
+    // CR-22: write only the toggled list.
+    upsertShoppingListSync(lists.find((list) => list.id === id)!);
     set({ lists });
   },
   toggleItemNotifications: (id) => {
@@ -192,7 +244,8 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     if (updatedItem.notificationsEnabled === false) {
       void cancelScheduledNotificationsForItem(updatedItem.id).catch(() => undefined);
     }
-    persist(current.lists, items, current.activeListId);
+    // CR-22: write only the changed row.
+    upsertShoppingItemSync(updatedItem);
     set({ items });
     return updatedItem;
   },
@@ -203,21 +256,30 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
   getNotificationItems: () => {
     const current = get();
     const enabledListIds = new Set(current.lists.filter((list) => list.notificationsEnabled).map((list) => list.id));
-    return current.items.filter((item) => enabledListIds.has(item.listId) && item.notificationsEnabled);
+    // CR-15: completed items are not actionable — exclude them from all
+    // scheduling/proximity eligibility. Restored/updated rows that carry
+    // isCompleted must not fire proximity or due-date notifications.
+    return current.items.filter((item) => enabledListIds.has(item.listId) && item.notificationsEnabled && !item.isCompleted);
   },
   addItem: (draft) => {
     const item = createShoppingItem(draft, get().activeListId);
-    const items = [item, ...get().items];
-    persist(get().lists, items, get().activeListId);
-    set({ items });
+    // CR-22: single-row insert instead of a whole-snapshot rewrite.
+    upsertShoppingItemSync(item);
+    set({ items: [item, ...get().items] });
+    void get()
+      .refreshLinks()
+      .catch(() => undefined);
     return item;
   },
   addItems: (drafts) => {
     const activeListId = get().activeListId;
     const newItems = drafts.map((draft) => createShoppingItem(draft, activeListId));
-    const items = [...newItems, ...get().items];
-    persist(get().lists, items, activeListId);
-    set({ items });
+    // CR-22: row-level inserts instead of a whole-snapshot rewrite.
+    upsertShoppingItemsSync(newItems);
+    set({ items: [...newItems, ...get().items] });
+    void get()
+      .refreshLinks()
+      .catch(() => undefined);
     return newItems;
   },
   updateItem: (id, draft) => {
@@ -238,7 +300,9 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
         quantity: draft.quantity !== undefined ? cleanShoppingQuantity(draft.quantity) : next.quantity,
         linkedKeyword,
         isLinked:
-          draft.serviceName !== undefined || draft.linkedKeyword !== undefined ? hasLinkedPlace(serviceName, linkedKeyword) : next.isLinked,
+          draft.serviceName !== undefined || draft.linkedKeyword !== undefined
+            ? hasLinkedPlaceSync(serviceName, linkedKeyword)
+            : next.isLinked,
       };
     });
     const updated = items.find((item) => item.id === id);
@@ -248,31 +312,44 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     ) {
       void cancelScheduledNotificationsForItem(updated.id).catch(() => undefined);
     }
-    persist(current.lists, items, current.activeListId);
+    // CR-22: write only the changed row.
+    if (updated) {
+      upsertShoppingItemSync(updated);
+    }
     set({ items });
+    void get()
+      .refreshLinks()
+      .catch(() => undefined);
   },
   completeItem: (id) => {
-    const current = get();
-    const items = current.items.filter((item) => item.id !== id);
     void cancelScheduledNotificationsForItem(id).catch(() => undefined);
-    persist(current.lists, items, current.activeListId);
-    set({ items });
+    // CR-22: completion removes the row; write only that row's deletion.
+    deleteShoppingItemSync(id);
+    set({ items: get().items.filter((item) => item.id !== id) });
   },
   removeItem: (id) => {
-    const current = get();
-    const items = current.items.filter((item) => item.id !== id);
     void cancelScheduledNotificationsForItem(id).catch(() => undefined);
-    persist(current.lists, items, current.activeListId);
-    set({ items });
+    // CR-22: single-row delete instead of a whole-snapshot rewrite.
+    deleteShoppingItemSync(id);
+    set({ items: get().items.filter((item) => item.id !== id) });
   },
-  refreshLinks: () => {
+  refreshLinks: async () => {
+    const generation = getDataGeneration();
+    if (!isDataGenerationCurrent(generation)) return;
     const current = get();
-    const items = current.items.map((item) => ({
-      ...item,
-      isLinked: hasLinkedPlace(item.serviceName, item.linkedKeyword),
-    }));
-    persist(current.lists, items, current.activeListId);
-    set({ items });
+    // CR-18: reconcile every item's link against the full database.
+    const reconciled = await Promise.all(
+      current.items.map(async (item) => ({
+        ...item,
+        isLinked: await hasLinkedPlaceInDatabase(item.serviceName, item.linkedKeyword),
+      }))
+    );
+    // Only persist/set if the state has not been replaced while awaiting.
+    const latest = get();
+    if (isDataGenerationCurrent(generation) && latest.items === current.items) {
+      updateShoppingLinksSync(reconciled.filter((item, index) => item.isLinked !== current.items[index].isLinked));
+      set({ items: reconciled });
+    }
   },
   resetShoppingLists: () => {
     const defaultList = createDefaultList();
@@ -291,7 +368,7 @@ function createShoppingItem(draft: ShoppingItemDraft, listId: string): ShoppingI
     serviceName,
     quantity: cleanShoppingQuantity(draft.quantity),
     linkedKeyword,
-    isLinked: hasLinkedPlace(serviceName, linkedKeyword),
+    isLinked: hasLinkedPlaceSync(serviceName, linkedKeyword),
     notificationsEnabled: draft.notificationsEnabled ?? true,
     priority: draft.priority,
     dueDate: draft.dueDate,

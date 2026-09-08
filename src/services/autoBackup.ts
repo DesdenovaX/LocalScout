@@ -93,6 +93,10 @@ async function runDueAutomaticBackupsInternal(places: Place[]) {
     };
     saveStatus(status);
     try {
+      // CR-06: automatic backups deliberately use the Drive-protected path
+      // (device-key encryption) — a user passphrase is never persisted, so
+      // unattended backups cannot lock the user out of their own backup.
+      // Manual backups accept the optional passphrase from the UI.
       await createEncryptedPlacesBackup(places, target, {
         interactive: false,
         retention: settings.retention,

@@ -1,3 +1,14 @@
+import {
+  retainPhoto,
+  releasePhoto,
+  releasePhotos,
+  compressAndStorePhoto,
+  cropPhotoToCache,
+  normalizePhotoForReview,
+  PhotoCrop,
+} from "../services/photos";
+import { requestPhotoCleanup, usePlacesStore } from "../store/placesStore";
+import { getDataGeneration, isDataGenerationCurrent } from "../services/dataMaintenance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,7 +28,6 @@ import { LocalScoutMap } from "../components/map/MapView";
 import { useCamera } from "../hooks/useCamera";
 import { getCanonicalCategory, getCategoryDisplayLabel } from "../services/categoryLabels";
 import { enrichLocationCountry, getCurrentLocation } from "../services/location";
-import { compressAndStorePhoto, cropPhotoToCache, normalizePhotoForReview, PhotoCrop } from "../services/photos";
 import { translateTermAndCache } from "../services/termTranslations";
 import { getFuzzySuggestions } from "../services/fuzzyMatch";
 import { extractPlaceDetailsFromPhoto } from "../services/photoExtraction";
@@ -27,7 +37,6 @@ import { formatCustomTerm, getTermCompactIdentityKey } from "../services/termFor
 import { useAppFeedbackStore } from "../store/appFeedbackStore";
 import { useCategoriesStore } from "../store/categoriesStore";
 import { useCenterActionStore } from "../store/centerActionStore";
-import { usePlacesStore } from "../store/placesStore";
 import { useShoppingListStore } from "../store/shoppingListStore";
 import { useTagsStore } from "../store/tagsStore";
 import { useTheme } from "../theme";
@@ -364,7 +373,22 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     [beginCameraPinch, updateCameraPinch]
   );
 
+  // CR-11: token that invalidates in-flight OCR when the draft is reset,
+  // canceled, or a different draft is opened. Late extraction results must
+  // not populate the new draft's fields. Declared before its first use.
+  const photoOwner = useRef({});
+  const draftGeneration = useRef(0);
+  const saveInFlight = useRef(false);
+  const bumpDraftGeneration = () => {
+    draftGeneration.current += 1;
+  };
+
   const resetForm = useCallback(() => {
+    // CR-11: invalidate any in-flight OCR against this draft.
+    bumpDraftGeneration();
+    releasePhotos(photoOwner.current);
+    void requestPhotoCleanup();
+    saveInFlight.current = false;
     setPhotos([]);
     setMenuPhotos([]);
     setPhotoSourceTarget(undefined);
@@ -400,6 +424,15 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     scrollToTop(false);
   }, [scrollToTop]);
 
+  useEffect(() => {
+    const owner = photoOwner.current;
+    return () => {
+      draftGeneration.current += 1;
+      releasePhotos(owner);
+      void requestPhotoCleanup();
+    };
+  }, []);
+
   const getReturnTab = useCallback((): ReturnTabName => {
     return route.params?.returnTo ?? getPreviousReturnTab(navigation) ?? "MapTab";
   }, [navigation, route.params?.returnTo]);
@@ -413,6 +446,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     if (editing) {
+      for (const uri of [...editing.photos, ...(editing.menuPhotos ?? [])]) retainPhoto(photoOwner.current, uri);
       setPhotos(editing.photos);
       setMenuPhotos(editing.menuPhotos ?? []);
       setLocation(editing.location);
@@ -477,10 +511,16 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   };
 
   const readPhotoDetails = async (uri: string) => {
+    const generation = draftGeneration.current;
     setExtractingPhotoInfo(true);
     setPhotoInfoStatus(t("add.photoExtracting"));
     try {
       const details = await extractPlaceDetailsFromPhoto(uri, i18n.language);
+      // CR-11: the extraction can outlive cancel/save/reset or land in a
+      // different draft; only the owning generation may deliver results.
+      if (draftGeneration.current !== generation) {
+        return;
+      }
       const hasExtractedDetails = Boolean(
         details.placeName || details.phoneNumbers?.length || details.categories?.length || details.keywords?.length
       );
@@ -508,9 +548,13 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       }
       setPhotoInfoStatus(hasExtractedDetails ? t("add.photoExtracted") : "");
     } catch {
-      setPhotoInfoStatus(t("add.photoExtractFailed"));
+      if (draftGeneration.current === generation) {
+        setPhotoInfoStatus(t("add.photoExtractFailed"));
+      }
     } finally {
-      setExtractingPhotoInfo(false);
+      if (draftGeneration.current === generation) {
+        setExtractingPhotoInfo(false);
+      }
     }
   };
 
@@ -633,6 +677,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       }
       return;
     }
+    const photoGeneration = draftGeneration.current;
     setPhotoReviewSaving(true);
     const shouldAttachCurrentLocation = target === "place" && !location;
     const locationPromise = shouldAttachCurrentLocation
@@ -646,6 +691,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       const isCroppedReview = Boolean(photoReview.crop);
       const shouldPreserveTextDetail = target === "menu" || isCroppedReview;
       storedUri = await compressAndStorePhoto(photoReview.originalUri, photoReview.crop, {
+        owner: photoOwner.current,
         maxWidth: shouldPreserveTextDetail ? 2400 : 2000,
         quality: shouldPreserveTextDetail ? 0.94 : 0.9,
         maxBytes: shouldPreserveTextDetail ? 2600 * 1024 : 1600 * 1024,
@@ -660,6 +706,11 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       setPhotoReviewSaving(false);
       return;
     }
+    if (photoGeneration !== draftGeneration.current) {
+      releasePhoto(photoOwner.current, storedUri);
+      void requestPhotoCleanup();
+      return;
+    }
     if (target === "menu") {
       setMenuPhotos((current) => [...current, storedUri].slice(0, 5));
     } else {
@@ -672,7 +723,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     setPhotoReviewSaving(false);
     void locationPromise
       .then((photoLocation) => {
-        if (photoLocation) {
+        if (photoLocation && photoGeneration === draftGeneration.current) {
           setLocation((current) => current ?? photoLocation);
         }
       })
@@ -711,6 +762,8 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   );
 
   const removePhoto = (uri: string, target: PhotoTarget = "place") => {
+    releasePhoto(photoOwner.current, uri);
+    void requestPhotoCleanup();
     if (target === "menu") {
       setMenuPhotos((current) => current.filter((photo) => photo !== uri));
       return;
@@ -774,7 +827,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
           setCameraActive(false);
           return true;
         }
-        if (saving) {
+        if (saveInFlight.current || saving) {
           return true;
         }
         closeAddFlow();
@@ -826,18 +879,25 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     });
   };
 
-  const deleteEditingPlace = () => {
+  const deleteEditingPlace = async () => {
     if (!editing) {
       return;
     }
-    deletePlace(editing.id);
+    // CR-04: await the durable delete; on failure stay on the edit screen
+    // with the place intact and a retryable error instead of navigating away.
+    try {
+      await deletePlace(editing.id);
+    } catch {
+      setFormStatus(t("add.saveFailed"));
+      return;
+    }
     refreshLinks();
     finishAddFlow();
   };
 
   const save = async () => {
     Keyboard.dismiss();
-    if (saving) {
+    if (saving || saveInFlight.current) {
       return;
     }
     if (photos.length === 0) {
@@ -848,14 +908,18 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       setFormStatus(t("add.missingLocation"));
       return;
     }
+    saveInFlight.current = true;
+    const generation = draftGeneration.current;
+    const dataGeneration = getDataGeneration();
     setSaving(true);
     setFormStatus("");
     try {
       const locationWithCountry = await withSaveTimeout(enrichLocationCountry(location), 1800, location);
+      if (generation !== draftGeneration.current || !isDataGenerationCurrent(dataGeneration)) return;
       const pendingCategory = keywordInput.trim() ? getCanonicalCategory(keywordInput, canonicalTermPool) : "";
       const payloadCategories = mergeTerms(categories, pendingCategory ? [pendingCategory] : [], true, canonicalTermPool);
       const payloadKeywords = mergeTerms(keywords, [], false, canonicalTermPool);
-      await Promise.all(uniqueTerms([...payloadCategories, ...payloadKeywords]).map((term) => translateTermAndCache(term)));
+
       payloadCategories.forEach(addManagedCategory);
       payloadKeywords.forEach(addManagedTag);
       const payloadPhoneNumbers = normalizePhoneNumbers(phoneNumbers);
@@ -873,17 +937,29 @@ export function AddPlaceScreen({ route, navigation }: Props) {
         personalNote: editing?.personalNote ?? "",
         publicNote: editing?.publicNote ?? "",
       };
+      // CR-04: await the durable write before declaring success. On
+      // failure the draft stays on screen with a retryable error instead of
+      // the old behavior of showing "saved" before persistence completed.
       if (editing) {
-        updatePlace(editing.id, payload);
+        await updatePlace(editing.id, payload);
       } else {
-        addPlace(payload);
+        await addPlace(payload);
       }
-      refreshLinks();
+      if (generation !== draftGeneration.current || !isDataGenerationCurrent(dataGeneration)) return;
+      void Promise.all(uniqueTerms([...payloadCategories, ...payloadKeywords]).map((term) => translateTermAndCache(term))).catch(
+        () => undefined
+      );
+      void refreshLinks().catch(() => undefined);
       showMessage(t("add.saved"));
       finishAddFlow();
     } catch {
       setSaving(false);
-      setFormStatus(t("backup.error"));
+      setFormStatus(t("add.saveFailed"));
+    } finally {
+      if (generation === draftGeneration.current) {
+        saveInFlight.current = false;
+        setSaving(false);
+      }
     }
   };
 

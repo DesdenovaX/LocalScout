@@ -8,11 +8,13 @@ import { getPlaceDirectoryCategoryTerms, getPlaceDirectoryTagTerms, getPlaceDisp
 import { getPlacePhoneNumbers } from "./placePhones";
 import { getTermCompactIdentityKey } from "./termFormatting";
 import type { Place, PlaceDraft, PlaceLocation } from "../types/place";
+import { readJson, writeJson } from "./storage";
+import { deletePhotoFileIfUnreferenced, sweepUnreferencedPhotos } from "./photos";
 
 export const PLACE_DATABASE_NAME = LOCAL_SCOUT_DATABASE_NAME;
 
 const SCHEMA_VERSION = "1";
-const PLACE_TERMS_REPAIR_META_KEY = "place_terms_repair:v2";
+const PLACE_TERMS_REPAIR_META_KEY = "place_terms_repair:v3";
 const DEFAULT_PAGE_SIZE = 80;
 const MAX_PAGE_SIZE = 500;
 const DEFAULT_MAP_PLACE_LIMIT = 1_000;
@@ -219,13 +221,51 @@ export async function ensurePlaceDatabase() {
   return initPromise;
 }
 
+const LEGACY_PLACES_MIGRATION_KEY = "places_legacy_migration_completed";
+
+// CR-03: migration is one-time and durable. A completed marker ensures that
+// "database currently has zero places" (after the user deleted/cleared
+// everything) is never mistaken for "fresh install, import legacy MMKV
+// places again" — which resurrected deleted places on every hydration.
+export function legacyPlacesMigrationCompleted(): boolean {
+  return readJson<boolean>(LEGACY_PLACES_MIGRATION_KEY, false);
+}
+
+export function markLegacyPlacesMigrationCompleted(): void {
+  writeJson(LEGACY_PLACES_MIGRATION_KEY, true);
+}
+
+// Called only by a deliberate factory reset (dataReset), where re-running
+// legacy migration from a retained MMKV key would be intentional... but a
+// factory reset also clears MMKV, so this is defensive symmetry.
+export function resetLegacyPlacesMigrationMarker(): void {
+  writeJson(LEGACY_PLACES_MIGRATION_KEY, false);
+}
+
 export async function migrateLegacyPlacesToDatabase(legacyPlaces: Place[]) {
   await ensurePlaceDatabase();
+  // The database having data already implies migration is irrelevant; the
+  // completed marker keeps a post-clear empty database from re-importing.
+  if (legacyPlacesMigrationCompleted()) {
+    return await countPlacesInDatabase();
+  }
   const count = await countPlacesInDatabase();
-  if (count > 0 || legacyPlaces.length === 0) {
+  if (count > 0) {
+    // Non-empty database: treat migration as implicitly done so a later
+    // clear does not resurrect legacy data.
+    markLegacyPlacesMigrationCompleted();
     return count;
   }
+  if (legacyPlaces.length === 0) {
+    // Nothing to import, but record that the legacy source was evaluated so
+    // it is not re-read on every hydration.
+    markLegacyPlacesMigrationCompleted();
+    return 0;
+  }
   await replaceAllPlacesInDatabase(legacyPlaces);
+  // Marker is recorded only after the migration write succeeds (CR-03): a
+  // failed migration stays recoverable on the next hydration.
+  markLegacyPlacesMigrationCompleted();
   return legacyPlaces.length;
 }
 
@@ -329,7 +369,12 @@ export async function upsertPlacesInDatabase(places: Place[], managedCategories:
   });
 }
 
-export async function replaceAllPlacesInDatabase(places: Place[], managedCategories: string[] = [], managedTags: string[] = []) {
+export async function replaceAllPlacesInDatabase(
+  places: Place[],
+  managedCategories: string[] = [],
+  managedTags: string[] = [],
+  onCommitted?: () => void
+) {
   await ensurePlaceDatabase();
   const db = await getPlaceDatabase();
   await db.withExclusiveTransactionAsync(async (txn) => {
@@ -341,6 +386,20 @@ export async function replaceAllPlacesInDatabase(places: Place[], managedCategor
       await writePlaceTerms(txn, normalized, managedCategories, managedTags);
     }
   });
+  onCommitted?.();
+  // CR-03: any whole-dataset replacement (restore/import) implies the legacy
+  // MMKV source is superseded; mark migration complete so a subsequent
+  // empty database cannot resurrect legacy places.
+  markLegacyPlacesMigrationCompleted();
+  // CR-29: sweep photo files no longer referenced by any place after the
+  // dataset replacement (dropped places' photos must not linger forever).
+  const referenced = new Set<string>();
+  for (const place of places) {
+    for (const uri of [...(place.photos ?? []), ...(place.menuPhotos ?? [])]) {
+      referenced.add(uri);
+    }
+  }
+  await sweepUnreferencedPhotos(referenced);
 }
 
 export async function clearAllPlacesFromDatabase() {
@@ -350,12 +409,61 @@ export async function clearAllPlacesFromDatabase() {
     await txn.runAsync("DELETE FROM place_terms");
     await txn.runAsync("DELETE FROM places");
   });
+  // CR-03: clearing must not look like a fresh install to the legacy
+  // migration on the next hydration.
+  markLegacyPlacesMigrationCompleted();
+}
+
+function safeParseStringArray(value: string | null): string[] {
+  if (!value) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((uri): uri is string => typeof uri === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function cleanupUnreferencedPlacePhotos() {
+  const db = await getPlaceDatabase();
+  const rows = await db.getAllAsync<{ photos_json: string | null; menu_photos_json: string | null }>(
+    "SELECT photos_json, menu_photos_json FROM places"
+  );
+  const referenced = new Set<string>();
+  for (const row of rows) {
+    for (const uri of [...safeParseStringArray(row.photos_json), ...safeParseStringArray(row.menu_photos_json)]) referenced.add(uri);
+  }
+  await sweepUnreferencedPhotos(referenced);
 }
 
 export async function deletePlaceFromDatabase(id: string) {
   await ensurePlaceDatabase();
   const db = await getPlaceDatabase();
+  // CR-29: capture the row's photo URIs before deleting it, then remove the
+  // files no other saved place still references.
+  const row = await db.getFirstAsync<PlaceRow>(`SELECT ${selectPlaceColumns()} FROM places WHERE id = ?`, [id]);
   await db.runAsync("DELETE FROM places WHERE id = ?", [id]);
+  if (row) {
+    const place = rowToPlace(row);
+    const remainingRows = await db.getAllAsync<{ photos_json: string | null; menu_photos_json: string | null }>(
+      "SELECT photos_json, menu_photos_json FROM places"
+    );
+    const stillReferenced = new Set<string>();
+    for (const remaining of remainingRows) {
+      const photos = safeParseStringArray(remaining.photos_json);
+      const menuPhotos = safeParseStringArray(remaining.menu_photos_json);
+      for (const uri of [...photos, ...menuPhotos]) {
+        stillReferenced.add(uri);
+      }
+    }
+    for (const uri of [...place.photos, ...(place.menuPhotos ?? [])]) {
+      if (!stillReferenced.has(uri)) {
+        deletePhotoFileIfUnreferenced(uri);
+      }
+    }
+  }
 }
 
 export async function searchPlacesInDatabase(keyword: string, options: SearchOptions = {}) {
@@ -445,27 +553,24 @@ export async function loadNearbyPlacesFromDatabase(center: PlaceLocation, radius
   const db = await getPlaceDatabase();
   const latDelta = radiusMeters / 111_320;
   const lonDelta = radiusMeters / Math.max(1, 111_320 * Math.cos((center.latitude * Math.PI) / 180));
+  // CR-17: fetch ALL bounding-box candidates (recency must not cut the
+  // candidate set before distance ranking), then radius-filter and distance-
+  // sort, and only then apply the caller's limit. Bounding-box corners
+  // outside the circle are dropped by the radius filter.
   const rows = await db.getAllAsync<PlaceRow>(
     `SELECT ${selectPlaceColumns()}
      FROM places
      WHERE latitude BETWEEN ? AND ?
-       AND longitude BETWEEN ? AND ?
-     ORDER BY updated_at DESC
-     LIMIT ?`,
-    [
-      center.latitude - latDelta,
-      center.latitude + latDelta,
-      center.longitude - lonDelta,
-      center.longitude + lonDelta,
-      safeLimit(limit, 1000),
-    ]
+       AND longitude BETWEEN ? AND ?`,
+    [center.latitude - latDelta, center.latitude + latDelta, center.longitude - lonDelta, center.longitude + lonDelta]
   );
   return rows
     .map(rowToPlace)
     .map((place) => ({ place, distance: distanceMeters(center, place.location) }))
     .filter((entry) => entry.distance <= radiusMeters)
     .sort((a, b) => a.distance - b.distance)
-    .map((entry) => entry.place);
+    .map((entry) => entry.place)
+    .slice(0, safeLimit(limit, 1000));
 }
 
 export async function loadMapPlacesFromDatabase(options: LoadMapPlacesOptions = {}) {
@@ -558,22 +663,34 @@ async function loadMapPlacesInBoundsFromDatabase(bounds: MapViewportBounds, limi
   return rows.map(mapRowToPlace);
 }
 
-export async function exportPlaceDatabaseSnapshot() {
+export async function exportPlaceDatabaseSnapshot(maxBytes?: number) {
   await ensurePlaceDatabase();
   const db = await getPlaceDatabase();
   await db.execAsync("PRAGMA wal_checkpoint(PASSIVE);");
-  return db.serializeAsync("main");
+  if (maxBytes !== undefined) {
+    const count = await db.getFirstAsync<{ page_count: number }>("PRAGMA page_count");
+    const size = await db.getFirstAsync<{ page_size: number }>("PRAGMA page_size");
+    if (!count || !size || count.page_count * size.page_size > maxBytes) throw new Error("BACKUP_TOO_LARGE");
+  }
+  const bytes = await db.serializeAsync("main");
+  if (maxBytes !== undefined && bytes.byteLength > maxBytes) throw new Error("BACKUP_TOO_LARGE");
+  return bytes;
 }
 
 export async function readPlacesFromDatabaseSnapshot(bytes: Uint8Array) {
   const snapshotDb = await SQLite.deserializeDatabaseAsync(bytes);
-  const rows = await snapshotDb.getAllAsync<PlaceRow>(
-    `SELECT ${selectPlaceColumns()}
-       FROM places
-       ORDER BY updated_at DESC`,
-    []
-  );
-  return rows.map(rowToPlace);
+  try {
+    const rows = await snapshotDb.getAllAsync<PlaceRow>(
+      `SELECT ${selectPlaceColumns()}
+         FROM places
+         ORDER BY updated_at DESC`,
+      []
+    );
+    return rows.map(rowToPlace);
+  } finally {
+    // CR-09: temporary deserialized handle must be closed on every path.
+    await snapshotDb.closeAsync();
+  }
 }
 
 export function prepareDraftForDatabase(draft: PlaceDraft, now = new Date().toISOString()): Place {
@@ -647,22 +764,26 @@ async function ensurePlaceTableCompatibility(db: SQLite.SQLiteDatabase) {
 }
 
 async function backfillPlacePayloads(db: SQLite.SQLiteDatabase) {
-  const rows = await db.getAllAsync<PlaceRow>(
-    `SELECT ${selectPlaceColumns()}
-     FROM places
-     WHERE payload_json IS NULL OR payload_json = ''
-     LIMIT 1000`
-  );
-  if (rows.length === 0) {
-    return;
-  }
-  await db.withExclusiveTransactionAsync(async (txn) => {
-    for (const row of rows) {
-      const place = preparePlaceForDatabase(mapRowToPlace(row));
-      await writePlace(txn, place);
-      await writePlaceTerms(txn, place);
+  // CR-21: batch to completion. A single 1,000-row pass left larger migrated
+  // datasets permanently un-backfilled; loop until an empty batch.
+  while (true) {
+    const rows = await db.getAllAsync<PlaceRow>(
+      `SELECT ${selectPlaceColumns()}
+       FROM places
+       WHERE payload_json IS NULL OR payload_json = ''
+       LIMIT 1000`
+    );
+    if (rows.length === 0) {
+      return;
     }
-  });
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      for (const row of rows) {
+        const place = preparePlaceForDatabase(mapRowToPlace(row));
+        await writePlace(txn, place);
+        await writePlaceTerms(txn, place);
+      }
+    });
+  }
 }
 
 async function rebuildMissingPlaceTerms(db: SQLite.SQLiteDatabase) {
@@ -671,23 +792,28 @@ async function rebuildMissingPlaceTerms(db: SQLite.SQLiteDatabase) {
     return;
   }
 
-  const rows = await db.getAllAsync<PlaceRow>(
-    `SELECT ${selectPlaceColumns("p")}
-     FROM places p
-     WHERE NOT EXISTS (SELECT 1 FROM place_terms pt WHERE pt.place_id = p.id)
-     LIMIT 1000`
-  );
-  if (rows.length > 0) {
+  // Advance by primary key even when a place legitimately produces no terms.
+  // v3 also revisits databases incorrectly marked complete by the old repair.
+  let afterId: string | null = null;
+  while (true) {
+    const rows: PlaceRow[] = await db.getAllAsync<PlaceRow>(
+      `SELECT ${selectPlaceColumns("p")} FROM places p
+       WHERE (? IS NULL OR p.id > ?)
+         AND NOT EXISTS (SELECT 1 FROM place_terms pt WHERE pt.place_id = p.id)
+       ORDER BY p.id ASC LIMIT 1000`,
+      [afterId, afterId]
+    );
+    if (rows.length === 0) break;
     await db.withExclusiveTransactionAsync(async (txn) => {
-      for (const row of rows) {
-        await writePlaceTerms(txn, rowToPlace(row));
-      }
+      for (const row of rows) await writePlaceTerms(txn, rowToPlace(row));
     });
+    afterId = rows[rows.length - 1].id;
   }
+
   await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [PLACE_TERMS_REPAIR_META_KEY, "1"]);
 }
 
-async function writePlace(db: SQLite.SQLiteDatabase, place: Place) {
+export async function writePlace(db: SQLite.SQLiteDatabase, place: Place) {
   const displayName = getPlaceDisplayName(place, "");
   await db.runAsync(
     `INSERT OR REPLACE INTO places (
@@ -726,7 +852,12 @@ async function writePlace(db: SQLite.SQLiteDatabase, place: Place) {
   );
 }
 
-async function writePlaceTerms(db: SQLite.SQLiteDatabase, place: Place, managedCategories: string[] = [], managedTags: string[] = []) {
+export async function writePlaceTerms(
+  db: SQLite.SQLiteDatabase,
+  place: Place,
+  managedCategories: string[] = [],
+  managedTags: string[] = []
+) {
   await db.runAsync("DELETE FROM place_terms WHERE place_id = ?", [place.id]);
   const categoryTerms = getPlaceDirectoryCategoryTerms(place, managedCategories);
   const categoryLabelKeys = new Set(categoryTerms.map((term) => getTermCompactIdentityKey(term)));

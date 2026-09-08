@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -21,6 +21,7 @@ import {
   Bell,
   BellOff,
   BellRing,
+  Check,
   ChevronDown,
   Compass,
   MapPin,
@@ -120,7 +121,9 @@ export function ShoppingListScreen() {
     [t]
   );
 
+  const saveDraftsInFlight = useRef(false);
   const resetForm = useCallback(() => {
+    saveDraftsInFlight.current = false;
     setServiceName("");
     setQuantity("");
     setLinkedKeyword(undefined);
@@ -165,19 +168,27 @@ export function ShoppingListScreen() {
   }, []);
 
   const saveDrafts = useCallback(
-    async (drafts: ShoppingItemDraft[]) => {
-      await Promise.all(drafts.map((draft) => translateShoppingItemName(draft.serviceName)));
-      const created = addItems(drafts);
-      if (activeList?.notificationsEnabled) {
-        await Promise.all(created.map(scheduleDueDateNotification));
+    async (drafts: ShoppingItemDraft[], isCurrent: () => boolean) => {
+      if (saveDraftsInFlight.current || !isCurrent() || useShoppingListStore.getState().activeListId !== activeListId) return null;
+      saveDraftsInFlight.current = true;
+      try {
+        const created = addItems(drafts);
+        for (const item of created) {
+          void translateShoppingItemName(item.serviceName).catch(() => undefined);
+          if (activeList?.notificationsEnabled) void scheduleDueDateNotification(item).catch(() => undefined);
+        }
+        return created;
+      } catch (error) {
+        saveDraftsInFlight.current = false;
+        throw error;
       }
-      return created;
     },
-    [activeList?.notificationsEnabled, addItems, translateShoppingItemName]
+    [activeList?.notificationsEnabled, activeListId, addItems, translateShoppingItemName]
   );
 
   const handleVoiceResult = useCallback(
-    async (voiceItems: ExtractedShoppingItem[], transcript: string) => {
+    async (voiceItems: ExtractedShoppingItem[], transcript: string, isCurrent: () => boolean) => {
+      if (!isCurrent()) return;
       setVoiceProcessing(true);
       setVoiceStatus(t("shopping.voiceProcessing"));
       try {
@@ -220,9 +231,12 @@ export function ShoppingListScreen() {
             quantity: item.quantity,
             linkedKeyword: getBestShoppingCategory(item.serviceName, item.linkedKeyword),
             priority,
-          }))
+          })),
+          isCurrent
         );
+        if (!created || !isCurrent()) return;
         resetForm();
+        saveDraftsInFlight.current = true;
         setVoiceModalOpen(false);
         setSheetOpen(false);
         setVoiceStatus(t("shopping.voiceAdded", { count: created.length }));
@@ -248,12 +262,10 @@ export function ShoppingListScreen() {
     void voiceStart("ar-EG");
   }, [apiEnabled, t, voiceStart]);
   const closeVoiceModal = useCallback(() => {
-    if (voiceIsRecording) {
-      voiceStop();
-    }
+    voiceStop();
     setVoiceProcessing(false);
     setVoiceModalOpen(false);
-  }, [voiceIsRecording, voiceStop]);
+  }, [voiceStop]);
 
   useEffect(() => {
     if (!sheetOpen && voiceModalOpen) {
@@ -294,11 +306,14 @@ export function ShoppingListScreen() {
         setCenterAction({
           icon: "plus",
           labelKey: "common.add",
-          onPress: () => setSheetOpen(true),
+          onPress: () => {
+            resetForm();
+            setSheetOpen(true);
+          },
         });
       }
       return clearCenterAction;
-    }, [clearCenterAction, openVoiceModal, setCenterAction, sheetOpen])
+    }, [clearCenterAction, openVoiceModal, resetForm, setCenterAction, sheetOpen])
   );
 
   useFocusEffect(
@@ -341,6 +356,7 @@ export function ShoppingListScreen() {
   );
 
   const save = async () => {
+    if (saveDraftsInFlight.current) return;
     if (!serviceName.trim()) {
       return;
     }
@@ -352,20 +368,12 @@ export function ShoppingListScreen() {
     const explicitQuantity = cleanShoppingQuantity(quantity);
     const cleanQuantity = explicitQuantity || parsed.quantity;
     const effectiveLinkedKeyword = getBestShoppingCategory(cleanName, linkedKeyword);
-    await translateShoppingItemName(cleanName);
-    if (editingItem) {
-      const isLinked = usePlacesStore.getState().searchPlaces(effectiveLinkedKeyword || cleanName).length > 0;
-      updateItem(editingItem.id, {
-        serviceName: cleanName,
-        quantity: cleanQuantity,
-        linkedKeyword: effectiveLinkedKeyword,
-        priority,
-        dueDate: dueDate?.toISOString(),
-        isLinked,
-      });
-      if (activeList?.notificationsEnabled) {
-        await scheduleDueDateNotification({
-          ...editingItem,
+    if (useShoppingListStore.getState().activeListId !== activeListId) return;
+    saveDraftsInFlight.current = true;
+    try {
+      if (editingItem) {
+        const isLinked = usePlacesStore.getState().searchPlaces(effectiveLinkedKeyword || cleanName).length > 0;
+        updateItem(editingItem.id, {
           serviceName: cleanName,
           quantity: cleanQuantity,
           linkedKeyword: effectiveLinkedKeyword,
@@ -373,21 +381,37 @@ export function ShoppingListScreen() {
           dueDate: dueDate?.toISOString(),
           isLinked,
         });
+        if (activeList?.notificationsEnabled) {
+          void scheduleDueDateNotification({
+            ...editingItem,
+            serviceName: cleanName,
+            quantity: cleanQuantity,
+            linkedKeyword: effectiveLinkedKeyword,
+            priority,
+            dueDate: dueDate?.toISOString(),
+            isLinked,
+          }).catch(() => undefined);
+        }
+      } else {
+        const item = addItem({
+          serviceName: cleanName,
+          quantity: cleanQuantity,
+          linkedKeyword: effectiveLinkedKeyword,
+          priority,
+          dueDate: dueDate?.toISOString(),
+        });
+        if (activeList?.notificationsEnabled) {
+          void scheduleDueDateNotification(item).catch(() => undefined);
+        }
       }
-    } else {
-      const item = addItem({
-        serviceName: cleanName,
-        quantity: cleanQuantity,
-        linkedKeyword: effectiveLinkedKeyword,
-        priority,
-        dueDate: dueDate?.toISOString(),
-      });
-      if (activeList?.notificationsEnabled) {
-        await scheduleDueDateNotification(item);
-      }
+      void translateShoppingItemName(cleanName).catch(() => undefined);
+      resetForm();
+      saveDraftsInFlight.current = true;
+      setSheetOpen(false);
+    } catch {
+      saveDraftsInFlight.current = false;
+      Alert.alert(t("appName"), t("add.saveFailed"));
     }
-    resetForm();
-    setSheetOpen(false);
   };
 
   const handleToggleItemNotifications = async (item: ShoppingItem) => {
@@ -405,6 +429,7 @@ export function ShoppingListScreen() {
   };
 
   const handleEditPress = (item: ShoppingItem) => {
+    resetForm();
     setEditingItem(item);
     setServiceName(item.serviceName);
     setQuantity(localizeShoppingQuantity(item.quantity, i18n.language));
@@ -727,7 +752,15 @@ export function ShoppingListScreen() {
                     {t("shopping.addingTo", { list: listDisplayName(activeList) })}
                   </Text>
                 ) : null}
-                <Button title={t("shopping.addItem")} onPress={() => setSheetOpen(true)} variant="primary" compact />
+                <Button
+                  title={t("shopping.addItem")}
+                  onPress={() => {
+                    resetForm();
+                    setSheetOpen(true);
+                  }}
+                  variant="primary"
+                  compact
+                />
               </View>
             ) : null}
           </>
@@ -921,14 +954,16 @@ export function ShoppingListScreen() {
                 setVoiceStatus("");
               }}
               placeholder={t("shopping.servicePlaceholder")}
-              wrapperStyle={[styles.sheetInput, styles.sheetFieldHalf]}
+              outerStyle={styles.sheetServiceField}
+              wrapperStyle={styles.sheetInput}
               style={styles.sheetInputText}
             />
             <InputField
               value={quantity}
               onChangeText={setQuantity}
-              placeholder={t("shopping.quantityPlaceholder")}
-              wrapperStyle={[styles.sheetInput, styles.sheetFieldHalf]}
+              placeholder={t("shopping.quantityShortPlaceholder")}
+              outerStyle={styles.sheetQuantityField}
+              wrapperStyle={styles.sheetInput}
               style={styles.sheetInputText}
             />
           </View>
@@ -945,21 +980,43 @@ export function ShoppingListScreen() {
           <View style={styles.priorityDateRow}>
             <View style={styles.priorityGroup}>
               <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.sm }}>{t("shopping.priority")}</Text>
-              <View style={[styles.chips, { gap: 6 }]}>
-                {["high", "medium", "low"].map((value) => (
-                  <KeywordChip
-                    key={value}
-                    label={t(`shopping.priority.${value}`)}
-                    selected={priority === value}
-                    onPress={() => setPriority(value as ShoppingPriority)}
-                  />
-                ))}
+              <View style={styles.priorityOptions}>
+                {["high", "medium", "low"].map((value) => {
+                  const palette =
+                    value === "high"
+                      ? { color: colors.danger, soft: colors.dangerSoft }
+                      : value === "medium"
+                        ? { color: colors.warning, soft: colors.warningSoft }
+                        : { color: colors.success, soft: colors.successSoft };
+                  const selected = priority === value;
+                  return (
+                    <Pressable
+                      key={value}
+                      accessibilityRole="radio"
+                      accessibilityLabel={t(`shopping.priority.${value}`)}
+                      accessibilityState={{ selected }}
+                      onPress={() => setPriority(value as ShoppingPriority)}
+                      style={({ pressed }) => [
+                        styles.priorityChip,
+                        {
+                          backgroundColor: selected ? palette.color : palette.soft,
+                          borderColor: palette.color,
+                          opacity: pressed ? 0.75 : 1,
+                          shadowColor: palette.color,
+                          transform: [{ scale: pressed ? 0.94 : 1 }],
+                        },
+                      ]}
+                    >
+                      {selected ? <Check size={18} color={mode === "dark" ? colors.textInverse : colors.text} strokeWidth={3} /> : null}
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
             <Button
               title={dueDate ? dueDate.toLocaleDateString() : t("shopping.dueDateOptional")}
               onPress={() => setShowDate(true)}
-              variant="secondary"
+              variant="quiet"
               compact
               style={styles.dueDateCompactButton}
             />
@@ -1688,8 +1745,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  sheetFieldHalf: {
-    flex: 1,
+  sheetServiceField: {
+    flex: 1.6,
+    minWidth: 0,
+  },
+  sheetQuantityField: {
+    flex: 0.8,
+    minWidth: 0,
   },
   priorityDateRow: {
     flexDirection: "row",
@@ -1699,6 +1761,21 @@ const styles = StyleSheet.create({
   priorityGroup: {
     flex: 1,
     gap: 6,
+  },
+  priorityOptions: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  priorityChip: {
+    width: 44,
+    height: 40,
+    borderWidth: 1,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowOpacity: 0.18,
+    shadowRadius: 5,
+    elevation: 3,
   },
   dueDateCompactButton: {
     minWidth: 92,

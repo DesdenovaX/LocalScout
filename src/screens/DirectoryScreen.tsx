@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -126,8 +126,13 @@ export function DirectoryScreen() {
     [i18n.language, managedCategories, managedTags, places.length, totalPlaceCount]
   );
 
+  // CR-19: key page requests to a filter generation; stale-generation page
+  // results are discarded instead of appended to a different result set.
+  const directoryRequestGeneration = useRef(0);
+
   useEffect(() => {
     let cancelled = false;
+    directoryRequestGeneration.current += 1;
     setDirectoryLoading(true);
 
     // Capture the current store state for the empty-database fallback.
@@ -245,6 +250,7 @@ export function DirectoryScreen() {
     }
     setDirectoryLoadingMore(true);
     const pageSize = 100;
+    const generation = directoryRequestGeneration.current;
     queryDirectoryPlacesFromDatabase({
       query,
       category: selectedCategory,
@@ -255,10 +261,23 @@ export function DirectoryScreen() {
       offset: filteredPlaces.length,
     })
       .then((nextPlaces) => {
-        setFilteredPlaces((current) => [...current, ...nextPlaces]);
+        if (directoryRequestGeneration.current !== generation) {
+          // CR-19: the filter changed while this page was in flight; its
+          // rows belong to the previous result set and must be discarded.
+          return;
+        }
+        setFilteredPlaces((current) => {
+          // Dedupe defensively: a repeated page request must not duplicate rows.
+          const seen = new Set(current.map((place) => place.id));
+          return [...current, ...nextPlaces.filter((place) => !seen.has(place.id))];
+        });
         setDirectoryHasMore(nextPlaces.length === pageSize);
       })
-      .catch(() => setDirectoryHasMore(false))
+      .catch(() => {
+        if (directoryRequestGeneration.current === generation) {
+          setDirectoryHasMore(false);
+        }
+      })
       .finally(() => setDirectoryLoadingMore(false));
   }, [
     alphabet,

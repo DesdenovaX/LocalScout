@@ -1,3 +1,5 @@
+import { fetch } from "expo/fetch";
+import { MAX_BACKUP_BYTES, readBoundedResponse } from "./backupLimits";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
 
 const DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
@@ -53,13 +55,19 @@ export async function uploadPrivateGoogleDriveBackup(contents: string, options: 
   ].join("\r\n");
 
   await withTimeout(
-    driveFetch(`${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id,name,modifiedTime`, accessToken, {
-      method: "POST",
-      headers: {
-        "Content-Type": `multipart/related; boundary=${boundary}`,
-      },
-      body,
-    }),
+    (signal) =>
+      driveFetch(
+        `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id,name,modifiedTime`,
+        accessToken,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": `multipart/related; boundary=${boundary}`,
+          },
+          body,
+        },
+        signal
+      ),
     "GOOGLE_DRIVE_UPLOAD_TIMEOUT",
     DRIVE_TIMEOUT_MS
   );
@@ -73,17 +81,27 @@ export async function downloadPrivateGoogleDriveBackup() {
     return { canceled: true as const, empty: true as const, contents: "" };
   }
 
-  const response = await withTimeout(
-    driveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(file.id)}?alt=media`, accessToken),
+  // CR-28: the body read is part of the download and must live under the
+  // same deadline (a stalled body previously kept the screen busy forever),
+  // and the declared size is bounded before the payload is resident.
+  const fileId = file.id;
+  if (!fileId) {
+    throw new Error("GOOGLE_DRIVE_DOWNLOAD_MISSING_FILE");
+  }
+  const result = await withTimeout(
+    async (signal) => {
+      const response = await driveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media`, accessToken, {}, signal);
+      return readBoundedResponse(response, MAX_BACKUP_BYTES);
+    },
     "GOOGLE_DRIVE_DOWNLOAD_TIMEOUT",
     DRIVE_TIMEOUT_MS
   );
-  return { canceled: false as const, empty: false as const, contents: await response.text() };
+  return { canceled: false as const, empty: false as const, contents: result };
 }
 
 async function getGoogleDriveAccessToken(interactive = true) {
   configureGoogleSignIn();
-  await withTimeout(
+  await withNativeTimeout(
     GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: interactive }),
     "GOOGLE_PLAY_SERVICES_TIMEOUT",
     TOKEN_TIMEOUT_MS
@@ -92,7 +110,7 @@ async function getGoogleDriveAccessToken(interactive = true) {
   });
 
   let scopes: string[] = [];
-  const silentResponse = await withTimeout(GoogleSignin.signInSilently(), "GOOGLE_SILENT_SIGN_IN_TIMEOUT", TOKEN_TIMEOUT_MS).catch(
+  const silentResponse = await withNativeTimeout(GoogleSignin.signInSilently(), "GOOGLE_SILENT_SIGN_IN_TIMEOUT", TOKEN_TIMEOUT_MS).catch(
     () => undefined
   );
   if (silentResponse?.type === "success") {
@@ -101,7 +119,7 @@ async function getGoogleDriveAccessToken(interactive = true) {
     if (!interactive) {
       throw new Error("GOOGLE_DRIVE_AUTO_SIGN_IN_REQUIRED");
     }
-    const signInResponse = await withTimeout(GoogleSignin.signIn(), "GOOGLE_DRIVE_AUTH_SETUP_REQUIRED", SIGN_IN_TIMEOUT_MS).catch(
+    const signInResponse = await withNativeTimeout(GoogleSignin.signIn(), "GOOGLE_DRIVE_AUTH_SETUP_REQUIRED", SIGN_IN_TIMEOUT_MS).catch(
       (error) => {
         throw normalizeGoogleAuthError(error);
       }
@@ -115,7 +133,7 @@ async function getGoogleDriveAccessToken(interactive = true) {
     if (!interactive) {
       throw new Error("GOOGLE_DRIVE_AUTO_SIGN_IN_REQUIRED");
     }
-    const scopedResponse = await withTimeout(
+    const scopedResponse = await withNativeTimeout(
       GoogleSignin.addScopes({ scopes: [DRIVE_APPDATA_SCOPE] }),
       "GOOGLE_DRIVE_AUTH_SETUP_REQUIRED",
       SIGN_IN_TIMEOUT_MS
@@ -127,7 +145,7 @@ async function getGoogleDriveAccessToken(interactive = true) {
     }
   }
 
-  const tokens = await withTimeout(GoogleSignin.getTokens(), "GOOGLE_DRIVE_TOKEN_TIMEOUT", TOKEN_TIMEOUT_MS).catch((error) => {
+  const tokens = await withNativeTimeout(GoogleSignin.getTokens(), "GOOGLE_DRIVE_TOKEN_TIMEOUT", TOKEN_TIMEOUT_MS).catch((error) => {
     throw normalizeGoogleAuthError(error);
   });
   if (!tokens.accessToken) {
@@ -145,21 +163,31 @@ async function listBackupFiles(accessToken: string) {
   const query = encodeURIComponent(`(name contains '${BACKUP_FILE_PREFIX}' or name = '${LEGACY_BACKUP_FILE_NAME}') and trashed = false`);
   const fields = encodeURIComponent("files(id,name,modifiedTime)");
   const orderBy = encodeURIComponent("modifiedTime desc");
-  const response = await withTimeout(
-    driveFetch(`${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${query}&fields=${fields}&orderBy=${orderBy}&pageSize=100`, accessToken),
+  const parsed = await withTimeout(
+    async (signal) => {
+      const response = await driveFetch(
+        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${query}&fields=${fields}&orderBy=${orderBy}&pageSize=100`,
+        accessToken,
+        {},
+        signal
+      );
+      return JSON.parse(await readBoundedResponse(response, 256 * 1024)) as {
+        files?: { id?: string; name?: string; modifiedTime?: string }[];
+      };
+    },
     "GOOGLE_DRIVE_LIST_TIMEOUT",
     DRIVE_TIMEOUT_MS
   );
-  const parsed = (await response.json()) as { files?: { id?: string; name?: string; modifiedTime?: string }[] };
   return parsed.files ?? [];
 }
 
 async function pruneGoogleDriveBackups(accessToken: string, retention: number) {
   const files = await listBackupFiles(accessToken);
   for (const file of files.slice(retention)) {
-    if (!file.id) continue;
+    const fileId = file.id;
+    if (!fileId) continue;
     await withTimeout(
-      driveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(file.id)}`, accessToken, { method: "DELETE" }),
+      (signal) => driveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}`, accessToken, { method: "DELETE" }, signal),
       "GOOGLE_DRIVE_DELETE_TIMEOUT",
       DRIVE_TIMEOUT_MS
     );
@@ -170,13 +198,14 @@ function safeDriveTimestamp() {
   return new Date().toISOString().replace(/[:.]/g, "-");
 }
 
-async function driveFetch(url: string, accessToken: string, init: RequestInit = {}) {
+async function driveFetch(url: string, accessToken: string, init: RequestInit = {}, signal?: AbortSignal) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
 
   const response = await fetch(url, {
     ...init,
     headers,
+    signal,
   });
 
   if (!response.ok) {
@@ -185,10 +214,38 @@ async function driveFetch(url: string, accessToken: string, init: RequestInit = 
   return response;
 }
 
-function withTimeout<T>(promise: Promise<T>, code: string, timeoutMs: number) {
+// CR-28: timeouts must ABORT the underlying work, not merely race it. A
+// rejected wrapper while the request keeps running could complete the
+// upload out-of-band (creating surprise backups) or keep a stalled body
+// download alive forever. Every network helper below creates an
+// AbortController whose signal is forwarded to fetch; the timer both
+// rejects the wrapper and fires abort().
+// Native-module promises (GoogleSignin.*) cannot be aborted; they keep the
+// race-only wrapper semantics.
+function withNativeTimeout<T>(promise: Promise<T>, code: string, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(code)), timeoutMs);
     promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+function withTimeout<T>(promise: (signal: AbortSignal) => Promise<T>, code: string, timeoutMs: number): Promise<T> {
+  const controller = new AbortController();
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(code));
+    }, timeoutMs);
+    promise(controller.signal).then(
       (value) => {
         clearTimeout(timer);
         resolve(value);

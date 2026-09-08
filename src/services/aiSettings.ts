@@ -1,5 +1,13 @@
+import { assertDataWritable, getDataGeneration, isDataGenerationCurrent } from "./dataMaintenance";
 import * as SecureStore from "expo-secure-store";
 import { storage } from "./storage";
+
+let keyOperations: Promise<unknown> = Promise.resolve();
+function queueKeyOperation<T>(task: () => Promise<T>): Promise<T> {
+  const next = keyOperations.then(task, task);
+  keyOperations = next.catch(() => undefined);
+  return next;
+}
 
 export const DEFAULT_GEMMA_MODEL = "gemma-4-26b-a4b-it";
 export const POWERFUL_GEMMA_MODEL = "gemma-4-31b-it";
@@ -7,7 +15,17 @@ export const GEMMA_MODEL_FALLBACK_ORDER = [DEFAULT_GEMMA_MODEL, POWERFUL_GEMMA_M
 
 export type AiProvider = "google" | "nvidia" | "openrouter";
 
+// CR-23: only providers with implemented, working adapters may be presented
+// as ready. NVIDIA/OpenRouter were selectable and accepted keys, but
+// generateAiContent always threw for them — configuration looked successful
+// while AI silently could not run.
 export const AI_PROVIDERS: AiProvider[] = ["google", "nvidia", "openrouter"];
+
+export const SUPPORTED_AI_PROVIDERS: AiProvider[] = ["google"];
+
+export function isAiProviderImplemented(provider: AiProvider): boolean {
+  return SUPPORTED_AI_PROVIDERS.includes(provider);
+}
 export const AI_PROVIDER_KEY_URLS: Record<AiProvider, string> = {
   google: "https://aistudio.google.com/apikey",
   nvidia: "https://build.nvidia.com/",
@@ -36,19 +54,27 @@ export function isAiProvider(value: string | undefined): value is AiProvider {
 
 export function getAiProvider(): AiProvider {
   const saved = storage.getString(PROVIDER_KEY);
-  return isAiProvider(saved) ? saved : "google";
+  return isAiProvider(saved) && isAiProviderImplemented(saved) ? saved : "google";
 }
 
 export function saveAiProvider(provider: AiProvider) {
+  assertDataWritable();
   storage.set(PROVIDER_KEY, provider);
 }
 
 export async function hydrateAiSettings() {
-  await migrateLegacyGoogleKey();
-  await hydrateProviderKey(getAiProvider());
+  await getAiApiKey();
 }
 
 export async function getAiApiKey(provider = getAiProvider()) {
+  const generation = getDataGeneration();
+  return queueKeyOperation(async () => {
+    if (!isDataGenerationCurrent(generation)) return undefined;
+    return readAiApiKey(provider);
+  });
+}
+
+async function readAiApiKey(provider: AiProvider) {
   await migrateLegacyGoogleKey();
   await hydrateProviderKey(provider);
   return cachedApiKeys[provider];
@@ -59,6 +85,15 @@ export async function hasAiApiKey(provider = getAiProvider()) {
 }
 
 export async function saveAiApiKey(value: string, provider = getAiProvider()) {
+  assertDataWritable();
+  const generation = getDataGeneration();
+  return queueKeyOperation(async () => {
+    if (!isDataGenerationCurrent(generation)) throw new Error("DATA_MAINTENANCE_IN_PROGRESS");
+    await saveAiApiKeyNow(value, provider);
+  });
+}
+
+async function saveAiApiKeyNow(value: string, provider: AiProvider) {
   const trimmed = value.trim();
   if (trimmed) {
     await SecureStore.setItemAsync(API_KEYS[provider], trimmed, SECURE_OPTIONS);
@@ -82,8 +117,18 @@ export function isAiProviderReady(provider = getAiProvider()) {
 }
 
 export async function clearGemmaSettings() {
-  await Promise.all(AI_PROVIDERS.map((provider) => SecureStore.deleteItemAsync(API_KEYS[provider], SECURE_OPTIONS).catch(() => undefined)));
-  await SecureStore.deleteItemAsync(LEGACY_API_KEY, SECURE_OPTIONS).catch(() => undefined);
+  // Reset deletion runs after any already-started key write/migration.
+  return queueKeyOperation(clearGemmaSettingsNow);
+}
+
+async function clearGemmaSettingsNow() {
+  // Attempt every deletion, but never report a successful reset if a key remains.
+  const deletions = await Promise.allSettled(
+    [...AI_PROVIDERS.map((provider) => API_KEYS[provider]), LEGACY_API_KEY].map((key) => SecureStore.deleteItemAsync(key, SECURE_OPTIONS))
+  );
+  for (const provider of AI_PROVIDERS) delete cachedApiKeys[provider];
+  hydratedProviders.clear();
+  if (deletions.some((result) => result.status === "rejected")) throw new Error("RESET_CREDENTIAL_DELETE_FAILED");
   storage.remove(LEGACY_API_KEY);
   storage.remove(LEGACY_MODEL_KEY);
   storage.remove(PROVIDER_KEY);

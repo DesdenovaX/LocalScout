@@ -59,6 +59,8 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
   const [previewPhotoUri, setPreviewPhotoUri] = useState<string | undefined>();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
+  // CR-04: private-field persistence failures must be visible and retryable.
+  const [saveError, setSaveError] = useState("");
   const privateSaveTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -100,16 +102,26 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
     );
   }
 
-  const persistPrivateFields = (nextQuality = ratingQuality, nextPrice = ratingPrice, nextNote = note, nextPublicNote = publicNote) => {
+  const persistPrivateFields = async (
+    nextQuality = ratingQuality,
+    nextPrice = ratingPrice,
+    nextNote = note,
+    nextPublicNote = publicNote
+  ): Promise<boolean> => {
+    // CR-04: await the durable write; on failure show a retryable error
+    // instead of pretending the rating/note was saved.
     try {
-      updatePlacePrivateFields(place.id, {
+      await updatePlacePrivateFields(place.id, {
         ratingQuality: normalizeRating(nextQuality),
         ratingPrice: normalizeRating(nextPrice),
         personalNote: nextNote,
         publicNote: nextPublicNote,
       });
+      setSaveError("");
+      return true;
     } catch {
-      // Keep rating taps responsive even if a local persistence write fails.
+      setSaveError(t("details.saveFailed"));
+      return false;
     }
   };
   const savePrivateFields = (nextQuality = ratingQuality, nextPrice = ratingPrice, nextNote = note, nextPublicNote = publicNote) => {
@@ -117,14 +129,18 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
       clearTimeout(privateSaveTimeout.current);
     }
     privateSaveTimeout.current = setTimeout(() => {
-      persistPrivateFields(nextQuality, nextPrice, nextNote, nextPublicNote);
+      void persistPrivateFields(nextQuality, nextPrice, nextNote, nextPublicNote);
     }, 220);
   };
-  const saveNotes = () => {
+  const saveNotes = async () => {
     if (privateSaveTimeout.current) {
       clearTimeout(privateSaveTimeout.current);
     }
-    persistPrivateFields(ratingQuality, ratingPrice, note, publicNote);
+    // CR-04: keep the note draft open until the write actually commits.
+    const saved = await persistPrivateFields(ratingQuality, ratingPrice, note, publicNote);
+    if (saved === false) {
+      return;
+    }
     setIsNotesOpen(false);
   };
   const isOpen = getOpenState(place.workingHours?.open, place.workingHours?.close);
@@ -341,6 +357,9 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
           </Text>
         ) : null}
         <View style={[styles.ratingPanel, { width: contentWidth, gap: spacing.sm }]}>
+          {saveError ? (
+            <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.sm }}>{saveError}</Text>
+          ) : null}
           <View
             style={[
               styles.ratingCard,
@@ -491,9 +510,14 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
             />
             <Button
               title={t("common.delete")}
-              onPress={() => {
+              onPress={async () => {
                 setIsMenuOpen(false);
-                deletePlace(place.id);
+                try {
+                  await deletePlace(place.id);
+                } catch {
+                  setSaveError(t("details.saveFailed"));
+                  return;
+                }
                 navigation.goBack();
               }}
               variant="danger"

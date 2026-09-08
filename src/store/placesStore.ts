@@ -1,3 +1,5 @@
+import { retainPhoto, releasePhotos } from "../services/photos";
+import { assertDataWritable } from "../services/dataMaintenance";
 import { create } from "zustand";
 import { v4 as uuid } from "uuid";
 import { Place, PlaceDraft } from "../types/place";
@@ -7,6 +9,8 @@ import { getPlaceSearchTerms } from "../services/placeLabels";
 import { getPlacePhoneNumbers } from "../services/placePhones";
 import {
   countPlacesInDatabase,
+  cleanupUnreferencedPlacePhotos,
+  legacyPlacesMigrationCompleted,
   deletePlaceFromDatabase,
   getPlaceFromDatabase,
   loadPlacesPageFromDatabase,
@@ -28,14 +32,16 @@ type PlacesState = {
   totalCount: number;
   lastWriteError: string | null;
   hydrate: () => Promise<void>;
-  addPlace: (draft: PlaceDraft) => Place;
-  updatePlace: (id: string, draft: Partial<PlaceDraft>) => void;
+  // CR-04: mutations resolve only when the ordered write queue commits the
+  // row, and reject (after SQLite reconciliation) when the write fails.
+  addPlace: (draft: PlaceDraft) => Promise<Place>;
+  updatePlace: (id: string, draft: Partial<PlaceDraft>) => Promise<void>;
   updatePlacePrivateFields: (
     id: string,
     draft: Pick<Partial<PlaceDraft>, "personalRating" | "ratingQuality" | "ratingPrice" | "personalNote" | "publicNote">
-  ) => void;
-  deletePlace: (id: string) => void;
-  importPlaces: (places: Place[]) => void;
+  ) => Promise<void>;
+  deletePlace: (id: string) => Promise<void>;
+  importPlaces: (places: Place[]) => Promise<void>;
   replacePlaces: (places: Place[]) => Promise<void>;
   searchPlaces: (keyword: string) => Place[];
   searchPlacesAsync: (keyword: string, limit?: number) => Promise<Place[]>;
@@ -79,14 +85,37 @@ function enqueuePlaceWrite(task: () => Promise<void>): Promise<void> {
   return next;
 }
 
-export async function awaitPendingPlaceWrites(): Promise<void> {
+function enqueuePhotoWrite(task: () => Promise<void>, photos: string[]) {
+  const owner = {};
+  for (const uri of photos) retainPhoto(owner, uri);
+  return enqueuePlaceWrite(async () => {
+    try {
+      await task();
+    } finally {
+      releasePhotos(owner);
+    }
+    await cleanupUnreferencedPlacePhotos().catch(() => undefined);
+  });
+}
+export function requestPhotoCleanup(): Promise<void> {
+  try {
+    assertDataWritable();
+  } catch {
+    return Promise.resolve();
+  }
+  const next = pendingWrites.then(() => cleanupUnreferencedPlacePhotos());
+  pendingWrites = next.catch(() => undefined);
+  return pendingWrites;
+}
+
+export async function awaitPendingPlaceWrites(throwOnError = true): Promise<void> {
   let observed: Promise<void>;
   do {
     observed = pendingWrites;
     await observed;
   } while (observed !== pendingWrites);
   const error = usePlacesStore.getState().lastWriteError;
-  if (error) throw new Error(error);
+  if (error && throwOnError) throw new Error(error);
 }
 
 export const usePlacesStore = create<PlacesState>((set, get) => ({
@@ -95,12 +124,16 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
   totalCount: 0,
   lastWriteError: null,
   hydrate: async () => {
-    const legacyPlaces = readJson<Place[]>(PLACES_KEY, []).map(preparePlace);
+    // CR-03: skip the legacy MMKV read entirely once migration completed —
+    // deleted/cleared places must not resurrect through the legacy source.
+    const legacyPlaces = legacyPlacesMigrationCompleted() ? [] : readJson<Place[]>(PLACES_KEY, []).map(preparePlace);
     await migrateLegacyPlacesToDatabase(legacyPlaces);
+    await cleanupUnreferencedPlacePhotos().catch(() => undefined);
     const [places, totalCount] = await Promise.all([loadPlacesPageFromDatabase(MEMORY_SNAPSHOT_LIMIT, 0), countPlacesInDatabase()]);
     set({ places, totalCount, hydrated: true });
   },
   addPlace: (draft) => {
+    assertDataWritable();
     const now = new Date().toISOString();
     const phoneNumbers = getPlacePhoneNumbers(draft);
     const place: Place = preparePlace({
@@ -119,14 +152,14 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
 
     const places = [place, ...get().places.filter((candidate) => candidate.id !== place.id)].slice(0, MEMORY_SNAPSHOT_LIMIT);
     set({ places, totalCount: Math.max(get().totalCount + 1, places.length), hydrated: true, lastWriteError: null });
-    void enqueuePlaceWrite(async () => {
+    // CR-04: return the queued write so the caller awaits real persistence;
+    // a rejection means the durable write failed (state was reconciled).
+    return enqueuePhotoWrite(async () => {
       await upsertPlaceInDatabase(place);
-    }).catch(() => {
-      // The queue reconciles failed writes from SQLite.
-    });
-    return place;
+    }, [...place.photos, ...(place.menuPhotos ?? [])]).then(() => place);
   },
   updatePlace: (id, draft) => {
+    assertDataWritable();
     const places = get().places.map((place) => {
       if (place.id !== id) {
         return place;
@@ -135,16 +168,16 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       return preparePlace({ ...place, ...draft, name: nextName, updatedAt: new Date().toISOString() });
     });
     set({ places, lastWriteError: null });
-    void enqueuePlaceWrite(async () => {
+    // CR-04: awaitable update; rejects when the durable write fails.
+    return enqueuePhotoWrite(async () => {
       const existing = await getPlaceFromDatabase(id);
       if (!existing) return;
       const nextName = "name" in draft ? draft.name?.trim() || undefined : existing.name;
       await upsertPlaceInDatabase(preparePlace({ ...existing, ...draft, name: nextName, updatedAt: new Date().toISOString() }));
-    }).catch(() => {
-      // The queue reconciles failed writes from SQLite.
-    });
+    }, [...(draft.photos ?? []), ...(draft.menuPhotos ?? [])]);
   },
   updatePlacePrivateFields: (id, draft) => {
+    assertDataWritable();
     const now = new Date().toISOString();
     let updatedPlace: Place | undefined;
 
@@ -157,24 +190,24 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
     });
     set({ places, lastWriteError: null });
 
-    void enqueuePlaceWrite(async () => {
+    // CR-04: awaitable update; rejects when the durable write fails.
+    return enqueuePlaceWrite(async () => {
       const existing = await getPlaceFromDatabase(id);
       if (!existing) {
         return;
       }
       await updatePlacePrivateFieldsInDatabase(preparePlace({ ...existing, ...draft, updatedAt: now }));
-    }).catch(() => {
-      // Out-of-memory place write failed; queue surfaced it via lastWriteError.
     });
   },
   deletePlace: (id) => {
+    assertDataWritable();
     const places = get().places.filter((place) => place.id !== id);
     set({ places, totalCount: Math.max(0, get().totalCount - 1), lastWriteError: null });
-    void enqueuePlaceWrite(() => deletePlaceFromDatabase(id)).catch(() => {
-      // The queue reconciles failed writes from SQLite.
-    });
+    // CR-04: awaitable delete; rejects when the durable write fails.
+    return enqueuePlaceWrite(() => deletePlaceFromDatabase(id));
   },
   importPlaces: (importedPlaces) => {
+    assertDataWritable();
     const byId = new Map<string, Place>();
     [...get().places, ...importedPlaces.map(preparePlace)].forEach((place) => {
       byId.set(place.id, place);
@@ -183,17 +216,23 @@ export const usePlacesStore = create<PlacesState>((set, get) => ({
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, MEMORY_SNAPSHOT_LIMIT);
     set({ places, totalCount: Math.max(get().totalCount, places.length), hydrated: true, lastWriteError: null });
-    void enqueuePlaceWrite(async () => {
-      await upsertPlacesInDatabase(importedPlaces.map(preparePlace));
-      set({ totalCount: await countPlacesInDatabase() });
-    }).catch(() => {
-      // The queue reconciles failed writes from SQLite.
-    });
+    // CR-04: awaitable import; rejects when the durable write fails.
+    return enqueuePhotoWrite(
+      async () => {
+        await upsertPlacesInDatabase(importedPlaces.map(preparePlace));
+        set({ totalCount: await countPlacesInDatabase() });
+      },
+      importedPlaces.flatMap((place) => [...(place.photos ?? []), ...(place.menuPhotos ?? [])])
+    );
   },
   replacePlaces: async (replacementPlaces) => {
+    assertDataWritable();
     const prepared = replacementPlaces.map(preparePlace).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     set({ places: prepared.slice(0, MEMORY_SNAPSHOT_LIMIT), totalCount: prepared.length, hydrated: true, lastWriteError: null });
-    await enqueuePlaceWrite(() => replaceAllPlacesInDatabase(prepared));
+    await enqueuePhotoWrite(
+      () => replaceAllPlacesInDatabase(prepared),
+      prepared.flatMap((place) => [...(place.photos ?? []), ...(place.menuPhotos ?? [])])
+    );
     set({ totalCount: await countPlacesInDatabase() });
   },
   searchPlaces: (keyword) => {

@@ -8,7 +8,7 @@ import { Button, getButtonPalette } from "./Button";
 import { InputField } from "./InputField";
 import { useTheme } from "../../theme";
 import { openExternalHttpsUrl } from "../../services/linking";
-import { AI_PROVIDERS, AI_PROVIDER_KEY_URLS, AiProvider } from "../../services/aiSettings";
+import { AI_PROVIDER_KEY_URLS, AiProvider, SUPPORTED_AI_PROVIDERS } from "../../services/aiSettings";
 
 type AiSettingsFormProps = {
   apiKey: string;
@@ -113,7 +113,12 @@ export function AiSettingsForm({ apiKey, provider, onApiKeyChange, onProviderCha
             { borderColor: colors.glassBorder, borderRadius: radius.md, backgroundColor: colors.surfaceGlassStrong },
           ]}
         >
-          {AI_PROVIDERS.map((option) => (
+          {/*
+            CR-23: only implemented providers are selectable. Unsupported
+            entries remain in AI_PROVIDERS for stored-key display, but they
+            must not look ready.
+          */}
+          {SUPPORTED_AI_PROVIDERS.map((option) => (
             <Pressable
               key={option}
               onPress={() => void handleProviderChange(option)}

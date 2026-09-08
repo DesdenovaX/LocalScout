@@ -117,6 +117,23 @@ export function RatingStars({ value = 0, onChange, size = 26, touchSize, readOnl
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="adjustable"
       accessibilityValue={{ now: ratingValue, min: 0, max: 5 }}
+      accessibilityActions={[
+        { name: "increment", label: "Add half star" },
+        { name: "decrement", label: "Remove half star" },
+      ]}
+      onAccessibilityAction={(event) => {
+        // CR-30: screen-reader users must be able to adjust the rating with
+        // the standard increment/decrement actions, using the same half-star
+        // step and 0..5 bounds as the gesture path.
+        if (readOnly || !onChange) {
+          return;
+        }
+        if (event.nativeEvent.actionName === "increment") {
+          onChange(Math.min(5, ratingValue + 0.5));
+        } else if (event.nativeEvent.actionName === "decrement") {
+          onChange(Math.max(0, ratingValue - 0.5));
+        }
+      }}
       {...panResponder.panHandlers}
       style={{ width: rowWidth, minHeight: containerSize, justifyContent: "center" }}
     >

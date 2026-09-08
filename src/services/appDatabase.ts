@@ -1,7 +1,10 @@
+import { assertDataWritable, getDataGeneration, isDataGenerationCurrent } from "./dataMaintenance";
 import * as SQLite from "expo-sqlite";
 import { ShoppingItem, ShoppingList } from "../types/shoppingItem";
 import { LOCAL_SCOUT_DATABASE_NAME } from "./databaseConfig";
 import { getTermCompactIdentityKey } from "./termFormatting";
+import { writePlace, writePlaceTerms } from "./placeDatabase";
+import type { Place } from "../types/place";
 
 export const APP_DATA_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS app_json (
@@ -145,13 +148,14 @@ export function readAppJsonSync<T>(key: string, fallback: T, legacyValue?: T) {
     return parseJson(row.value, fallback);
   }
   if (legacyValue !== undefined) {
-    writeAppJsonSync(key, legacyValue);
+    if (isDataGenerationCurrent(getDataGeneration())) writeAppJsonSync(key, legacyValue);
     return legacyValue;
   }
   return fallback;
 }
 
 export function writeAppJsonSync<T>(key: string, value: T) {
+  assertDataWritable();
   const db = ensureAppDatabaseSync();
   db.runSync(
     `INSERT OR REPLACE INTO app_json (key, value, updated_at)
@@ -161,6 +165,7 @@ export function writeAppJsonSync<T>(key: string, value: T) {
 }
 
 export function removeAppJsonSync(key: string) {
+  assertDataWritable();
   ensureAppDatabaseSync().runSync("DELETE FROM app_json WHERE key = ?", [key]);
 }
 
@@ -177,11 +182,12 @@ export function loadManagedTermsSync(type: ManagedTermType, fallback: string[] =
   if (rows.length > 0 || initialized) {
     return rows.map((row) => row.term);
   }
-  replaceManagedTermsSync(type, fallback);
+  if (isDataGenerationCurrent(getDataGeneration())) replaceManagedTermsSync(type, fallback);
   return fallback;
 }
 
 export function replaceManagedTermsSync(type: ManagedTermType, terms: string[]) {
+  assertDataWritable();
   const db = ensureAppDatabaseSync();
   const now = new Date().toISOString();
   db.withTransactionSync(() => {
@@ -223,7 +229,87 @@ export function loadShoppingSnapshotSync(): ShoppingDatabaseSnapshot | undefined
   return { activeListId, lists, items };
 }
 
+// CR-22: targeted row-level writers for normal shopping mutations. The
+// whole-snapshot replace above stays for migration/restore only — ordinary
+// edits must not delete and reinsert every list and item on the JS thread.
+export function upsertShoppingListSync(list: ShoppingList) {
+  assertDataWritable();
+  const db = ensureAppDatabaseSync();
+  db.runSync(
+    `INSERT INTO shopping_lists
+     (id, name, notifications_enabled, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name=excluded.name,
+       notifications_enabled=excluded.notifications_enabled, updated_at=excluded.updated_at`,
+    [list.id, list.name, list.notificationsEnabled ? 1 : 0, list.createdAt, list.updatedAt]
+  );
+}
+
+export function upsertShoppingItemSync(item: ShoppingItem) {
+  assertDataWritable();
+  const db = ensureAppDatabaseSync();
+  db.runSync(
+    `INSERT OR REPLACE INTO shopping_items
+     (id, list_id, service_name, quantity, linked_keyword, is_linked,
+      notifications_enabled, priority, due_date, is_completed, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      item.id,
+      item.listId,
+      item.serviceName,
+      item.quantity ?? null,
+      item.linkedKeyword ?? null,
+      item.isLinked ? 1 : 0,
+      item.notificationsEnabled ? 1 : 0,
+      item.priority,
+      item.dueDate ?? null,
+      item.isCompleted ? 1 : 0,
+      item.createdAt,
+      new Date().toISOString(),
+    ]
+  );
+}
+
+export function upsertShoppingItemsSync(items: ShoppingItem[]) {
+  assertDataWritable();
+  const db = ensureAppDatabaseSync();
+  db.withTransactionSync(() => {
+    for (const item of items) upsertShoppingItemSync(item);
+  });
+}
+
+export function updateShoppingLinksSync(items: ShoppingItem[]) {
+  assertDataWritable();
+  const db = ensureAppDatabaseSync();
+  db.withTransactionSync(() => {
+    for (const item of items) {
+      db.runSync("UPDATE shopping_items SET is_linked = ? WHERE id = ?", [item.isLinked ? 1 : 0, item.id]);
+    }
+  });
+}
+
+export function deleteShoppingItemSync(id: string) {
+  assertDataWritable();
+  const db = ensureAppDatabaseSync();
+  db.runSync("DELETE FROM shopping_items WHERE id = ?", [id]);
+}
+
+export function deleteShoppingListSync(id: string) {
+  assertDataWritable();
+  const db = ensureAppDatabaseSync();
+  db.withTransactionSync(() => {
+    db.runSync("DELETE FROM shopping_items WHERE list_id = ?", [id]);
+    db.runSync("DELETE FROM shopping_lists WHERE id = ?", [id]);
+  });
+}
+
+export function writeActiveShoppingListSync(id: string) {
+  assertDataWritable();
+  writeAppJsonSync("active_shopping_list", id);
+}
+
 export function replaceShoppingSnapshotSync(snapshot: ShoppingDatabaseSnapshot) {
+  assertDataWritable();
   const db = ensureAppDatabaseSync();
   const now = new Date().toISOString();
   db.withTransactionSync(() => {
@@ -270,54 +356,201 @@ export function replaceShoppingSnapshotSync(snapshot: ShoppingDatabaseSnapshot) 
 export async function readDurableAppDataFromDatabaseSnapshot(
   bytes: Uint8Array
 ): Promise<DurableAppDataSnapshot & { validSnapshot: boolean }> {
+  // The snapshot handle is a temporary native resource: it must be closed on
+  // every path (CR-09), including validation failures (CR-02).
   const snapshotDb = await SQLite.deserializeDatabaseAsync(bytes);
-  // An incompatible or corrupt snapshot is NOT the same as a valid empty one:
-  // distinguish them so restore can reject garbage instead of silently
-  // treating it as empty (audit LS-02).
-  const requiredTables = await getAllRowsAsync<StringRow>(snapshotDb, "SELECT name FROM sqlite_master WHERE type = 'table'");
-  const tableNames = new Set(requiredTables.map((row) => row.name));
-  const validSnapshot = ["app_json", "managed_terms", "shopping_lists", "shopping_items"].every((table) => tableNames.has(table));
-  const appJsonRows = await safeGetAllAsync<AppJsonRow>(snapshotDb, "SELECT key, value FROM app_json");
-  const appJson: Record<string, unknown> = {};
-  appJsonRows.forEach((row) => {
-    appJson[row.key] = parseJson(row.value, undefined);
-  });
+  try {
+    // An incompatible or corrupt snapshot is NOT the same as a valid empty
+    // one: distinguish them so restore can reject garbage instead of
+    // silently treating it as empty (audit LS-02, CR-02). Required-table
+    // reads are NOT wrapped in safeGetAllAsync — a SQL failure on a
+    // required table must surface, not read as "empty database".
+    const requiredTables = await getAllRowsAsync<StringRow>(snapshotDb, "SELECT name FROM sqlite_master WHERE type = 'table'");
+    const tableNames = new Set(requiredTables.map((row) => row.name));
+    const validSnapshot = ["app_json", "managed_terms", "shopping_lists", "shopping_items"].every((table) => tableNames.has(table));
+    if (!validSnapshot) {
+      return emptyInvalidSnapshot();
+    }
 
-  const managedCategories = (
-    await safeGetAllAsync<ManagedTermRow>(
-      snapshotDb,
-      "SELECT term FROM managed_terms WHERE type = 'category' ORDER BY term COLLATE NOCASE ASC"
-    )
-  ).map((row) => row.term);
-  const managedTags = (
-    await safeGetAllAsync<ManagedTermRow>(snapshotDb, "SELECT term FROM managed_terms WHERE type = 'tag' ORDER BY term COLLATE NOCASE ASC")
-  ).map((row) => row.term);
-  const lists = (
-    await safeGetAllAsync<ShoppingListRow>(
-      snapshotDb,
-      `SELECT id, name, notifications_enabled, created_at, updated_at
-         FROM shopping_lists
-         ORDER BY created_at ASC`
-    )
-  ).map(rowToShoppingList);
-  const items = (
-    await safeGetAllAsync<ShoppingItemRow>(
-      snapshotDb,
-      `SELECT id, list_id, service_name, quantity, linked_keyword, is_linked,
-                notifications_enabled, priority, due_date, is_completed, created_at, updated_at
-         FROM shopping_items
-         ORDER BY created_at DESC`
-    )
-  ).map(rowToShoppingItem);
-  const activeListId = typeof appJson.active_shopping_list === "string" ? appJson.active_shopping_list : undefined;
+    // CR-02: validate required columns exist before reading, so a snapshot
+    // with the right table names but a missing/renamed column is rejected
+    // instead of parsed as an empty dataset.
+    const requiredColumns: Record<string, string[]> = {
+      app_json: ["key", "value"],
+      managed_terms: ["term", "type"],
+      shopping_lists: ["id", "name", "notifications_enabled", "created_at", "updated_at"],
+      shopping_items: [
+        "id",
+        "list_id",
+        "service_name",
+        "quantity",
+        "linked_keyword",
+        "is_linked",
+        "notifications_enabled",
+        "priority",
+        "due_date",
+        "is_completed",
+        "created_at",
+        "updated_at",
+      ],
+    };
+    for (const [table, columns] of Object.entries(requiredColumns)) {
+      const infoRows = await getAllRowsAsync<StringRow>(snapshotDb, `PRAGMA table_info(${table})`);
+      const present = new Set(infoRows.map((row) => row.name));
+      const missing = columns.filter((column) => !present.has(column));
+      if (missing.length > 0) {
+        return emptyInvalidSnapshot();
+      }
+    }
 
+    const appJsonRows = await getAllRowsAsync<AppJsonRow>(snapshotDb, "SELECT key, value FROM app_json");
+    const appJson: Record<string, unknown> = {};
+    appJsonRows.forEach((row) => {
+      appJson[row.key] = parseJson(row.value, undefined);
+    });
+
+    const managedCategories = (
+      await getAllRowsAsync<ManagedTermRow>(
+        snapshotDb,
+        "SELECT term FROM managed_terms WHERE type = 'category' ORDER BY term COLLATE NOCASE ASC"
+      )
+    ).map((row) => row.term);
+    const managedTags = (
+      await getAllRowsAsync<ManagedTermRow>(
+        snapshotDb,
+        "SELECT term FROM managed_terms WHERE type = 'tag' ORDER BY term COLLATE NOCASE ASC"
+      )
+    ).map((row) => row.term);
+    const lists = (
+      await getAllRowsAsync<ShoppingListRow>(
+        snapshotDb,
+        `SELECT id, name, notifications_enabled, created_at, updated_at
+           FROM shopping_lists
+           ORDER BY created_at ASC`
+      )
+    ).map(rowToShoppingList);
+    const items = (
+      await getAllRowsAsync<ShoppingItemRow>(
+        snapshotDb,
+        `SELECT id, list_id, service_name, quantity, linked_keyword, is_linked,
+                  notifications_enabled, priority, due_date, is_completed, created_at, updated_at
+           FROM shopping_items
+           ORDER BY created_at DESC`
+      )
+    ).map(rowToShoppingItem);
+    const activeListId = typeof appJson.active_shopping_list === "string" ? appJson.active_shopping_list : undefined;
+
+    return {
+      appJson,
+      managedCategories,
+      managedTags,
+      shopping: { activeListId, lists, items },
+      validSnapshot,
+    };
+  } finally {
+    // CR-09: this is a distinct temporary handle, unlike the shared live
+    // database; never leave it open for native resources to accumulate.
+    await snapshotDb.closeAsync();
+  }
+}
+
+function emptyInvalidSnapshot(): DurableAppDataSnapshot & { validSnapshot: boolean } {
   return {
-    appJson,
-    managedCategories,
-    managedTags,
-    shopping: { activeListId, lists, items },
-    validSnapshot,
+    appJson: {},
+    managedCategories: [],
+    managedTags: [],
+    shopping: { activeListId: undefined, lists: [], items: [] },
+    validSnapshot: false,
   };
+}
+
+export async function restorePlacesTransaction(snapshot: DurableAppDataSnapshot, placesToWrite: unknown[]) {
+  // CR-01: one exclusive transaction replaces shopping/terms/app_json AND
+  // the places tables, so restore can never leave durable data from
+  // generation B and places from generation A (or the reverse).
+  await ensureAppDatabaseAsync();
+  const db = await getAppDatabaseAsync();
+  const now = new Date().toISOString();
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync("DELETE FROM shopping_items");
+    await txn.runAsync("DELETE FROM shopping_lists");
+    await txn.runAsync("DELETE FROM managed_terms");
+    await txn.runAsync("DELETE FROM app_json");
+
+    for (const [key, value] of Object.entries(snapshot.appJson)) {
+      await txn.runAsync(
+        `INSERT OR REPLACE INTO app_json (key, value, updated_at)
+         VALUES (?, ?, ?)`,
+        [key, JSON.stringify(value), now]
+      );
+    }
+    for (const term of snapshot.managedCategories) {
+      await writeManagedTermAsync(txn, "category", term, now);
+    }
+    for (const term of snapshot.managedTags) {
+      await writeManagedTermAsync(txn, "tag", term, now);
+    }
+    await txn.runAsync(
+      `INSERT OR REPLACE INTO app_json (key, value, updated_at)
+       VALUES (?, ?, ?)`,
+      [managedTermInitializedKey("category"), JSON.stringify(true), now]
+    );
+    await txn.runAsync(
+      `INSERT OR REPLACE INTO app_json (key, value, updated_at)
+       VALUES (?, ?, ?)`,
+      [managedTermInitializedKey("tag"), JSON.stringify(true), now]
+    );
+
+    for (const [key, value] of Object.entries(
+      snapshot.shopping.activeListId ? { active_shopping_list: snapshot.shopping.activeListId } : {}
+    )) {
+      await txn.runAsync(
+        `INSERT OR REPLACE INTO app_json (key, value, updated_at)
+         VALUES (?, ?, ?)`,
+        [key, JSON.stringify(value), now]
+      );
+    }
+
+    for (const list of snapshot.shopping.lists) {
+      await txn.runAsync(
+        `INSERT OR REPLACE INTO shopping_lists
+         (id, name, notifications_enabled, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [list.id, list.name, list.notificationsEnabled ? 1 : 0, list.createdAt, now]
+      );
+    }
+    for (const item of snapshot.shopping.items) {
+      await txn.runAsync(
+        `INSERT OR REPLACE INTO shopping_items
+         (id, list_id, service_name, quantity, linked_keyword, is_linked,
+          notifications_enabled, priority, due_date, is_completed, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          item.id,
+          item.listId,
+          item.serviceName,
+          item.quantity ?? null,
+          item.linkedKeyword ?? null,
+          item.isLinked ? 1 : 0,
+          item.notificationsEnabled ? 1 : 0,
+          item.priority,
+          item.dueDate ?? null,
+          item.isCompleted ? 1 : 0,
+          item.createdAt,
+          now,
+        ]
+      );
+    }
+
+    // Places are written through the shared place-writer inside the same
+    // transaction: the queue is quiesced by the caller before staging.
+    await txn.runAsync("DELETE FROM place_terms");
+    await txn.runAsync("DELETE FROM places");
+    for (const place of placesToWrite) {
+      await writePlace(txn, place as Place);
+      await writePlaceTerms(txn, place as Place, snapshot.managedCategories, snapshot.managedTags);
+    }
+  });
 }
 
 export async function replaceDurableAppDataInDatabase(snapshot: DurableAppDataSnapshot) {
@@ -388,10 +621,14 @@ export async function replaceDurableAppDataInDatabase(snapshot: DurableAppDataSn
   syncInitialized = false;
 }
 
-export async function clearDurableAppDataInDatabase() {
+export async function clearDurableAppDataInDatabase(includePlaces = false) {
   await ensureAppDatabaseAsync();
   const db = await getAppDatabaseAsync();
   await db.withExclusiveTransactionAsync(async (txn) => {
+    if (includePlaces) {
+      await txn.runAsync("DELETE FROM place_terms");
+      await txn.runAsync("DELETE FROM places");
+    }
     await txn.runAsync("DELETE FROM shopping_items");
     await txn.runAsync("DELETE FROM shopping_lists");
     await txn.runAsync("DELETE FROM managed_terms");
@@ -448,14 +685,6 @@ async function writeManagedTermAsync(db: SQLite.SQLiteDatabase, type: ManagedTer
 
 async function getAllRowsAsync<T>(db: SQLite.SQLiteDatabase, query: string) {
   return db.getAllAsync<T>(query, []);
-}
-
-async function safeGetAllAsync<T>(db: SQLite.SQLiteDatabase, query: string) {
-  try {
-    return await db.getAllAsync<T>(query, []);
-  } catch {
-    return [];
-  }
 }
 
 function rowToShoppingList(row: ShoppingListRow): ShoppingList {
