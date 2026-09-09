@@ -43,7 +43,7 @@ type ShoppingListState = {
   updateItem: (id: string, draft: Partial<ShoppingItem>) => void;
   completeItem: (id: string) => void;
   removeItem: (id: string) => void;
-  refreshLinks: () => Promise<void>;
+  refreshLinks: () => Promise<boolean>;
   resetShoppingLists: () => void;
 };
 
@@ -335,7 +335,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
   },
   refreshLinks: async () => {
     const generation = getDataGeneration();
-    if (!isDataGenerationCurrent(generation)) return;
+    if (!isDataGenerationCurrent(generation)) return false;
     const current = get();
     // CR-18: reconcile every item's link against the full database.
     const reconciled = await Promise.all(
@@ -349,7 +349,9 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => ({
     if (isDataGenerationCurrent(generation) && latest.items === current.items) {
       updateShoppingLinksSync(reconciled.filter((item, index) => item.isLinked !== current.items[index].isLinked));
       set({ items: reconciled });
+      return true;
     }
+    return false;
   },
   resetShoppingLists: () => {
     const defaultList = createDefaultList();

@@ -196,7 +196,7 @@ export function ShoppingListScreen() {
         const cleanItems = voiceItems
           .map((item) => {
             const parsed = splitShoppingQuantity(item.serviceName);
-            const localizedQuantity = localizeShoppingQuantity(item.quantity ?? parsed.quantity, i18n.language);
+            const localizedQuantity = localizeShoppingQuantity(item.quantity ?? parsed.quantity, "en");
             return {
               serviceName: parsed.name,
               quantity: localizedQuantity || undefined,
@@ -209,7 +209,7 @@ export function ShoppingListScreen() {
           const parsed = splitShoppingQuantity(transcript);
           cleanItems.push({
             serviceName: parsed.name,
-            quantity: localizeShoppingQuantity(parsed.quantity, i18n.language) || undefined,
+            quantity: localizeShoppingQuantity(parsed.quantity, "en") || undefined,
             linkedKeyword: undefined,
           });
         }
@@ -245,7 +245,7 @@ export function ShoppingListScreen() {
         setVoiceProcessing(false);
       }
     },
-    [i18n.language, priority, resetForm, saveDrafts, t]
+    [priority, resetForm, saveDrafts, t]
   );
 
   const voice = useVoiceInput(handleVoiceResult, { silenceMs: 4_000, endGraceMs: 6_500 });
@@ -291,7 +291,7 @@ export function ShoppingListScreen() {
     setLinkedKeyword(undefined);
     setVoiceStatus("");
     if (parsed.quantity) {
-      setQuantity((current) => (current.trim() ? current : localizeShoppingQuantity(parsed.quantity, i18n.language)));
+      setQuantity((current) => (current.trim() ? current : localizeShoppingQuantity(parsed.quantity, "en")));
     }
   }, [i18n.language, sheetOpen, voiceModalOpen, voice.isRecording, voice.transcript]);
 
@@ -335,13 +335,18 @@ export function ShoppingListScreen() {
     useCallback(() => {
       let active = true;
       setLinksReady(false);
-      void refreshLinks()
-        .catch(() => undefined)
-        .finally(() => {
-          if (active) {
+      void (async () => {
+        try {
+          const refreshed = await refreshLinks();
+          if (active && refreshed) {
             setLinksReady(true);
           }
-        });
+        } catch {
+          if (active) {
+            setLinksReady(false);
+          }
+        }
+      })();
       return () => {
         active = false;
       };

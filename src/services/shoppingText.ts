@@ -1,196 +1,270 @@
-const QUANTITY_UNITS = [
-  "kg",
-  "kgs",
-  "kilo",
-  "kilos",
-  "kilogram",
-  "kilograms",
-  "g",
-  "gram",
-  "grams",
-  "m",
-  "meter",
-  "meters",
-  "metre",
-  "metres",
-  "bag",
-  "bags",
-  "pack",
-  "packs",
-  "packet",
-  "packets",
-  "box",
-  "boxes",
-  "bottle",
-  "bottles",
-  "piece",
-  "pieces",
-  "pcs",
-  "كجم",
-  "كج",
-  "كيلو",
-  "جرام",
-  "جم",
-  "متر",
-  "مترات",
-  "مترين",
-  "كيس",
-  "اكياس",
-  "أكياس",
-  "علبة",
-  "علب",
-  "باك",
-  "باكت",
-  "زجاجة",
-  "زجاجات",
-  "قطعة",
-  "قطع",
-];
-
 type LocalizedQuantityUnit = {
   aliases: readonly string[];
+  dualAliases?: readonly string[];
   en: string;
   enPlural?: string;
   ar: string;
 };
 
-const LOCALIZED_QUANTITY_UNITS: readonly LocalizedQuantityUnit[] = [
-  { aliases: ["kg", "kgs", "kilo", "kilos", "kilogram", "kilograms", "كجم", "كج", "كيلو"], en: "KG", ar: "كيلو" },
-  { aliases: ["g", "gram", "grams", "جرام", "جم"], en: "g", ar: "جرام" },
-  { aliases: ["m", "meter", "meters", "metre", "metres", "متر", "مترات", "مترين"], en: "m", ar: "متر" },
-  { aliases: ["bag", "bags", "كيس", "اكياس", "أكياس"], en: "bag", enPlural: "bags", ar: "كيس" },
-  { aliases: ["pack", "packs", "packet", "packets", "باك", "باكت"], en: "pack", enPlural: "packs", ar: "باك" },
-  { aliases: ["box", "boxes", "علبة", "علب"], en: "box", enPlural: "boxes", ar: "علبة" },
-  { aliases: ["bottle", "bottles", "زجاجة", "زجاجات"], en: "bottle", enPlural: "bottles", ar: "زجاجة" },
-  { aliases: ["piece", "pieces", "pcs", "قطعة", "قطع"], en: "piece", enPlural: "pieces", ar: "قطعة" },
-];
-
-const ARABIC_NUMBER_WORDS: Record<string, string> = {
-  "\u0648\u0627\u062d\u062f": "1",
-  "\u0648\u0627\u062d\u062f\u0629": "1",
-  "\u0627\u062a\u0646\u064a\u0646": "2",
-  "\u0627\u062b\u0646\u064a\u0646": "2",
-  "\u0625\u062b\u0646\u064a\u0646": "2",
-  "\u062b\u0646\u064a\u0646": "2",
-  "\u062a\u0646\u064a\u0646": "2",
-  "\u062a\u0644\u0627\u062a\u0629": "3",
-  "\u062b\u0644\u0627\u062b": "3",
-  "\u062b\u0644\u0627\u062b\u0629": "3",
-  "\u0627\u0631\u0628\u0639\u0629": "4",
-  "\u0623\u0631\u0628\u0639\u0629": "4",
-  "\u062e\u0645\u0633\u0629": "5",
-  "\u0633\u062a\u0629": "6",
-  "\u0633\u0628\u0639\u0629": "7",
-  "\u062a\u0645\u0627\u0646\u064a\u0629": "8",
-  "\u062b\u0645\u0627\u0646\u064a\u0629": "8",
-  "\u062a\u0633\u0639\u0629": "9",
-  "\u0639\u0634\u0631\u0629": "10",
+type ParsedQuantity = {
+  amount: number;
+  unit: LocalizedQuantityUnit;
 };
 
-const ARABIC_NUMBER_WORD_PATTERN = Object.keys(ARABIC_NUMBER_WORDS).map(escapeRegExp).join("|");
-const NUMBER_PATTERN = `\\d+(?:[.,]\\d+)?|[\\u0660-\\u0669]+(?:[.,][\\u0660-\\u0669]+)?|[\\u06f0-\\u06f9]+(?:[.,][\\u06f0-\\u06f9]+)?|(?:${ARABIC_NUMBER_WORD_PATTERN})`;
-const QUANTITY_PATTERN = `(?:${QUANTITY_UNITS.map(escapeRegExp).join("|")})`;
+const LOCALIZED_QUANTITY_UNITS: readonly LocalizedQuantityUnit[] = [
+  {
+    aliases: ["kg", "kgs", "kilo", "kilos", "kilogram", "kilograms", "كجم", "كج", "كيلو", "كيلوجرام"],
+    dualAliases: ["كيلوين", "كيلوجرامين"],
+    en: "KG",
+    ar: "كيلو",
+  },
+  { aliases: ["g", "gram", "grams", "جرام", "جرامات", "جم"], dualAliases: ["جرامين"], en: "g", ar: "جرام" },
+  {
+    aliases: ["m", "meter", "meters", "metre", "metres", "متر", "مترات"],
+    dualAliases: ["مترين"],
+    en: "m",
+    ar: "متر",
+  },
+  {
+    aliases: ["l", "liter", "liters", "litre", "litres", "لتر", "لترات"],
+    dualAliases: ["لترين"],
+    en: "L",
+    ar: "لتر",
+  },
+  { aliases: ["bag", "bags", "كيس", "اكياس", "أكياس"], dualAliases: ["كيسين"], en: "bag", enPlural: "bags", ar: "كيس" },
+  { aliases: ["pack", "packs", "packet", "packets", "باك", "باكت", "باكات"], en: "pack", enPlural: "packs", ar: "باك" },
+  { aliases: ["box", "boxes", "علبة", "علب"], dualAliases: ["علبتين"], en: "box", enPlural: "boxes", ar: "علبة" },
+  { aliases: ["bottle", "bottles", "زجاجة", "زجاجات"], dualAliases: ["زجاجتين"], en: "bottle", enPlural: "bottles", ar: "زجاجة" },
+  { aliases: ["piece", "pieces", "pcs", "قطعة", "قطع"], dualAliases: ["قطعتين"], en: "piece", enPlural: "pieces", ar: "قطعة" },
+];
+
+const NUMBER_WORD_VALUES: readonly (readonly [string, number])[] = [
+  ["واحد", 1],
+  ["واحدة", 1],
+  ["one", 1],
+  ["اثنان", 2],
+  ["اثنين", 2],
+  ["اثنتان", 2],
+  ["اثنتين", 2],
+  ["اتنين", 2],
+  ["اثنا", 2],
+  ["اثنتا", 2],
+  ["تنين", 2],
+  ["two", 2],
+  ["ثلاثة", 3],
+  ["ثلاثه", 3],
+  ["ثلاث", 3],
+  ["three", 3],
+  ["اربعة", 4],
+  ["اربعه", 4],
+  ["أربعة", 4],
+  ["أربع", 4],
+  ["four", 4],
+  ["خمسة", 5],
+  ["خمسه", 5],
+  ["خمس", 5],
+  ["five", 5],
+  ["ستة", 6],
+  ["سته", 6],
+  ["ست", 6],
+  ["six", 6],
+  ["سبعة", 7],
+  ["سبعه", 7],
+  ["سبع", 7],
+  ["seven", 7],
+  ["ثمانية", 8],
+  ["ثمانيه", 8],
+  ["ثماني", 8],
+  ["ثمان", 8],
+  ["eight", 8],
+  ["تسعة", 9],
+  ["تسعه", 9],
+  ["تسع", 9],
+  ["nine", 9],
+  ["عشرة", 10],
+  ["عشره", 10],
+  ["ten", 10],
+];
+
+const NUMBER_WORDS = new Map(NUMBER_WORD_VALUES.map(([word, value]) => [normalizeToken(word), value]));
+const FRACTION_WORDS: Record<string, number> = {
+  نص: 0.5,
+  نصف: 0.5,
+  نصه: 0.5,
+  نصفه: 0.5,
+  half: 0.5,
+  ربع: 0.25,
+  quarter: 0.25,
+  ثلث: 1 / 3,
+};
+const VOICE_INTENT_PREFIX =
+  /^(?:(?:عايز|عايزة|محتاج|محتاجة|ضيف|ضيفي|اشتري|هات|هاتي|فكرني|ذكرني|i need|need|add|buy|get|remind me to)\s+)+/iu;
 
 export function formatShoppingItemName(value: string) {
   const clean = value.trim().replace(/\s+/g, " ");
-  if (!clean) {
-    return "";
-  }
-
+  if (!clean) return "";
   return clean.replace(/[A-Za-z][A-Za-z'’-]*/g, (word) => {
-    if (word.length <= 3 && word === word.toUpperCase()) {
-      return word;
-    }
+    if (word.length <= 3 && word === word.toUpperCase()) return word;
     return word.charAt(0).toUpperCase() + word.slice(1).toLocaleLowerCase();
   });
 }
 
 export function cleanShoppingQuantity(value?: string) {
-  const clean = normalizeQuantityNumber(normalizeArabicQuantityPhrase(value?.trim().replace(/\s+/g, " ")));
-  return clean && !/^(?:null|undefined|none|n\/a|-)$/i.test(clean) ? clean : undefined;
+  const clean = normalizeQuantityText(value);
+  if (!clean || /^(?:null|undefined|none|n\/a|-)$/i.test(clean)) return undefined;
+  const parsed = parseQuantityExpression(clean);
+  return parsed ? formatParsedQuantity(parsed) : clean;
 }
 
 /** Keeps quantity units aligned with the active interface language. */
 export function localizeShoppingQuantity(value: string | undefined, language: string) {
   const clean = cleanShoppingQuantity(value);
-  if (!clean) {
-    return "";
-  }
-
-  const match = /^(\d+(?:[.,]\d+)?)\s*(.+)$/u.exec(clean);
-  if (!match) {
-    return clean;
-  }
-
-  const amount = match[1];
-  const rawUnit = match[2].trim().toLocaleLowerCase();
-  const unit = LOCALIZED_QUANTITY_UNITS.find((candidate) => candidate.aliases.some((alias) => alias.toLocaleLowerCase() === rawUnit));
-  if (!unit) {
-    return clean;
-  }
-
-  if (language.startsWith("ar")) {
-    return `${amount} ${unit.ar}`;
-  }
-
-  const numericAmount = Number(amount.replace(",", "."));
-  const englishUnit = numericAmount === 1 || !unit.enPlural ? unit.en : unit.enPlural;
-  return `${amount} ${englishUnit}`;
+  if (!clean) return "";
+  const parsed = parseQuantityExpression(clean);
+  return parsed ? formatParsedQuantity(parsed, language) : clean;
 }
 
 export function splitShoppingQuantity(value: string) {
-  const clean = value.trim().replace(/\s+/g, " ");
-  if (!clean) {
-    return { name: "", quantity: undefined as string | undefined };
+  const clean = normalizeQuantityText(value).replace(VOICE_INTENT_PREFIX, "").trim();
+  if (!clean) return { name: "", quantity: undefined as string | undefined };
+  if (parseQuantityExpression(clean)) {
+    return { name: formatShoppingItemName(clean), quantity: undefined as string | undefined };
   }
+  const tokens = tokenizeQuantity(clean);
+  if (tokens.length < 2) return { name: formatShoppingItemName(clean), quantity: undefined as string | undefined };
 
-  const leading = new RegExp(`^((?:${NUMBER_PATTERN})\\s*${QUANTITY_PATTERN})\\s+(?:of\\s+)?(.+)$`, "iu").exec(clean);
-  if (leading?.[1] && leading[2]) {
-    return {
-      name: formatShoppingItemName(leading[2]),
-      quantity: cleanShoppingQuantity(leading[1]),
-    };
+  // Try the longest quantity prefix first: اتنين كيلو ونص سكر.
+  for (let end = tokens.length - 1; end >= 1; end -= 1) {
+    const parsed = parseQuantityExpression(tokens.slice(0, end).join(" "));
+    const name = cleanQuantityName(tokens.slice(end).join(" "));
+    if (parsed && name) return { name: formatShoppingItemName(name), quantity: formatParsedQuantity(parsed) };
   }
-
-  const trailing = new RegExp(`^(.+?)\\s+((?:${NUMBER_PATTERN})\\s*${QUANTITY_PATTERN})$`, "iu").exec(clean);
-  if (trailing?.[1] && trailing[2]) {
-    return {
-      name: formatShoppingItemName(trailing[1]),
-      quantity: cleanShoppingQuantity(trailing[2]),
-    };
+  // Then try a quantity suffix: سكر اتنين كيلو ونص.
+  for (let start = 1; start < tokens.length; start += 1) {
+    const parsed = parseQuantityExpression(tokens.slice(start).join(" "));
+    const name = cleanQuantityName(tokens.slice(0, start).join(" "));
+    if (parsed && name) return { name: formatShoppingItemName(name), quantity: formatParsedQuantity(parsed) };
   }
-
   return { name: formatShoppingItemName(clean), quantity: undefined as string | undefined };
 }
 
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function parseQuantityExpression(value: string): ParsedQuantity | undefined {
+  const tokens = tokenizeQuantity(value);
+  const unitIndex = tokens.findIndex((token) => findUnit(token));
+  if (unitIndex < 0) return undefined;
+  const unitInfo = findUnit(tokens[unitIndex]);
+  if (!unitInfo) return undefined;
+  const amount = unitIndex > 0 ? parseAmountTokens(tokens.slice(0, unitIndex)) : unitInfo.implicitAmount;
+  const fraction = tokens.length > unitIndex + 1 ? parseFractionTail(tokens.slice(unitIndex + 1)) : 0;
+  if (amount === undefined || fraction === undefined) return undefined;
+  const total = amount + fraction;
+  return Number.isFinite(total) && total > 0 ? { amount: total, unit: unitInfo.unit } : undefined;
 }
 
-function normalizeArabicQuantityPhrase(value?: string) {
-  if (!value) {
-    return value;
+function parseAmountTokens(tokens: string[]): number | undefined {
+  const meaningful = tokens.filter((token) => !isConjunction(token));
+  if (meaningful.length === 0) return undefined;
+  if (meaningful.length >= 2) {
+    const lastToken = meaningful[meaningful.length - 1];
+    const last = parseFractionToken(lastToken);
+    const prefix = meaningful.slice(0, -1);
+    const prefixLast = prefix[prefix.length - 1];
+    if (last !== undefined && (prefixLast === "a" || prefixLast === "one")) {
+      const base: number | undefined = prefix.length > 1 ? parseAmountTokens(prefix.slice(0, -1)) : 1;
+      return base === undefined ? undefined : base + last;
+    }
   }
-  const normalized = value
-    .replace(/[ًٌٍَُِّْـ]/g, "")
-    .replace(/[إأآ]/g, "ا")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (/^(?:ثلاث|ثلاثه|ثلاثة)\s+اكياس$/u.test(normalized)) {
-    return "3 bags";
+  let total = 0;
+  for (const token of meaningful) {
+    const number = parseNumericToken(token) ?? parseFractionToken(token);
+    if (number === undefined) return undefined;
+    total += number;
   }
-  if (/^كيلو\s+ونص(?:ف)?$/u.test(normalized)) {
-    return "1.5 kg";
-  }
-  return normalized;
+  return total;
 }
 
-function normalizeQuantityNumber(value?: string) {
-  if (!value) {
-    return value;
+function parseFractionTail(tokens: string[]) {
+  const meaningful = tokens.filter((token) => !isConjunction(token));
+  if (meaningful.length === 1) return parseFractionToken(meaningful[0]);
+  if (meaningful.length === 2 && meaningful[0] === "a") return parseFractionToken(meaningful[1]);
+  return undefined;
+}
+
+function parseNumericToken(token: string) {
+  const normalized = normalizeToken(token);
+  if (NUMBER_WORDS.has(normalized)) return NUMBER_WORDS.get(normalized);
+  if (/^\d+(?:\.\d+)?$/u.test(normalized)) return Number(normalized);
+  return undefined;
+}
+
+function parseFractionToken(token: string) {
+  const normalized = normalizeToken(token);
+  const word = normalized.startsWith("و") && normalized.length > 1 ? normalized.slice(1) : normalized;
+  if (Object.prototype.hasOwnProperty.call(FRACTION_WORDS, word)) return FRACTION_WORDS[word];
+  const fraction = /^(\d+)\/(\d+)$/u.exec(normalized);
+  if (fraction) {
+    const denominator = Number(fraction[2]);
+    return denominator > 0 ? Number(fraction[1]) / denominator : undefined;
   }
+  return undefined;
+}
+
+function findUnit(token: string) {
+  const normalized = normalizeToken(token);
+  for (const unit of LOCALIZED_QUANTITY_UNITS) {
+    if (unit.aliases.some((alias) => normalizeToken(alias) === normalized)) return { unit, implicitAmount: 1 };
+    if (unit.dualAliases?.some((alias) => normalizeToken(alias) === normalized)) return { unit, implicitAmount: 2 };
+  }
+  return undefined;
+}
+
+function formatParsedQuantity(parsed: ParsedQuantity, language = "en") {
+  const amount = formatAmount(parsed.amount);
+  if (language.startsWith("ar")) return `${amount} ${parsed.unit.ar}`;
+  const unit = parsed.amount === 1 || !parsed.unit.enPlural ? parsed.unit.en : parsed.unit.enPlural;
+  return `${amount} ${unit}`;
+}
+
+function formatAmount(value: number) {
+  return String(Number(value.toFixed(4)));
+}
+
+function isConjunction(token: string) {
+  const normalized = normalizeToken(token);
+  return normalized === "و" || normalized === "and";
+}
+
+function cleanQuantityName(value: string) {
+  return value.replace(/^\s*(?:of)\s+/iu, "").trim();
+}
+
+function tokenizeQuantity(value: string): string[] {
+  return normalizeQuantityText(value)
+    .replace(/([\d٠-٩.,٫٬]+)(?=[A-Za-z\u0600-\u06ff])/gu, "$1 ")
+    .replace(/([A-Za-z\u0600-\u06ff])(?=[\d٠-٩])/gu, "$1 ")
+    .split(" ")
+    .filter(Boolean);
+}
+
+function normalizeToken(value: string): string {
+  return normalizeQuantityText(value).toLocaleLowerCase();
+}
+
+function normalizeQuantityText(value?: string): string {
+  if (!value) return "";
   return value
-    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-    .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
-    .replace(new RegExp(`^(${ARABIC_NUMBER_WORD_PATTERN})(?=\\s|$)`, "iu"), (word) => ARABIC_NUMBER_WORDS[word] ?? word);
+    .replace(/[ًٌٍَُِّْـ]/gu, "")
+    .replace(/[إأآ]/gu, "ا")
+    .replace(/ى/gu, "ي")
+    .replace(/½/gu, " 1/2 ")
+    .replace(/¼/gu, " 1/4 ")
+    .replace(/¾/gu, " 3/4 ")
+    .replace(/[٠-٩]/gu, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/gu, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٫]/gu, ".")
+    .replace(/[٬]/gu, "")
+    .replace(/(\d)\s*\/\s*(\d)/gu, "$1/$2")
+    .replace(/(\d)\s*,\s*(\d)/gu, "$1.$2")
+    .replace(/\s+/gu, " ")
+    .trim();
 }

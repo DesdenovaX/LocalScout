@@ -94,7 +94,12 @@ test("notification bell color does not depend on place linkage", () => {
 
 test("shopping screen refreshes saved-place links when it gains focus", () => {
   assert.match(shoppingSource, /const refreshLinks = useShoppingListStore\(\(state\) => state\.refreshLinks\)/);
-  assert.match(shoppingSource, /void refreshLinks\(\)[\s\S]*?\.catch\(\(\) => undefined\)/);
+  const refreshIndex = shoppingSource.indexOf("const refreshed = await refreshLinks()");
+  const focusEffect = shoppingSource.slice(Math.max(0, refreshIndex - 180), refreshIndex + 500);
+  assert.match(focusEffect, /setLinksReady\(false\)/);
+  assert.match(focusEffect, /await refreshLinks\(\)/);
+  assert.match(focusEffect, /setLinksReady\(true\)/);
+  assert.match(focusEffect, /catch[\s\S]*setLinksReady\(false\)/);
   assert.match(shoppingSource, /disabled=\{!linksReady \|\| !item\.isLinked\}/);
 });
 

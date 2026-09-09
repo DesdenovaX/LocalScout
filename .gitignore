@@ -41,7 +41,26 @@ yarn-error.*
 
 # generated native folders
 /ios
-/android
+/android/*
+!/android/app/
+!/android/app/build.gradle
+!/android/app/proguard-rules.pro
+!/android/app/debug.keystore
+!/android/app/src/
+!/android/app/src/**
+!/android/build.gradle
+!/android/gradle.properties
+!/android/gradle/
+!/android/gradle/wrapper/
+!/android/gradle/wrapper/**
+!/android/gradlew.bat
+!/android/settings.gradle
+/android/build/
+/android/.gradle/
+/android/.kotlin/
+/android/app/build/
+/android/app/.cxx/
+/android/app/.gradle/
 
 # local tool/test artifacts
 /.codex-remote-attachments/
