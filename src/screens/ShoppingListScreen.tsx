@@ -42,7 +42,7 @@ import { MixedLanguageText } from "../components/ui/MixedLanguageText";
 import { getCategoryBilingualParts, getCategoryDisplayLabel } from "../services/categoryLabels";
 import { getBestShoppingCategory, getShoppingCategorySuggestions } from "../services/shoppingIntent";
 import { getShoppingItemBilingualParts, translateShoppingItemAndCache } from "../services/shoppingItemTranslations";
-import { cleanShoppingQuantity, localizeShoppingQuantity, splitShoppingQuantity } from "../services/shoppingText";
+import { cleanShoppingQuantity, formatDictationPreview, localizeShoppingQuantity, splitShoppingQuantity } from "../services/shoppingText";
 import { normalizeVoiceShoppingDraft } from "../services/shoppingItemPipeline";
 import { hasGemmaApiKey, ExtractedShoppingItem } from "../services/voiceExtraction";
 import {
@@ -237,6 +237,7 @@ export function ShoppingListScreen() {
   );
 
   const voice = useVoiceInput(handleVoiceResult, { silenceMs: 3_000, endGraceMs: 3_000 });
+  const previewLines = useMemo(() => (voiceModalOpen ? formatDictationPreview(voice.transcript) : []), [voiceModalOpen, voice.transcript]);
   const voiceIsRecording = voice.isRecording;
   const voiceStart = voice.start;
   const voiceStop = voice.stop;
@@ -1279,21 +1280,58 @@ export function ShoppingListScreen() {
             <View
               style={[
                 styles.dictationBox,
-                { backgroundColor: colors.elevatedGlass, borderColor: colors.glassBorder, borderRadius: radius.lg, padding: spacing.md },
+                {
+                  backgroundColor: colors.elevatedGlass,
+                  borderColor: colors.glassBorder,
+                  borderRadius: radius.lg,
+                  padding: spacing.md,
+                  gap: 8,
+                },
               ]}
             >
-              <MixedLanguageText
-                weight="medium"
-                style={{
-                  color: voice.transcript.trim() ? colors.text : colors.textMuted,
-                  fontSize: typography.size.md,
-                  minHeight: 72,
-                  textAlign: i18n.language === "ar" ? "right" : "left",
-                  writingDirection: i18n.language === "ar" ? "rtl" : "ltr",
-                }}
-              >
-                {voice.transcript.trim() || t("shopping.voiceTranscriptPlaceholder")}
-              </MixedLanguageText>
+              {previewLines.length > 0 ? (
+                previewLines.map((line, index) => (
+                  <View key={`${line.name}-${index}`} style={styles.voiceItemLine}>
+                    {line.quantity ? (
+                      <Text
+                        maxFontSizeMultiplier={1}
+                        numberOfLines={1}
+                        style={[
+                          styles.voiceItemQuantity,
+                          {
+                            color: colors.primary,
+                            backgroundColor: colors.primarySoft,
+                            borderColor: colors.primaryGlass,
+                          },
+                        ]}
+                      >
+                        {line.quantity}
+                      </Text>
+                    ) : null}
+                    <MixedLanguageText weight="semiBold" numberOfLines={1} style={[styles.voiceItemName, { color: colors.text, flex: 1 }]}>
+                      {line.name}
+                    </MixedLanguageText>
+                  </View>
+                ))
+              ) : (
+                <MixedLanguageText
+                  weight="medium"
+                  style={{
+                    color: colors.textMuted,
+                    fontSize: typography.size.md,
+                    minHeight: 72,
+                    textAlign: i18n.language === "ar" ? "right" : "left",
+                    writingDirection: i18n.language === "ar" ? "rtl" : "ltr",
+                  }}
+                >
+                  {t("shopping.voiceTranscriptPlaceholder")}
+                </MixedLanguageText>
+              )}
+              {previewLines.length > 0 ? (
+                <Text maxFontSizeMultiplier={1} style={{ color: colors.textMuted, fontFamily: font.medium, fontSize: typography.size.xs }}>
+                  {t("shopping.voiceDictationHint")}
+                </Text>
+              ) : null}
             </View>
             {voice.error ? (
               <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.sm, textAlign: "center" }}>
@@ -1889,5 +1927,21 @@ const styles = StyleSheet.create({
   dictationBox: {
     borderWidth: 1,
     minHeight: 116,
+  },
+  voiceItemLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  voiceItemQuantity: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    fontSize: 12,
+    overflow: "hidden",
+  },
+  voiceItemName: {
+    fontSize: 15,
   },
 });

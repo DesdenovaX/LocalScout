@@ -170,6 +170,7 @@
   "shopping.voiceListening": "بنسمعك... اتكلم براحتك وخد فواصل قصيرة. لما تخلص، اسكت 3 ثواني.",
   "shopping.voiceProcessing": "بنجهز عناصر القائمة...",
   "shopping.voiceTranscriptPlaceholder": "الكلام اللي بتقوله هيظهر هنا وLocal Scout هيجهز عناصر القائمة.",
+  "shopping.voiceDictationHint": "كل عنصر هيظهر في سطر لوحده وانت بتتكلم.",
   "shopping.showSavedPlaces": "عرض الأماكن المحفوظة",
   "directory.title": "الدليل",
   "directory.subtitle": "اكتشف الأماكن من حولك",

@@ -348,3 +348,96 @@ const QUANTITY_VOCABULARY = Array.from(
 export function getQuantityVocabulary() {
   return QUANTITY_VOCABULARY;
 }
+
+export type DictationPreviewLine = {
+  quantity: string | undefined;
+  name: string;
+};
+
+const DICTATION_ITEM_SPLIT = /\s*(?:،|؛|,|\band\b|\bthen\b)\s*/u;
+
+function formatQuantityOnly(value: string): string | undefined {
+  const parsed = parseQuantityExpression(value) ?? parseBareNumberQuantity(value);
+  return parsed ? formatParsedQuantity(parsed) : undefined;
+}
+
+const isFractionSegment = (part: string) => {
+  const bare = normalizeToken(part);
+  // A segment that STARTS with a fraction word (with or without the glued
+  // conjunction و) continues the previous quantity: "ونص سكر" follows "اتنين كيلو".
+  const firstWord = bare.split(" ")[0] ?? "";
+  return (
+    Object.keys(FRACTION_WORDS).some((word) => {
+      const normalized = normalizeToken(word);
+      return firstWord === normalized || firstWord === `و${normalized}`;
+    }) ||
+    /^و?نص(?:ف)?(?:\s|$)/u.test(bare) ||
+    /^و?ربع(?:\s|$)/u.test(bare)
+  );
+};
+
+/**
+ * Splits a live dictation transcript into one preview line per spoken item.
+ * Arabic puts the item first and its quantity after ("سكر اتنين كيلو ونص");
+ * English usually leads with the quantity ("2.5 kg sugar"). Conjunction و
+ * glues to the next word and commas are optional, so segmentation merges
+ * fraction segments into their predecessor and pairs quantity-only segments
+ * with the neighboring item name.
+ */
+export function formatDictationPreview(transcript: string): DictationPreviewLine[] {
+  const clean = normalizeQuantityText(transcript).replace(VOICE_INTENT_PREFIX, "").trim();
+  if (!clean) return [];
+
+  const segments = clean
+    .split(DICTATION_ITEM_SPLIT)
+    .flatMap((part) => part.split(/\s+و(?=[\u0600-\u06ff])/u))
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .reduce<string[]>((acc, part) => {
+      if (isFractionSegment(part) && acc.length > 0) {
+        acc[acc.length - 1] = `${acc[acc.length - 1]} ${part}`;
+        return acc;
+      }
+      acc.push(part);
+      return acc;
+    }, []);
+
+  const parsed = segments.map((segment) => {
+    const split = splitShoppingQuantity(segment);
+    if (split.quantity) {
+      return { quantity: split.quantity, name: split.name, isNameOnly: false };
+    }
+    const quantityOnly = formatQuantityOnly(segment);
+    return { quantity: quantityOnly, name: quantityOnly ? "" : split.name, isNameOnly: !quantityOnly };
+  });
+
+  // Pair a quantity-only segment with the nearest name-only segment
+  // (Arabic order: item then quantity; English: quantity then item).
+  const lines: DictationPreviewLine[] = [];
+  for (let index = 0; index < parsed.length; index += 1) {
+    const entry = parsed[index];
+    if (entry.isNameOnly) {
+      lines.push({ quantity: undefined, name: entry.name });
+      continue;
+    }
+    if (entry.name) {
+      lines.push({ quantity: entry.quantity, name: entry.name });
+      continue;
+    }
+    // Quantity-only: attach to the next name-only segment if present,
+    // otherwise to the previous line.
+    const next = parsed[index + 1];
+    if (next?.isNameOnly) {
+      lines.push({ quantity: entry.quantity, name: next.name });
+      index += 1;
+      continue;
+    }
+    const previous = lines[lines.length - 1];
+    if (previous && !previous.quantity) {
+      previous.quantity = entry.quantity;
+      continue;
+    }
+    lines.push({ quantity: entry.quantity, name: "" });
+  }
+  return lines.filter((line) => line.name.length > 0 || line.quantity);
+}
