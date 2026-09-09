@@ -31,9 +31,15 @@ const LOCALIZED_QUANTITY_UNITS: readonly LocalizedQuantityUnit[] = [
     en: "L",
     ar: "لتر",
   },
-  { aliases: ["bag", "bags", "كيس", "اكياس", "أكياس"], dualAliases: ["كيسين"], en: "bag", enPlural: "bags", ar: "كيس" },
+  { aliases: ["bag", "bags", "كيس", "اكياس", "أكياس", "اكياس"], dualAliases: ["كيسين"], en: "bag", enPlural: "bags", ar: "كيس" },
   { aliases: ["pack", "packs", "packet", "packets", "باك", "باكت", "باكات"], en: "pack", enPlural: "packs", ar: "باك" },
-  { aliases: ["box", "boxes", "علبة", "علب"], dualAliases: ["علبتين"], en: "box", enPlural: "boxes", ar: "علبة" },
+  {
+    aliases: ["box", "boxes", "علبة", "علب", "علبه", "علبه", "علب"],
+    dualAliases: ["علبتين", "علبتين"],
+    en: "box",
+    enPlural: "boxes",
+    ar: "علبة",
+  },
   { aliases: ["bottle", "bottles", "زجاجة", "زجاجات"], dualAliases: ["زجاجتين"], en: "bottle", enPlural: "bottles", ar: "زجاجة" },
   { aliases: ["piece", "pieces", "pcs", "قطعة", "قطع"], dualAliases: ["قطعتين"], en: "piece", enPlural: "pieces", ar: "قطعة" },
   {
@@ -388,7 +394,7 @@ export type DictationPreviewLine = {
   name: string;
 };
 
-const DICTATION_ITEM_SPLIT = /\s*(?:،|؛|,|\band\b|\bthen\b)\s*/u;
+const DICTATION_ITEM_SPLIT = /\s*(?:،|؛|,|\band\b|\bthen\b|(?<=[\s،؛])و(?=\s|$))\s*/u;
 
 function formatQuantityOnly(value: string): string | undefined {
   const parsed = parseQuantityExpression(value) ?? parseBareNumberQuantity(value);
@@ -396,36 +402,56 @@ function formatQuantityOnly(value: string): string | undefined {
 }
 
 /**
- * Pauses between items arrive without conjunctions or commas. When the tail
- * of a segment is a complete quantity and the next token is a new item name,
- * split there: "لحمه 2 كيلو نص بطاطس 20 كيلو" -> ["لحمه 2 كيلو نص", "بطاطس 20 كيلو"].
+ * Pauses between items arrive without conjunctions or commas. Walk the token
+ * stream once and cut at every quantity-tail -> item-name transition: the
+ * quantity is a number followed by its unit and optional trailing fraction
+ * words ("2 كيلو نص"), and the next name token starts a new item. Handles the
+ * Arabic order (name, quantity), the English order (quantity, name), and
+ * repetitions ("لحمه 10 كيلو بطاطس 5.5 كيلو ثلاث علبه صلصه ملح و 15 كيس دقيق").
  */
 function splitOnQuantityBoundary(part: string): string[] {
-  const tokens = tokenizeQuantity(part);
-  for (let index = 0; index < tokens.length - 1; index += 1) {
-    if (parseNumericToken(tokens[index]) === undefined) continue;
-    // The quantity extends from the number through its unit and any trailing
-    // fraction words ("2 كيلو نص"). The next item name starts after that.
-    let end = index + 1;
-    if (end < tokens.length && findUnit(tokens[end])) {
-      end += 1;
+  const tokens = tokenizeQuantity(part).filter((token) => !isConjunction(token));
+  const segments: string[] = [];
+  let current: string[] = [];
+  let cursor = 0;
+  while (cursor < tokens.length) {
+    const amount = parseNumericToken(tokens[cursor]);
+    const unit = cursor + 1 < tokens.length ? findUnit(tokens[cursor + 1]) : undefined;
+    if (amount !== undefined && unit) {
+      // Quantity phrase: number, unit, then any trailing fraction words.
+      let end = cursor + 2;
       while (end < tokens.length && isFractionToken(tokens[end])) end += 1;
-      // English order: quantity then item ("2.5 kg sugar 3 bags rice"). A new
-      // quantity starting right after a name token ends the current item.
-      for (let cursor = end; cursor < tokens.length - 1; cursor += 1) {
-        if (parseNumericToken(tokens[cursor]) === undefined) continue;
-        const quantityTokens = tokens.slice(cursor);
-        if (!quantityTokens.some((token) => findUnit(token))) break;
-        return [...splitOnQuantityBoundary(tokens.slice(0, cursor).join(" ")), ...splitOnQuantityBoundary(tokens.slice(cursor).join(" "))];
+      // Two orders meet here. Arabic: names before the quantity own it
+      // ("صلصه ثلاث علبه"). English: the quantity came first and the names
+      // after it own the PREVIOUS quantity ("5 اكياس حاجة تانية" = 5 bags of
+      // the thing). Decide by whether the previous segment was quantity-only:
+      // if so, the names continue that item (English order); otherwise the
+      // name right before the quantity owns it (Arabic order).
+      const previousWasQuantityOnly = segments.length > 0 && formatQuantityOnly(segments[segments.length - 1]) !== undefined;
+      if (previousWasQuantityOnly) {
+        current.push(...tokens.slice(cursor, end));
+        segments.push(current.join(" "));
+        current = [];
+        cursor = end;
+        continue;
       }
-      const rest = tokens.slice(end);
-      if (rest.length > 0) {
-        return [tokens.slice(0, end).join(" "), ...splitOnQuantityBoundary(rest.join(" "))];
+      if (current.length > 1) {
+        segments.push(current.slice(0, -1).join(" "));
+        current = [current[current.length - 1]];
       }
-      return [part];
+      current.push(...tokens.slice(cursor, end));
+      segments.push(current.join(" "));
+      current = [];
+      cursor = end;
+      continue;
     }
+    current.push(tokens[cursor]);
+    cursor += 1;
   }
-  return [part];
+  if (current.length > 0) {
+    segments.push(current.join(" "));
+  }
+  return segments.length > 0 ? segments : [part];
 }
 
 const isFractionToken = (token: string) => parseFractionToken(token) !== undefined;
@@ -460,8 +486,14 @@ export function formatDictationPreview(transcript: string): DictationPreviewLine
   const segments = clean
     .split(DICTATION_ITEM_SPLIT)
     .flatMap((part) => part.split(/\s+و(?=[\u0600-\u06ff])/u))
-    .map((part) => part.trim())
-    .filter(Boolean)
+    .map((part) =>
+      part
+        .trim()
+        .replace(/^و(?=[\u0600-\u06ff])/u, "")
+        .replace(/\s+و$/u, "")
+        .trim()
+    )
+    .filter((part) => part && normalizeToken(part) !== "و")
     .flatMap(splitOnQuantityBoundary)
     .reduce<string[]>((acc, part) => {
       if (isFractionSegment(part) && acc.length > 0) {
@@ -494,17 +526,40 @@ export function formatDictationPreview(transcript: string): DictationPreviewLine
       lines.push({ quantity: entry.quantity, name: entry.name });
       continue;
     }
-    // Quantity-only: attach to the next name-only segment if present,
-    // otherwise to the previous line.
-    const next = parsed[index + 1];
-    if (next?.isNameOnly) {
-      lines.push({ quantity: entry.quantity, name: next.name });
-      index += 1;
+    // Quantity-only followed by name+quantity ("2.5 kg" + "Sugar 3 bags"):
+    // the first quantity owns the next segment's name; that segment's own
+    // quantity waits for the following name-only segment.
+    const follower = parsed[index + 1];
+    if (follower && !follower.isNameOnly && follower.name) {
+      lines.push({ quantity: entry.quantity, name: follower.name });
+      if (index + 2 < parsed.length && parsed[index + 2].isNameOnly) {
+        lines.push({ quantity: follower.quantity, name: parsed[index + 2].name });
+        index += 2;
+      } else {
+        lines.push({ quantity: follower.quantity, name: "" });
+        index += 1;
+      }
       continue;
     }
-    const previous = lines[lines.length - 1];
-    if (previous && !previous.quantity) {
-      previous.quantity = entry.quantity;
+    // Quantity-only: the quantity belongs to the item the user names with
+    // it. When names accumulated before it (Arabic order), the walk already
+    // paired them; here, pair with the FOLLOWING name-only segment if one
+    // exists (English order / "ملح و 15 كيس دقيق"), else the previous line.
+    if (entry.name) {
+      lines.push({ quantity: entry.quantity, name: entry.name });
+      continue;
+    }
+    const next = parsed[index + 1];
+    if (next?.isNameOnly) {
+      // Colloquial quantity-first speech ("ثلاث علبه صلصه"): the quantity
+      // pairs with the first name token only; later name tokens in the same
+      // segment start their own quantity-less items ("ملح").
+      const nameTokens = next.name.split(" ");
+      lines.push({ quantity: entry.quantity, name: nameTokens[0] });
+      if (nameTokens.length > 1) {
+        lines.push({ quantity: undefined, name: nameTokens.slice(1).join(" ") });
+      }
+      index += 1;
       continue;
     }
     lines.push({ quantity: entry.quantity, name: "" });

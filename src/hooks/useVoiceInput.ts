@@ -227,9 +227,10 @@ export function useVoiceInput(
     if (latestTranscript.current.trim()) {
       accumulatedTranscript.current = latestTranscript.current;
       currentSegment.current = "";
-      setRecording(true);
+      // Keep the recording state visible but do NOT restart recognition while
+      // text is pending: the silence timer owns the finish. Restarting here
+      // made the microphone reopen immediately after the user stopped.
       if (!silenceTimer.current) scheduleFinish(latestTranscript.current, endGraceMs);
-      restartAfterNativeEnd();
       return;
     }
     restartAfterNativeEnd();
