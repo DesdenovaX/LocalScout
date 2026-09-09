@@ -196,7 +196,20 @@ export function useVoiceInput(
     if (isActiveSession()) clearSilenceTimer();
   });
   useSpeechRecognitionEvent("speechend", () => {
-    if (isActiveSession() && !processing.current) scheduleFinish(latestTranscript.current, endGraceMs);
+    if (!isActiveSession() || processing.current) return;
+    // Some Android recognizers (Samsung's Soda service) never emit a final
+    // result: onResults() arrives with an empty array and every utterance is
+    // only ever interim. onEndOfSpeech is the one signal that an utterance is
+    // complete — promote the live segment into the accumulator there, or a
+    // new utterance's partials would replace the whole transcript.
+    const segment = currentSegment.current.trim();
+    if (segment) {
+      accumulatedTranscript.current = mergeTranscript(accumulatedTranscript.current, segment);
+      currentSegment.current = "";
+      latestTranscript.current = accumulatedTranscript.current;
+      setTranscript(latestTranscript.current);
+    }
+    scheduleFinish(latestTranscript.current, endGraceMs);
   });
 
   useSpeechRecognitionEvent("error", (event) => {
