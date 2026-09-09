@@ -37,14 +37,14 @@ test("a trailing or standalone waw does not create a dangling fragment", async (
   assert.deepEqual(formatDictationPreview("و"), []);
 });
 
-test("native end with pending text does not restart the microphone", () => {
-  // The end handler must not restart recognition when a transcript is pending:
-  // the silence finish owns the session end.
+test("native end with pending text restarts the mic but keeps the silence deadline", () => {
+  // A native end (no-speech timeout during a pause) must resume recognition
+  // so the next utterance is captured, while the silence deadline still ends
+  // the session after 3 seconds.
   const endBlock = hookSource.slice(hookSource.indexOf('useSpeechRecognitionEvent("end"'), hookSource.indexOf("const start = useCallback"));
-  assert.ok(endBlock.includes("restartAfterNativeEnd"), "end handler exists");
-  const transcriptBranch = endBlock.slice(
-    endBlock.indexOf("latestTranscript.current.trim()"),
-    endBlock.indexOf("restartAfterNativeEnd()", endBlock.indexOf("latestTranscript.current.trim()"))
-  );
-  assert.doesNotMatch(transcriptBranch, /restartAfterNativeEnd\(\)/, "pending transcript must not restart the mic");
+  const pendingBranchStart = endBlock.indexOf("latestTranscript.current.trim()");
+  const restartAfterPending = endBlock.indexOf("restartAfterNativeEnd()", pendingBranchStart);
+  const transcriptBranch = endBlock.slice(pendingBranchStart, restartAfterPending + "restartAfterNativeEnd()".length);
+  assert.match(transcriptBranch, /scheduleFinish\(/, "silence deadline stays scheduled");
+  assert.match(transcriptBranch, /restartAfterNativeEnd\(\)/, "recognition resumes for the next utterance");
 });

@@ -106,9 +106,9 @@ test("native silence restarts preserve accumulated text without extending the pa
   f.events.end();
   await f.advance(1000);
   assert.deepEqual(f.delivered, ["milk"]);
-  // With pending text the silence finish owns the session, so the microphone
-  // does not restart mid-pause; it may restart only when no text is pending.
-  assert.ok(f.starts() <= 1, `expected at most one start, got ${f.starts()}`);
+  // Native ends during a pause restart recognition (so the next utterance is
+  // captured) without extending the silence deadline.
+  assert.ok(f.starts() >= 2, `expected recognition to resume, got ${f.starts()} starts`);
 });
 test("native end preserves an unfinished segment before the next utterance", async () => {
   const f = fixture();

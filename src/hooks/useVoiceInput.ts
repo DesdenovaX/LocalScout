@@ -227,10 +227,12 @@ export function useVoiceInput(
     if (latestTranscript.current.trim()) {
       accumulatedTranscript.current = latestTranscript.current;
       currentSegment.current = "";
-      // Keep the recording state visible but do NOT restart recognition while
-      // text is pending: the silence timer owns the finish. Restarting here
-      // made the microphone reopen immediately after the user stopped.
+      // The native cycle ended (e.g. no-speech timeout during a pause), but
+      // dictation continues: restart so the next utterance is captured, and
+      // keep the silence deadline so staying quiet for 3 seconds still ends
+      // the session. Restarting must not extend the pause indefinitely.
       if (!silenceTimer.current) scheduleFinish(latestTranscript.current, endGraceMs);
+      restartAfterNativeEnd();
       return;
     }
     restartAfterNativeEnd();
