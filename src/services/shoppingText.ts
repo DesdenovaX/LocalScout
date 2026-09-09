@@ -340,6 +340,40 @@ const QUANTITY_VOCABULARY = Array.from(
       "ونصف",
       "وربع",
       ["واحد", "وحدة", "فرد", "كام", "شويه"],
+      "بطاطس",
+      "لحمه",
+      "لحمة",
+      "رز",
+      "دقيق",
+      "سكر",
+      "سكر",
+      "عيش",
+      "خبز",
+      "لبن",
+      "مياه",
+      "ماء",
+      "شاي",
+      "سكر",
+      "بصل",
+      "توم",
+      "بطارخ",
+      "فراخ",
+      "بيض",
+      "زيت",
+      "ملح",
+      "مكرونه",
+      "مكرونة",
+      "شعرية",
+      "عدس",
+      "فول",
+      "تونة",
+      "مربي",
+      "جبنة",
+      "جبن",
+      "زبادي",
+      "خيار",
+      "طماطم",
+      "مغلفة",
     ].flat()
   )
 );
@@ -360,6 +394,41 @@ function formatQuantityOnly(value: string): string | undefined {
   const parsed = parseQuantityExpression(value) ?? parseBareNumberQuantity(value);
   return parsed ? formatParsedQuantity(parsed) : undefined;
 }
+
+/**
+ * Pauses between items arrive without conjunctions or commas. When the tail
+ * of a segment is a complete quantity and the next token is a new item name,
+ * split there: "لحمه 2 كيلو نص بطاطس 20 كيلو" -> ["لحمه 2 كيلو نص", "بطاطس 20 كيلو"].
+ */
+function splitOnQuantityBoundary(part: string): string[] {
+  const tokens = tokenizeQuantity(part);
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    if (parseNumericToken(tokens[index]) === undefined) continue;
+    // The quantity extends from the number through its unit and any trailing
+    // fraction words ("2 كيلو نص"). The next item name starts after that.
+    let end = index + 1;
+    if (end < tokens.length && findUnit(tokens[end])) {
+      end += 1;
+      while (end < tokens.length && isFractionToken(tokens[end])) end += 1;
+      // English order: quantity then item ("2.5 kg sugar 3 bags rice"). A new
+      // quantity starting right after a name token ends the current item.
+      for (let cursor = end; cursor < tokens.length - 1; cursor += 1) {
+        if (parseNumericToken(tokens[cursor]) === undefined) continue;
+        const quantityTokens = tokens.slice(cursor);
+        if (!quantityTokens.some((token) => findUnit(token))) break;
+        return [...splitOnQuantityBoundary(tokens.slice(0, cursor).join(" ")), ...splitOnQuantityBoundary(tokens.slice(cursor).join(" "))];
+      }
+      const rest = tokens.slice(end);
+      if (rest.length > 0) {
+        return [tokens.slice(0, end).join(" "), ...splitOnQuantityBoundary(rest.join(" "))];
+      }
+      return [part];
+    }
+  }
+  return [part];
+}
+
+const isFractionToken = (token: string) => parseFractionToken(token) !== undefined;
 
 const isFractionSegment = (part: string) => {
   const bare = normalizeToken(part);
@@ -393,6 +462,7 @@ export function formatDictationPreview(transcript: string): DictationPreviewLine
     .flatMap((part) => part.split(/\s+و(?=[\u0600-\u06ff])/u))
     .map((part) => part.trim())
     .filter(Boolean)
+    .flatMap(splitOnQuantityBoundary)
     .reduce<string[]>((acc, part) => {
       if (isFractionSegment(part) && acc.length > 0) {
         acc[acc.length - 1] = `${acc[acc.length - 1]} ${part}`;

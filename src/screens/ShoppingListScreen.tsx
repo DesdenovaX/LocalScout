@@ -1389,7 +1389,7 @@ function ShoppingItemIdentity({
             minWidth: 0,
           }}
         >
-          {englishValue || itemName}
+          {englishValue}
         </MixedLanguageText>
         <MixedLanguageText
           numberOfLines={1}
