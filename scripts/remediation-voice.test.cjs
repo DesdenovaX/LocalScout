@@ -32,6 +32,7 @@ function fixture({ callback, permission } = {}) {
           useSpeechRecognitionEvent: (n, f) => (events[n] = f),
         };
       if (name.endsWith("voiceExtraction")) return { extractShoppingItems: () => extraction.promise };
+      if (name.endsWith("shoppingText")) return { getQuantityVocabulary: () => [] };
       if (name.endsWith("permissions")) return { requestSpeechPermission: () => permission?.promise ?? Promise.resolve({ granted: true }) };
       throw Error(name);
     },

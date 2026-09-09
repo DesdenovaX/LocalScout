@@ -2,6 +2,7 @@ import { getDataGeneration, isDataGenerationCurrent } from "../services/dataMain
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { ExtractedShoppingItem, extractShoppingItems } from "../services/voiceExtraction";
+import { getQuantityVocabulary } from "../services/shoppingText";
 import { requestSpeechPermission } from "../services/permissions";
 
 type VoiceInputOptions = {
@@ -25,6 +26,7 @@ export function useVoiceInput(
   const silenceMs = options.silenceMs ?? 2_000;
   const endGraceMs = options.endGraceMs ?? Math.max(silenceMs + 2_500, 6_000);
   const continuous = options.continuous ?? true;
+  const [isProcessing, setProcessing] = useState(false);
   const [isRecording, setRecording] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -43,7 +45,6 @@ export function useVoiceInput(
   const sessionId = useRef("");
   const sessionDataGeneration = useRef(getDataGeneration());
   const latestTranscript = useRef("");
-  const lastScheduledTranscript = useRef("");
 
   const isActiveSession = useCallback(
     () => activeVoiceSessionId === sessionId.current && isDataGenerationCurrent(sessionDataGeneration.current),
@@ -73,14 +74,11 @@ export function useVoiceInput(
     if (!cleanSegment) {
       return cleanPrefix;
     }
-    if (cleanPrefix.endsWith(cleanSegment)) {
-      return cleanPrefix;
-    }
     return `${cleanPrefix} ${cleanSegment}`.replace(/\s+/g, " ").trim();
   }, []);
 
   const startRecognition = useCallback(
-    (language: string, recognitionLanguages: string[]) => {
+    (language: string, recognitionLanguages: string[], quantityVocabulary: string[]) => {
       ExpoSpeechRecognitionModule.start({
         lang: language,
         interimResults: true,
@@ -88,7 +86,9 @@ export function useVoiceInput(
         continuous,
         requiresOnDeviceRecognition: false,
         addsPunctuation: true,
-        contextualStrings: recognitionLanguages,
+        // Quantity/unit words bias the recognizer; language tags are NOT valid
+        // context strings and previously wasted the bias slot.
+        contextualStrings: [...quantityVocabulary],
       });
     },
     [continuous]
@@ -104,6 +104,7 @@ export function useVoiceInput(
       const dataGeneration = sessionDataGeneration.current;
       const isCurrent = () => activeVoiceSessionId === token && sessionId.current === token && isDataGenerationCurrent(dataGeneration);
       processing.current = true;
+      setProcessing(true);
       clearSilenceTimer();
       clearRestartTimer();
       try {
@@ -132,6 +133,7 @@ export function useVoiceInput(
         if (sessionId.current === token) {
           setRecording(false);
           processing.current = false;
+          setProcessing(false);
           if (activeVoiceSessionId === token) activeVoiceSessionId = undefined;
         }
       }
@@ -160,7 +162,7 @@ export function useVoiceInput(
         return;
       }
       try {
-        startRecognition(currentLanguage.current, currentRecognitionLanguages.current);
+        startRecognition(currentLanguage.current, currentRecognitionLanguages.current, getQuantityVocabulary());
       } catch {
         scheduleFinish(latestTranscript.current, 250);
       }
@@ -174,32 +176,36 @@ export function useVoiceInput(
     if (processing.current) {
       return;
     }
-    const text = event.results[0]?.transcript ?? "";
+    const text = event.results[0]?.transcript?.trim() ?? "";
+    if (!text) return;
+    clearSilenceTimer();
     currentSegment.current = text;
     const combined = mergeTranscript(accumulatedTranscript.current, text);
-    const previous = latestTranscript.current;
     latestTranscript.current = combined;
     setTranscript(combined);
-    if (combined.trim() && combined !== previous) {
-      lastScheduledTranscript.current = combined;
+    if (event.isFinal) {
+      // Continuous recognition emits a new utterance after each final segment.
+      // Preserve it before the next interim result replaces only the live segment.
+      accumulatedTranscript.current = combined;
+      currentSegment.current = "";
       scheduleFinish(combined);
-      return;
     }
-    if (combined.trim() && !silenceTimer.current) {
-      lastScheduledTranscript.current = combined;
-      scheduleFinish(combined, endGraceMs);
-      return;
-    }
-    if (event.isFinal && combined.trim() && combined !== lastScheduledTranscript.current) {
-      lastScheduledTranscript.current = combined;
-      scheduleFinish(combined, Math.max(silenceMs, 3_000));
-    }
+  });
+
+  useSpeechRecognitionEvent("speechstart", () => {
+    if (isActiveSession()) clearSilenceTimer();
+  });
+  useSpeechRecognitionEvent("speechend", () => {
+    if (isActiveSession() && !processing.current) scheduleFinish(latestTranscript.current, endGraceMs);
   });
 
   useSpeechRecognitionEvent("error", (event) => {
     if (!isActiveSession()) {
       return;
     }
+    // Silence can end a native recognition cycle without ending dictation.
+    // Its following end event restarts recognition while preserving the deadline.
+    if (event.error === "no-speech" || event.error === "speech-timeout") return;
     setError(event.message);
     clearSilenceTimer();
     clearRestartTimer();
@@ -211,7 +217,6 @@ export function useVoiceInput(
     if (!isActiveSession()) {
       return;
     }
-    clearSilenceTimer();
     if (processing.current) return;
     if (manuallyStopping.current) {
       setRecording(false);
@@ -223,7 +228,7 @@ export function useVoiceInput(
       accumulatedTranscript.current = latestTranscript.current;
       currentSegment.current = "";
       setRecording(true);
-      scheduleFinish(latestTranscript.current, endGraceMs);
+      if (!silenceTimer.current) scheduleFinish(latestTranscript.current, endGraceMs);
       restartAfterNativeEnd();
       return;
     }
@@ -241,10 +246,10 @@ export function useVoiceInput(
       activeVoiceSessionId = token;
       startGeneration.current += 1;
       latestTranscript.current = "";
-      lastScheduledTranscript.current = "";
       accumulatedTranscript.current = "";
       currentSegment.current = "";
       processing.current = false;
+      setProcessing(false);
       manuallyStopping.current = false;
       clearSilenceTimer();
       clearRestartTimer();
@@ -266,10 +271,13 @@ export function useVoiceInput(
       const recognitionLanguages = Array.from(new Set([language, ...alternateLanguages]));
       currentLanguage.current = language;
       currentRecognitionLanguages.current = recognitionLanguages;
+      // Speech recognitions translate better when the grammar knows the
+      // shopping words: quantities, units, and fraction words users speak.
+      const quantityVocabulary = getQuantityVocabulary();
       activeVoiceSessionId = sessionId.current;
       setRecording(true);
       try {
-        startRecognition(language, recognitionLanguages);
+        startRecognition(language, recognitionLanguages, quantityVocabulary);
       } catch (startError) {
         setError(startError instanceof Error ? startError.message : "start");
         setRecording(false);
@@ -327,5 +335,8 @@ export function useVoiceInput(
     [clearRestartTimer, clearSilenceTimer]
   );
 
-  return useMemo(() => ({ isRecording, transcript, error, start, stop, toggle }), [error, isRecording, start, stop, toggle, transcript]);
+  return useMemo(
+    () => ({ isRecording, isProcessing, transcript, error, start, stop, toggle }),
+    [error, isRecording, isProcessing, start, stop, toggle, transcript]
+  );
 }

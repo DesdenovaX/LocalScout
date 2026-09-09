@@ -36,6 +36,20 @@ const LOCALIZED_QUANTITY_UNITS: readonly LocalizedQuantityUnit[] = [
   { aliases: ["box", "boxes", "علبة", "علب"], dualAliases: ["علبتين"], en: "box", enPlural: "boxes", ar: "علبة" },
   { aliases: ["bottle", "bottles", "زجاجة", "زجاجات"], dualAliases: ["زجاجتين"], en: "bottle", enPlural: "bottles", ar: "زجاجة" },
   { aliases: ["piece", "pieces", "pcs", "قطعة", "قطع"], dualAliases: ["قطعتين"], en: "piece", enPlural: "pieces", ar: "قطعة" },
+  {
+    aliases: ["plate", "plates", "dish", "dishes", "طبق", "أطباق", "اطباق"],
+    dualAliases: ["طبقين", "أطباقين"],
+    en: "plate",
+    enPlural: "plates",
+    ar: "طبق",
+  },
+  {
+    aliases: ["carton", "cartons", "كرتونة", "كرتونتين", "كرتونات", "كراتين"],
+    dualAliases: ["كرتونتين"],
+    en: "carton",
+    enPlural: "cartons",
+    ar: "كرتونة",
+  },
 ];
 
 const NUMBER_WORD_VALUES: readonly (readonly [string, number])[] = [
@@ -90,6 +104,17 @@ const NUMBER_WORD_VALUES: readonly (readonly [string, number])[] = [
   ["عشرة", 10],
   ["عشره", 10],
   ["ten", 10],
+  ["eleven", 11],
+  ["twelve", 12],
+  ["thirteen", 13],
+  ["fourteen", 14],
+  ["fifteen", 15],
+  ["sixteen", 16],
+  ["seventeen", 17],
+  ["eighteen", 18],
+  ["nineteen", 19],
+  ["twenty", 20],
+  ["dozen", 12],
 ];
 
 const NUMBER_WORDS = new Map(NUMBER_WORD_VALUES.map(([word, value]) => [normalizeToken(word), value]));
@@ -118,7 +143,7 @@ export function formatShoppingItemName(value: string) {
 export function cleanShoppingQuantity(value?: string) {
   const clean = normalizeQuantityText(value);
   if (!clean || /^(?:null|undefined|none|n\/a|-)$/i.test(clean)) return undefined;
-  const parsed = parseQuantityExpression(clean);
+  const parsed = parseQuantityExpression(clean) ?? parseBareNumberQuantity(clean);
   return parsed ? formatParsedQuantity(parsed) : clean;
 }
 
@@ -126,32 +151,53 @@ export function cleanShoppingQuantity(value?: string) {
 export function localizeShoppingQuantity(value: string | undefined, language: string) {
   const clean = cleanShoppingQuantity(value);
   if (!clean) return "";
-  const parsed = parseQuantityExpression(clean);
+  const parsed = parseQuantityExpression(clean) ?? parseBareNumberQuantity(clean);
   return parsed ? formatParsedQuantity(parsed, language) : clean;
 }
 
 export function splitShoppingQuantity(value: string) {
   const clean = normalizeQuantityText(value).replace(VOICE_INTENT_PREFIX, "").trim();
   if (!clean) return { name: "", quantity: undefined as string | undefined };
-  if (parseQuantityExpression(clean)) {
+  if (parseQuantityExpression(clean) ?? parseBareNumberQuantity(clean)) {
     return { name: formatShoppingItemName(clean), quantity: undefined as string | undefined };
   }
   const tokens = tokenizeQuantity(clean);
   if (tokens.length < 2) return { name: formatShoppingItemName(clean), quantity: undefined as string | undefined };
 
-  // Try the longest quantity prefix first: اتنين كيلو ونص سكر.
+  // Try the longest quantity prefix first: اتنين كيلو ونص سكر. A bare spoken
+  // number ("ثلاثه دقيق") also counts as a quantity prefix.
   for (let end = tokens.length - 1; end >= 1; end -= 1) {
-    const parsed = parseQuantityExpression(tokens.slice(0, end).join(" "));
+    const parsed = parseQuantityExpression(tokens.slice(0, end).join(" ")) ?? parseBareNumberQuantity(tokens.slice(0, end).join(" "));
     const name = cleanQuantityName(tokens.slice(end).join(" "));
     if (parsed && name) return { name: formatShoppingItemName(name), quantity: formatParsedQuantity(parsed) };
   }
   // Then try a quantity suffix: سكر اتنين كيلو ونص.
   for (let start = 1; start < tokens.length; start += 1) {
-    const parsed = parseQuantityExpression(tokens.slice(start).join(" "));
+    const parsed = parseQuantityExpression(tokens.slice(start).join(" ")) ?? parseBareNumberQuantity(tokens.slice(start).join(" "));
     const name = cleanQuantityName(tokens.slice(0, start).join(" "));
     if (parsed && name) return { name: formatShoppingItemName(name), quantity: formatParsedQuantity(parsed) };
   }
   return { name: formatShoppingItemName(clean), quantity: undefined as string | undefined };
+}
+
+const BARE_NUMBER_UNIT: LocalizedQuantityUnit = { aliases: [], en: "", ar: "" };
+
+/** Accepts "ثلاثه" (no unit) as the quantity 3 so voice input can store a number. */
+function parseBareNumberQuantity(value: string): ParsedQuantity | undefined {
+  const tokens = tokenizeQuantity(value);
+  if (tokens.length === 0 || tokens.length > 2) return undefined;
+  // Only spoken number words qualify; arbitrary words ("twelve", item names)
+  // must never become a quantity.
+  const isNumberPhrase = tokens.every((token) => {
+    const normalized = normalizeToken(token);
+    return (
+      NUMBER_WORDS.has(normalized) || /^\d+(?:\.\d+)?$/u.test(normalized) || isConjunction(token) || parseFractionToken(token) !== undefined
+    );
+  });
+  if (!isNumberPhrase) return undefined;
+  const amount = parseAmountTokens(tokens);
+  if (amount === undefined || amount <= 0) return undefined;
+  return { amount, unit: BARE_NUMBER_UNIT };
 }
 
 function parseQuantityExpression(value: string): ParsedQuantity | undefined {
@@ -231,6 +277,7 @@ function findUnit(token: string) {
 
 function formatParsedQuantity(parsed: ParsedQuantity, language = "en") {
   const amount = formatAmount(parsed.amount);
+  if (parsed.unit === BARE_NUMBER_UNIT) return amount;
   if (language.startsWith("ar")) return `${amount} ${parsed.unit.ar}`;
   const unit = parsed.amount === 1 || !parsed.unit.enPlural ? parsed.unit.en : parsed.unit.enPlural;
   return `${amount} ${unit}`;
@@ -276,6 +323,28 @@ function normalizeQuantityText(value?: string): string {
     .replace(/[٬]/gu, "")
     .replace(/(\d)\s*\/\s*(\d)/gu, "$1/$2")
     .replace(/(\d)\s*,\s*(\d)/gu, "$1.$2")
+    .replace(/[،؛,.!?؟]$/gu, " ")
+    .replace(/([\u0600-\u06ff])\s*[،؛]\s*(?=[\u0600-\u06ff])/gu, "$1 ")
+    .replace(/([A-Za-z])\s*,\s*(?=[A-Za-z])/giu, "$1 ")
     .replace(/\s+/gu, " ")
     .trim();
+}
+
+const QUANTITY_VOCABULARY = Array.from(
+  new Set(
+    [
+      ...LOCALIZED_QUANTITY_UNITS.flatMap((unit) => [...unit.aliases, ...(unit.dualAliases ?? [])]),
+      ...NUMBER_WORD_VALUES.map(([word]) => word),
+      ...Object.keys(FRACTION_WORDS),
+      "ونص",
+      "ونصف",
+      "وربع",
+      ["واحد", "وحدة", "فرد", "كام", "شويه"],
+    ].flat()
+  )
+);
+
+/** Bias lists for speech recognition: the words users speak as quantities. */
+export function getQuantityVocabulary() {
+  return QUANTITY_VOCABULARY;
 }
