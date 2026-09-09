@@ -54,6 +54,9 @@ const NUMBER_WORD_VALUES: readonly (readonly [string, number])[] = [
   ["ثلاثة", 3],
   ["ثلاثه", 3],
   ["ثلاث", 3],
+  ["تلاتة", 3],
+  ["تلاته", 3],
+  ["تلات", 3],
   ["three", 3],
   ["اربعة", 4],
   ["اربعه", 4],
@@ -76,6 +79,9 @@ const NUMBER_WORD_VALUES: readonly (readonly [string, number])[] = [
   ["ثمانيه", 8],
   ["ثماني", 8],
   ["ثمان", 8],
+  ["تمانية", 8],
+  ["تمانيه", 8],
+  ["تماني", 8],
   ["eight", 8],
   ["تسعة", 9],
   ["تسعه", 9],
@@ -169,9 +175,14 @@ function parseAmountTokens(tokens: string[]): number | undefined {
     const last = parseFractionToken(lastToken);
     const prefix = meaningful.slice(0, -1);
     const prefixLast = prefix[prefix.length - 1];
-    if (last !== undefined && (prefixLast === "a" || prefixLast === "one")) {
-      const base: number | undefined = prefix.length > 1 ? parseAmountTokens(prefix.slice(0, -1)) : 1;
+    const hasConjunction = tokens.some(isConjunction);
+    if (last !== undefined && hasConjunction && (prefixLast === "a" || prefixLast === "one")) {
+      const baseTokens = prefixLast === "a" ? prefix.slice(0, -1) : prefix;
+      const base = parseAmountTokens(baseTokens);
       return base === undefined ? undefined : base + last;
+    }
+    if (last !== undefined && !hasConjunction && prefix.length === 1 && prefixLast === "one") {
+      return last;
     }
   }
   let total = 0;

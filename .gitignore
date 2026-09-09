@@ -59,6 +59,8 @@ yarn-error.*
 /android/.gradle/
 /android/.kotlin/
 /android/app/build/
+/android/app-build/
+/android/app-cxx/
 /android/app/.cxx/
 /android/app/.gradle/
 

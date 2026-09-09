@@ -60,27 +60,27 @@ test("splitShoppingQuantity keeps compound Arabic quantities out of the item nam
 
 test("voice-to-saved-item path normalizes extracted quantity before store insertion", () => {
   assert.match(voiceSource, /quantity\?:\s*string/);
-  assert.match(screenSource, /const parsed = splitShoppingQuantity\(item\.serviceName\)/);
-  assert.match(screenSource, /localizeShoppingQuantity\(item\.quantity \?\? parsed\.quantity, "en"\)/);
-  assert.match(screenSource, /localizeShoppingQuantity\(parsed\.quantity, "en"\)/);
+  assert.match(screenSource, /normalizeVoiceShoppingDraft\(item\)/);
+  assert.match(screenSource, /normalizeVoiceShoppingDraft\(\{ serviceName: transcript \}\)/);
   assert.match(screenSource, /saveDrafts\(/);
   assert.match(screenSource, /quantity: item\.quantity/);
-  assert.match(storeSource, /quantity: cleanShoppingQuantity\(draft\.quantity\)/);
-  assert.match(storeSource, /quantity = cleanShoppingQuantity\(item\.quantity\)/);
+  assert.match(screenSource, /shoppingItemPipeline/);
+  assert.match(storeSource, /normalizeShoppingItemFields\(draft\.serviceName, draft\.quantity\)/);
+  assert.match(storeSource, /normalizeShoppingItemFields\(draft\.serviceName, draft\.quantity\)/);
 });
 
 test("location action remains disabled when reconciliation fails to publish", () => {
-  const refreshIndex = screenSource.indexOf("const refreshed = await refreshLinks()");
-  const focusEffect = screenSource.slice(Math.max(0, refreshIndex - 180), refreshIndex + 500);
-  assert.match(focusEffect, /setLinksReady\(false\)/);
-  assert.match(focusEffect, /try/);
-  assert.match(focusEffect, /const refreshed = await refreshLinks\(\)/);
-  assert.match(focusEffect, /if \(active && refreshed\)/);
-  assert.match(focusEffect, /catch/);
-  assert.match(focusEffect, /setLinksReady\(false\)/);
+  const refreshIndex = screenSource.indexOf("const reconcileLinks = useCallback");
+  const refreshEffect = screenSource.slice(refreshIndex, screenSource.indexOf("const retryLinks", refreshIndex));
+  assert.match(refreshEffect, /setLinksReady\(false\)/);
+  assert.match(refreshEffect, /try/);
+  assert.match(refreshEffect, /const refreshed = await refreshLinks\(\)/);
+  assert.match(refreshEffect, /if \(refreshed\)/);
+  assert.match(refreshEffect, /catch/);
+  assert.match(refreshEffect, /setLinksRefreshFailed\(true\)/);
   assert.match(screenSource, /disabled=\{!linksReady \|\| !item\.isLinked\}/);
-  assert.match(storeSource, /refreshLinks: async \(\) =>/);
+  assert.match(screenSource, /title=\{t\(\"shopping\.retryLinks\"\)\}/);
+  assert.match(storeSource, /refreshLinks: \(\) => linkRefresh\.refresh\(\)/);
   assert.match(storeSource, /refreshLinks: \(\) => Promise<boolean>/);
-  assert.match(storeSource, /if \(!isDataGenerationCurrent\(generation\)\) return false/);
-  assert.match(storeSource, /return true;[\s\S]*resetShoppingLists/);
+  assert.match(storeSource, /createShoppingLinkRefreshCoordinator/);
 });

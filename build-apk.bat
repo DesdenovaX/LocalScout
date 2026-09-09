@@ -90,7 +90,7 @@ pushd "%ROOT%android"
 if defined CLEAN_BUILD (
   echo Cleaning stale native and generated build artifacts first...
   if exist "build\generated\autolinking" rmdir /S /Q "build\generated\autolinking"
-  if exist "app\build\generated\autolinking" rmdir /S /Q "app\build\generated\autolinking"
+  if exist "app-build\generated\autolinking" rmdir /S /Q "app-build\generated\autolinking"
   call gradlew.bat :app:clean --console=plain
   if errorlevel 1 (
     popd
@@ -208,12 +208,12 @@ goto :eof
 :configure_build_type
 if /I "%BUILD_TYPE%"=="Debug" (
   set "GRADLE_TASK=:app:assembleDebug"
-  set "APK_PATH=%ROOT%android\app\build\outputs\apk\debug\app-debug.apk"
+  set "APK_PATH=%ROOT%android\app-build\outputs\apk\debug\app-debug.apk"
   goto :eof
 )
 set "BUILD_TYPE=Preview"
 set "GRADLE_TASK=:app:assemblePreview"
-set "APK_PATH=%ROOT%android\app\build\outputs\apk\preview\app-preview.apk"
+set "APK_PATH=%ROOT%android\app-build\outputs\apk\preview\app-preview.apk"
 goto :eof
 
 :fail

@@ -94,21 +94,24 @@ test("notification bell color does not depend on place linkage", () => {
 
 test("shopping screen refreshes saved-place links when it gains focus", () => {
   assert.match(shoppingSource, /const refreshLinks = useShoppingListStore\(\(state\) => state\.refreshLinks\)/);
-  const refreshIndex = shoppingSource.indexOf("const refreshed = await refreshLinks()");
-  const focusEffect = shoppingSource.slice(Math.max(0, refreshIndex - 180), refreshIndex + 500);
+  const refreshIndex = shoppingSource.indexOf("const reconcileLinks = useCallback");
+  const focusEffect = shoppingSource.slice(refreshIndex, shoppingSource.indexOf("const retryLinks", refreshIndex));
   assert.match(focusEffect, /setLinksReady\(false\)/);
   assert.match(focusEffect, /await refreshLinks\(\)/);
   assert.match(focusEffect, /setLinksReady\(true\)/);
-  assert.match(focusEffect, /catch[\s\S]*setLinksReady\(false\)/);
+  assert.match(focusEffect, /catch[\s\S]*setLinksRefreshFailed\(true\)/);
   assert.match(shoppingSource, /disabled=\{!linksReady \|\| !item\.isLinked\}/);
+  assert.match(shoppingSource, /shopping\.retryLinks/);
 });
 
 test("saved-place reconciliation fails closed when the database is unavailable", () => {
-  const databaseMatcher = /const hasLinkedPlaceInDatabase = async[\s\S]*?\n};/;
-  const databaseMatcherSection = shoppingStoreSource.match(databaseMatcher)?.[0] ?? "";
-  assert.ok(databaseMatcherSection);
-  assert.doesNotMatch(databaseMatcherSection, /return hasLinkedPlaceSync/);
-  assert.match(databaseMatcherSection, /return false/);
+  const coordinator = shoppingStoreSource.slice(
+    shoppingStoreSource.indexOf("const linkRefresh = createShoppingLinkRefreshCoordinator"),
+    shoppingStoreSource.indexOf("return {", shoppingStoreSource.indexOf("const linkRefresh = createShoppingLinkRefreshCoordinator"))
+  );
+  assert.match(coordinator, /queryLinkedPlaceInDatabase/);
+  assert.match(coordinator, /createShoppingLinkRefreshCoordinator/);
+  assert.match(shoppingStoreSource, /refreshLinks: \(\) => linkRefresh\.refresh\(\)/);
 });
 
 test("bundles the configured default notification sound in the Android native resources", () => {

@@ -4,6 +4,12 @@ apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
+// The repository's legacy generated android/app/build tree can inherit a
+// Windows ACL that permits writes but denies delete-child/unlink operations.
+// Keep generated app output in a fresh project-local directory so Expo's
+// export:embed cleanup can replace index.android.bundle normally.
+layout.buildDirectory.set(file("${rootDir}/app-build"))
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -88,6 +94,14 @@ def hasReleaseSigning = releaseStoreFilePath && releaseStorePassword && releaseK
 
 android {
     ndkVersion = rootProject.ext.ndkVersion
+
+    externalNativeBuild {
+        cmake {
+            // Android's supported staging override keeps generated CMake files
+            // out of the legacy android/app/.cxx ACL tree.
+            buildStagingDirectory = file("${rootDir}/app-cxx")
+        }
+    }
 
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion

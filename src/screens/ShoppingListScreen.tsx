@@ -43,6 +43,7 @@ import { getCategoryBilingualParts, getCategoryDisplayLabel } from "../services/
 import { getBestShoppingCategory, getShoppingCategorySuggestions } from "../services/shoppingIntent";
 import { getShoppingItemBilingualParts, translateShoppingItemAndCache } from "../services/shoppingItemTranslations";
 import { cleanShoppingQuantity, localizeShoppingQuantity, splitShoppingQuantity } from "../services/shoppingText";
+import { normalizeVoiceShoppingDraft } from "../services/shoppingItemPipeline";
 import { hasGemmaApiKey, ExtractedShoppingItem } from "../services/voiceExtraction";
 import {
   cancelScheduledNotificationsForItem,
@@ -103,6 +104,8 @@ export function ShoppingListScreen() {
   const [listPickerOpen, setListPickerOpen] = useState(false);
   const [listEditTargetId, setListEditTargetId] = useState<string | undefined>();
   const [linksReady, setLinksReady] = useState(false);
+  const [linksRefreshing, setLinksRefreshing] = useState(false);
+  const [linksRefreshFailed, setLinksRefreshFailed] = useState(false);
   const [, setItemTranslationRefresh] = useState(0);
   const explorerModeEnabled = useExplorerModeEnabled();
   const activeList = lists.find((list) => list.id === activeListId) ?? lists[0];
@@ -193,25 +196,10 @@ export function ShoppingListScreen() {
       setVoiceProcessing(true);
       setVoiceStatus(t("shopping.voiceProcessing"));
       try {
-        const cleanItems = voiceItems
-          .map((item) => {
-            const parsed = splitShoppingQuantity(item.serviceName);
-            const localizedQuantity = localizeShoppingQuantity(item.quantity ?? parsed.quantity, "en");
-            return {
-              serviceName: parsed.name,
-              quantity: localizedQuantity || undefined,
-              linkedKeyword: item.linkedKeyword,
-            };
-          })
-          .filter((item) => item.serviceName);
+        const cleanItems = voiceItems.map((item) => normalizeVoiceShoppingDraft(item)).filter((item) => item.serviceName);
 
         if (cleanItems.length === 0 && transcript.trim()) {
-          const parsed = splitShoppingQuantity(transcript);
-          cleanItems.push({
-            serviceName: parsed.name,
-            quantity: localizeShoppingQuantity(parsed.quantity, "en") || undefined,
-            linkedKeyword: undefined,
-          });
+          cleanItems.push(normalizeVoiceShoppingDraft({ serviceName: transcript }));
         }
         if (cleanItems.length === 0) {
           return;
@@ -331,26 +319,53 @@ export function ShoppingListScreen() {
     }, [])
   );
 
+  const reconcileLinks = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      if (!isActive()) {
+        return false;
+      }
+      setLinksReady(false);
+      setLinksRefreshFailed(false);
+      setLinksRefreshing(true);
+      try {
+        const refreshed = await refreshLinks();
+        if (!isActive()) {
+          return false;
+        }
+        if (refreshed) {
+          setLinksReady(true);
+          setLinksRefreshFailed(false);
+        } else {
+          setLinksRefreshFailed(true);
+        }
+        return refreshed;
+      } catch {
+        if (isActive()) {
+          setLinksReady(false);
+          setLinksRefreshFailed(true);
+        }
+        return false;
+      } finally {
+        if (isActive()) {
+          setLinksRefreshing(false);
+        }
+      }
+    },
+    [refreshLinks]
+  );
+
+  const retryLinks = useCallback(() => {
+    void reconcileLinks();
+  }, [reconcileLinks]);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setLinksReady(false);
-      void (async () => {
-        try {
-          const refreshed = await refreshLinks();
-          if (active && refreshed) {
-            setLinksReady(true);
-          }
-        } catch {
-          if (active) {
-            setLinksReady(false);
-          }
-        }
-      })();
+      void reconcileLinks(() => active);
       return () => {
         active = false;
       };
-    }, [refreshLinks])
+    }, [reconcileLinks])
   );
 
   useFocusEffect(
@@ -687,6 +702,23 @@ export function ShoppingListScreen() {
 
         {listStatus ? (
           <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.sm }}>{listStatus}</Text>
+        ) : null}
+        {linksRefreshFailed || linksRefreshing ? (
+          <View
+            style={[
+              styles.statusNotice,
+              {
+                backgroundColor: colors.warningSoft,
+                borderColor: colors.warning,
+                borderRadius: radius.md,
+              },
+            ]}
+          >
+            <Text style={{ color: colors.warning, flex: 1, fontFamily: font.medium, fontSize: typography.size.sm }}>
+              {t(linksRefreshing ? "shopping.linksRefreshing" : "shopping.linksRefreshFailed")}
+            </Text>
+            <Button title={t("shopping.retryLinks")} onPress={retryLinks} loading={linksRefreshing} variant="quiet" compact />
+          </View>
         ) : null}
       </View>
       <FlatList
