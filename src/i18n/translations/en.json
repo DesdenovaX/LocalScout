@@ -165,7 +165,7 @@
   "shopping.stopVoice": "Stop voice",
   "shopping.voiceAction": "Voice",
   "shopping.voiceTitle": "Voice add",
-  "shopping.voiceListening": "Listening... speak naturally. Pause for a moment when you are done.",
+  "shopping.voiceListening": "Listening... take short pauses as needed. Stay quiet for 3 seconds when you are done.",
   "shopping.voiceProcessing": "Creating your list items...",
   "shopping.voiceTranscriptPlaceholder": "Your words will appear here while Local Scout prepares the list items.",
   "shopping.voiceReady": "Voice item is ready to review.",

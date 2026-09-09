@@ -167,7 +167,7 @@
   "shopping.stopVoice": "إيقاف الصوت",
   "shopping.voiceAction": "صوت",
   "shopping.voiceTitle": "إضافة بالصوت",
-  "shopping.voiceListening": "بنسمعك... اتكلم براحتك واسكت لحظة لما تخلص.",
+  "shopping.voiceListening": "بنسمعك... اتكلم براحتك وخد فواصل قصيرة. لما تخلص، اسكت 3 ثواني.",
   "shopping.voiceProcessing": "بنجهز عناصر القائمة...",
   "shopping.voiceTranscriptPlaceholder": "الكلام اللي بتقوله هيظهر هنا وLocal Scout هيجهز عناصر القائمة.",
   "shopping.showSavedPlaces": "عرض الأماكن المحفوظة",

@@ -236,7 +236,7 @@ export function ShoppingListScreen() {
     [priority, resetForm, saveDrafts, t]
   );
 
-  const voice = useVoiceInput(handleVoiceResult, { silenceMs: 4_000, endGraceMs: 6_500 });
+  const voice = useVoiceInput(handleVoiceResult, { silenceMs: 3_000, endGraceMs: 3_000 });
   const voiceIsRecording = voice.isRecording;
   const voiceStart = voice.start;
   const voiceStop = voice.stop;
@@ -1257,20 +1257,20 @@ export function ShoppingListScreen() {
               style={[
                 styles.voiceMic,
                 {
-                  backgroundColor: voice.isRecording || voiceProcessing ? colors.primaryGlass : colors.tagGlass,
-                  borderColor: voice.isRecording || voiceProcessing ? colors.primary : colors.tagBorder,
+                  backgroundColor: voice.isRecording || voice.isProcessing || voiceProcessing ? colors.primaryGlass : colors.tagGlass,
+                  borderColor: voice.isRecording || voice.isProcessing || voiceProcessing ? colors.primary : colors.tagBorder,
                   ...elevation.soft,
                 },
               ]}
             >
-              {voiceProcessing ? (
+              {voiceProcessing || voice.isProcessing ? (
                 <ActivityIndicator color={colors.primary} size="large" />
               ) : (
                 <Mic size={54} color={voice.isRecording ? colors.primary : colors.tag} strokeWidth={2.2} />
               )}
             </View>
             <Text style={{ color: colors.textMuted, fontFamily: font.medium, fontSize: typography.size.sm, textAlign: "center" }}>
-              {voiceProcessing
+              {voiceProcessing || voice.isProcessing
                 ? t("shopping.voiceProcessing")
                 : voice.isRecording
                   ? t("shopping.voiceListening")
