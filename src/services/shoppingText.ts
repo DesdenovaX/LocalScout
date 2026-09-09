@@ -55,7 +55,7 @@ type LocalizedQuantityUnit = {
 };
 
 const LOCALIZED_QUANTITY_UNITS: readonly LocalizedQuantityUnit[] = [
-  { aliases: ["kg", "kgs", "kilo", "kilos", "kilogram", "kilograms", "كجم", "كج", "كيلو"], en: "kg", ar: "كيلو" },
+  { aliases: ["kg", "kgs", "kilo", "kilos", "kilogram", "kilograms", "كجم", "كج", "كيلو"], en: "KG", ar: "كيلو" },
   { aliases: ["g", "gram", "grams", "جرام", "جم"], en: "g", ar: "جرام" },
   { aliases: ["m", "meter", "meters", "metre", "metres", "متر", "مترات", "مترين"], en: "m", ar: "متر" },
   { aliases: ["bag", "bags", "كيس", "اكياس", "أكياس"], en: "bag", enPlural: "bags", ar: "كيس" },
@@ -74,6 +74,7 @@ const ARABIC_NUMBER_WORDS: Record<string, string> = {
   "\u062b\u0646\u064a\u0646": "2",
   "\u062a\u0646\u064a\u0646": "2",
   "\u062a\u0644\u0627\u062a\u0629": "3",
+  "\u062b\u0644\u0627\u062b": "3",
   "\u062b\u0644\u0627\u062b\u0629": "3",
   "\u0627\u0631\u0628\u0639\u0629": "4",
   "\u0623\u0631\u0628\u0639\u0629": "4",
@@ -105,7 +106,7 @@ export function formatShoppingItemName(value: string) {
 }
 
 export function cleanShoppingQuantity(value?: string) {
-  const clean = normalizeQuantityNumber(value?.trim().replace(/\s+/g, " "));
+  const clean = normalizeQuantityNumber(normalizeArabicQuantityPhrase(value?.trim().replace(/\s+/g, " ")));
   return clean && !/^(?:null|undefined|none|n\/a|-)$/i.test(clean) ? clean : undefined;
 }
 
@@ -164,6 +165,24 @@ export function splitShoppingQuantity(value: string) {
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeArabicQuantityPhrase(value?: string) {
+  if (!value) {
+    return value;
+  }
+  const normalized = value
+    .replace(/[ًٌٍَُِّْـ]/g, "")
+    .replace(/[إأآ]/g, "ا")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/^(?:ثلاث|ثلاثه|ثلاثة)\s+اكياس$/u.test(normalized)) {
+    return "3 bags";
+  }
+  if (/^كيلو\s+ونص(?:ف)?$/u.test(normalized)) {
+    return "1.5 kg";
+  }
+  return normalized;
 }
 
 function normalizeQuantityNumber(value?: string) {

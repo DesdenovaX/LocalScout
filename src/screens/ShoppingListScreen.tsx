@@ -18,7 +18,6 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-  Bell,
   BellOff,
   BellRing,
   Check,
@@ -83,6 +82,7 @@ export function ShoppingListScreen() {
   const renameList = useShoppingListStore((state) => state.renameList);
   const removeList = useShoppingListStore((state) => state.removeList);
   const toggleListNotifications = useShoppingListStore((state) => state.toggleListNotifications);
+  const refreshLinks = useShoppingListStore((state) => state.refreshLinks);
   const setCenterAction = useCenterActionStore((state) => state.setCenterAction);
   const clearCenterAction = useCenterActionStore((state) => state.clearCenterAction);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -102,6 +102,7 @@ export function ShoppingListScreen() {
   const [voiceProcessing, setVoiceProcessing] = useState(false);
   const [listPickerOpen, setListPickerOpen] = useState(false);
   const [listEditTargetId, setListEditTargetId] = useState<string | undefined>();
+  const [linksReady, setLinksReady] = useState(false);
   const [, setItemTranslationRefresh] = useState(0);
   const explorerModeEnabled = useExplorerModeEnabled();
   const activeList = lists.find((list) => list.id === activeListId) ?? lists[0];
@@ -332,6 +333,23 @@ export function ShoppingListScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
+      setLinksReady(false);
+      void refreshLinks()
+        .catch(() => undefined)
+        .finally(() => {
+          if (active) {
+            setLinksReady(true);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [refreshLinks])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
         if (voiceModalOpen) {
           closeVoiceModal();
@@ -440,7 +458,7 @@ export function ShoppingListScreen() {
   };
 
   const openSavedPlacesForItem = (item: ShoppingItem) => {
-    if (!item.isLinked) {
+    if (!linksReady || !item.isLinked) {
       return;
     }
     navigation.navigate("Tabs", {
@@ -654,7 +672,7 @@ export function ShoppingListScreen() {
               ]}
             >
               {activeList.notificationsEnabled ? (
-                <BellRing size={19} color={colors.primary} />
+                <BellRing size={19} color={colors.success} />
               ) : (
                 <BellOff size={19} color={colors.textMuted} />
               )}
@@ -797,8 +815,8 @@ export function ShoppingListScreen() {
                 style={({ pressed }) => [
                   styles.itemBellButton,
                   {
-                    backgroundColor: item.notificationsEnabled ? colors.primarySoft : colors.backgroundTint,
-                    borderColor: item.notificationsEnabled ? colors.primaryGlass : colors.border,
+                    backgroundColor: item.notificationsEnabled ? colors.successSoft : colors.backgroundTint,
+                    borderColor: item.notificationsEnabled ? colors.success : colors.border,
                     borderRadius: radius.sm,
                     opacity: pressed ? 0.64 : 1,
                   },
@@ -806,10 +824,8 @@ export function ShoppingListScreen() {
               >
                 {!item.notificationsEnabled ? (
                   <BellOff size={18} color={colors.textMuted} />
-                ) : item.isLinked ? (
-                  <BellRing size={18} color={colors.success} />
                 ) : (
-                  <Bell size={18} color={colors.primary} />
+                  <BellRing size={18} color={colors.success} />
                 )}
                 <View
                   pointerEvents="none"
@@ -853,12 +869,12 @@ export function ShoppingListScreen() {
                       color: cleanShoppingQuantity(item.quantity) ? colors.text : colors.textMuted,
                       fontFamily: font.semiBold,
                       fontSize: typography.size.sm,
-                      textAlign: isArabic ? "right" : "left",
-                      writingDirection: isArabic ? "rtl" : "ltr",
+                      textAlign: "left",
+                      writingDirection: "ltr",
                     },
                   ]}
                 >
-                  {localizeShoppingQuantity(item.quantity, i18n.language) || "-"}
+                  {localizeShoppingQuantity(item.quantity, "en") || "-"}
                 </Text>
               </View>
               {item.linkedKeyword ? <ShoppingCategoryIdentity linkedKeyword={item.linkedKeyword} /> : null}
@@ -867,9 +883,9 @@ export function ShoppingListScreen() {
             <View style={[styles.itemDivider, { backgroundColor: colors.separator }]} />
             <View style={[styles.itemBottomActions, { gap: 7 }]}>
               <Button
-                title={item.isLinked ? t("shopping.showSavedPlaces") : t("shopping.unlinked")}
+                title={linksReady && item.isLinked ? t("shopping.showSavedPlaces") : t("shopping.unlinked")}
                 onPress={() => openSavedPlacesForItem(item)}
-                disabled={!item.isLinked}
+                disabled={!linksReady || !item.isLinked}
                 variant="secondary"
                 icon={<MapPin size={18} color={colors.secondary} />}
                 style={styles.itemBottomIconButton}
@@ -907,7 +923,7 @@ export function ShoppingListScreen() {
           </View>
         )}
       />
-      <BottomSheet index={sheetOpen ? 0 : -1} snapPoints={["72%"]} onClose={() => setSheetOpen(false)}>
+      <BottomSheet index={sheetOpen ? 0 : -1} snapPoints={["56%"]} enableDynamicSizing={false} onClose={() => setSheetOpen(false)}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -1298,7 +1314,7 @@ function ShoppingItemIdentity({
             minWidth: 0,
           }}
         >
-          {englishValue || "Translation pending"}
+          {englishValue || itemName}
         </MixedLanguageText>
         <MixedLanguageText
           numberOfLines={1}
@@ -1314,7 +1330,7 @@ function ShoppingItemIdentity({
             minWidth: 0,
           }}
         >
-          {arabicValue || "الترجمة قيد التجهيز"}
+          {arabicValue || (isArabicName ? itemName : "")}
         </MixedLanguageText>
       </View>
       {showCategory && categoryParts ? (

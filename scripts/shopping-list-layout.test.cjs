@@ -6,11 +6,21 @@ const test = require("node:test");
 const root = process.cwd();
 const shoppingSource = fs.readFileSync(path.join(root, "src/screens/ShoppingListScreen.tsx"), "utf8");
 const inputSource = fs.readFileSync(path.join(root, "src/components/ui/InputField.tsx"), "utf8");
+const bottomSheetSource = fs.readFileSync(path.join(root, "src/components/ui/BottomSheet.tsx"), "utf8");
+const shoppingTranslationSource = fs.readFileSync(path.join(root, "src/services/shoppingItemTranslations.ts"), "utf8");
+const shoppingTextSource = fs.readFileSync(path.join(root, "src/services/shoppingText.ts"), "utf8");
+const shoppingStoreSource = fs.readFileSync(path.join(root, "src/store/shoppingListStore.ts"), "utf8");
 const english = JSON.parse(fs.readFileSync(path.join(root, "src/i18n/translations/en.json"), "utf8"));
 const arabic = JSON.parse(fs.readFileSync(path.join(root, "src/i18n/translations/ar.json"), "utf8"));
 const appJson = JSON.parse(fs.readFileSync(path.join(root, "app.json"), "utf8"));
 
-test("shopping add fields give their outer layout wrappers the half-width flex", () => {
+function prioritySection() {
+  const start = shoppingSource.indexOf('<View style={styles.priorityDateRow}>');
+  const end = shoppingSource.indexOf('          </View>\n          {dueDate ?', start);
+  return shoppingSource.slice(start, end);
+}
+
+test("shopping add fields give the service field more width than quantity", () => {
   const fieldRowStart = shoppingSource.indexOf("<View style={styles.sheetFieldRow}>");
   const fieldRowEnd = shoppingSource.indexOf("</View>", fieldRowStart);
   assert.ok(fieldRowStart >= 0 && fieldRowEnd > fieldRowStart);
@@ -36,24 +46,64 @@ test("keeps the persistent tab bar visible while the shopping sheet is open", ()
   assert.match(shoppingSource, /paddingBottom:\s*tabBarHeight\s*\+\s*spacing\.md/);
 });
 
+test("keeps the add-item sheet compact with one fixed snap position", () => {
+  assert.match(shoppingSource, /snapPoints=\{\["56%"\]\} enableDynamicSizing=\{false\}/);
+  assert.match(bottomSheetSource, /enableDynamicSizing\?:\s*boolean/);
+  assert.match(bottomSheetSource, /enableDynamicSizing = true/);
+  assert.match(bottomSheetSource, /enableDynamicSizing=\{enableDynamicSizing\}/);
+});
+
 test("uses a themed due-date action instead of the cyan secondary palette", () => {
-  const priorityStart = shoppingSource.indexOf('<View style={styles.priorityDateRow}>');
-  const priorityEnd = shoppingSource.indexOf('          </View>\n          {dueDate ?', priorityStart);
-  const section = shoppingSource.slice(priorityStart, priorityEnd);
+  const section = prioritySection();
   assert.match(section, /variant="quiet"/);
   assert.doesNotMatch(section, /variant="secondary"/);
 });
 
 test("priority controls are equal-sized color-coded icon-free buttons", () => {
-  const priorityStart = shoppingSource.indexOf('<View style={styles.priorityDateRow}>');
-  const priorityEnd = shoppingSource.indexOf('          </View>\n          {dueDate ?', priorityStart);
-  const section = shoppingSource.slice(priorityStart, priorityEnd);
+  const section = prioritySection();
   assert.doesNotMatch(section, /<KeywordChip/);
   assert.match(section, /styles\.priorityChip/);
   assert.match(section, /colors\.danger/);
   assert.match(section, /colors\.warning/);
   assert.match(section, /colors\.success/);
   assert.match(shoppingSource, /priorityChip:\s*\{[\s\S]*?width:\s*44[\s\S]*?height:\s*40/);
+});
+
+test("common shopping items do not remain on the translation-pending placeholder", () => {
+  for (const term of ["Flour", "Sugar", "Rice"]) {
+    assert.match(shoppingTranslationSource, new RegExp(`en: "${term}"`));
+  }
+  assert.doesNotMatch(shoppingSource, /Translation pending|الترجمة قيد التجهيز/);
+});
+
+test("card quantities normalize Arabic phrases to English numeric units", async () => {
+  const { stripTypeScriptTypes } = require("node:module");
+  const moduleUrl = `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(shoppingTextSource)).toString("base64")}`;
+  const { localizeShoppingQuantity } = await import(moduleUrl);
+  assert.equal(localizeShoppingQuantity("ثلاث أكياس", "en"), "3 bags");
+  assert.equal(localizeShoppingQuantity("كيلو ونص", "en"), "1.5 KG");
+});
+
+test("notification bell color does not depend on place linkage", () => {
+  const bellStart = shoppingSource.indexOf("styles.itemBellButton");
+  const bellEnd = shoppingSource.indexOf("</Pressable>", bellStart);
+  const bell = shoppingSource.slice(bellStart, bellEnd);
+  assert.doesNotMatch(bell, /item\.isLinked\s*\?/);
+  assert.match(bell, /BellRing size=\{18\} color=\{colors\.success\}/);
+});
+
+test("shopping screen refreshes saved-place links when it gains focus", () => {
+  assert.match(shoppingSource, /const refreshLinks = useShoppingListStore\(\(state\) => state\.refreshLinks\)/);
+  assert.match(shoppingSource, /void refreshLinks\(\)[\s\S]*?\.catch\(\(\) => undefined\)/);
+  assert.match(shoppingSource, /disabled=\{!linksReady \|\| !item\.isLinked\}/);
+});
+
+test("saved-place reconciliation fails closed when the database is unavailable", () => {
+  const databaseMatcher = /const hasLinkedPlaceInDatabase = async[\s\S]*?\n};/;
+  const databaseMatcherSection = shoppingStoreSource.match(databaseMatcher)?.[0] ?? "";
+  assert.ok(databaseMatcherSection);
+  assert.doesNotMatch(databaseMatcherSection, /return hasLinkedPlaceSync/);
+  assert.match(databaseMatcherSection, /return false/);
 });
 
 test("bundles the configured default notification sound in the Android native resources", () => {

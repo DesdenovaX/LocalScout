@@ -5,6 +5,7 @@ import { useTheme } from "../../theme";
 type AppBottomSheetProps = PropsWithChildren<{
   index?: number;
   snapPoints?: string[];
+  enableDynamicSizing?: boolean;
   enablePanDownToClose?: boolean;
   enableContentPanningGesture?: boolean;
   wrapContent?: boolean;
@@ -18,6 +19,7 @@ export function BottomSheet({
   children,
   index = -1,
   snapPoints = ["45%", "82%"],
+  enableDynamicSizing = true,
   enablePanDownToClose = true,
   enableContentPanningGesture = true,
   wrapContent = true,
@@ -43,6 +45,7 @@ export function BottomSheet({
       ref={ref}
       index={index}
       snapPoints={points}
+      enableDynamicSizing={enableDynamicSizing}
       enablePanDownToClose={enablePanDownToClose}
       enableContentPanningGesture={enableContentPanningGesture}
       activeOffsetY={activeOffsetY}

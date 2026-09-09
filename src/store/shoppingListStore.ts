@@ -62,9 +62,9 @@ const hasLinkedPlaceInDatabase = async (serviceName: string, linkedKeyword?: str
     const results = await searchPlacesInDatabase(query, { limit: 1 });
     return results.length > 0;
   } catch {
-    // Database unavailable: fall back to the bounded snapshot rather than
-    // blocking item creation.
-    return hasLinkedPlaceSync(serviceName, linkedKeyword);
+    // UI reconciliation must fail closed. A stale in-memory snapshot must not
+    // re-enable a saved-place action after the durable database is empty.
+    return false;
   }
 };
 

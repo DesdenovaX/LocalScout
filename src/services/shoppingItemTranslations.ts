@@ -40,6 +40,21 @@ const ITEM_GROUPS = [
     ar: "كابل كهرباء",
     aliases: ["electricity cable", "electrical cable", "cable", "wire", "wires", "كابل", "كابلات", "سلك", "أسلاك", "اسلاك"],
   },
+  {
+    en: "Flour",
+    ar: "دقيق",
+    aliases: ["flour", "دقيق"],
+  },
+  {
+    en: "Sugar",
+    ar: "سكر",
+    aliases: ["sugar", "سكر"],
+  },
+  {
+    en: "Rice",
+    ar: "أرز",
+    aliases: ["rice", "أرز", "ارز"],
+  },
 ] as const;
 
 const itemTranslations = readAppJsonSync<Record<string, TranslationPair>>(
