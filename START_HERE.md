@@ -156,14 +156,15 @@ Current backup behavior:
 - Local Backup creates a one-click backup file on device storage
 - Google Drive Backup signs in with Google and writes to Drive `appDataFolder`
 - Google Drive backup is treated as private cloud backup protected by Google sign-in
-- No user passphrase is required
+- Google Drive backup needs a **Web** OAuth client ID in `.env.local` (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) plus an Android client for the package and signing SHA-1; an Android client alone fails with DEVELOPER_ERROR (see GOOGLE_DRIVE_BACKUP_SETUP.md)
+- A passphrase is optional: without one the backup is encrypted with the device secure key, so it only restores on this device; with one it restores anywhere (see GOOGLE_DRIVE_BACKUP_SETUP.md)
 - Share Entries is separate from Backup; shared files merge imported entries into the current device data
 - Backup payload includes a serialized SQLite database snapshot with places, indexed terms, managed categories/tags, shopping lists/items, and durable JSON state
 - Backup payload may also include compressed photo/menu-photo data for portability
 
 Important limitation:
 
-- SQLite stores place metadata and photo URI lists. Portable backups embed compressed photos separately. Large backups with many places and many photos can become very large, even though there is no place-count cap.
+- SQLite stores place metadata and photo URI lists. Portable backups embed photos compressed to <=220 KB each, under a 4 MB total cap; photos past the cap are skipped and reported to the user rather than failing the backup.
 
 ### AI / OCR / Voice
 
