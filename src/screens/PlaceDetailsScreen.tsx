@@ -311,7 +311,7 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
                   ]}
                 >
                   <Phone size={20} color={colors.primary} />
-                  <Text style={{ color: colors.text, fontFamily: font.medium, fontSize: typography.size.sm, flex: 1 }}>
+                  <Text numberOfLines={1} style={{ color: colors.text, fontFamily: font.medium, fontSize: typography.size.sm, flex: 1 }}>
                     {displayNumber}
                   </Text>
                   <IconButton
@@ -670,6 +670,11 @@ const styles = StyleSheet.create({
   },
   phoneRowShell: {
     position: "relative",
+    // One phone number per line. Without an explicit width the shell (and the
+    // row it wraps) shrink to their content inside the wrapping action row:
+    // the number text collapses to nothing and the card stretches vertically
+    // around a single centred cluster of icons.
+    width: "100%",
   },
 
   categoryPill: {
