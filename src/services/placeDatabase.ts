@@ -671,6 +671,7 @@ export async function exportPlaceDatabaseSnapshot(maxBytes?: number) {
   await db.execAsync("PRAGMA wal_checkpoint(PASSIVE);").catch((error) => {
     console.error("[backup] wal checkpoint failed:", error);
   });
+  console.error("[backup] snapshot: checkpoint done");
   if (maxBytes !== undefined) {
     const declaredBytes = await readDeclaredDatabaseBytes(db).catch((error) => {
       console.error("[backup] database size probe failed:", error);
@@ -678,7 +679,12 @@ export async function exportPlaceDatabaseSnapshot(maxBytes?: number) {
     });
     if (declaredBytes !== undefined && declaredBytes > maxBytes) throw new Error("BACKUP_TOO_LARGE");
   }
-  const bytes = await db.serializeAsync("main");
+  console.error("[backup] snapshot: probing size");
+  const bytes = await db.serializeAsync("main").catch((error) => {
+    console.error("[backup] snapshot: serializeAsync failed:", error);
+    throw error;
+  });
+  console.error("[backup] snapshot: serialized", bytes.byteLength);
   if (maxBytes !== undefined && bytes.byteLength > maxBytes) throw new Error("BACKUP_TOO_LARGE");
   return bytes;
 }

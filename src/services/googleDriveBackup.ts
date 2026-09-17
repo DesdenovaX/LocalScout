@@ -111,7 +111,12 @@ async function getGoogleDriveAccessToken(interactive = true) {
 
   let scopes: string[] = [];
   const silentResponse = await withNativeTimeout(GoogleSignin.signInSilently(), "GOOGLE_SILENT_SIGN_IN_TIMEOUT", TOKEN_TIMEOUT_MS).catch(
-    () => undefined
+    (error) => {
+      // Expected on a first run (no cached session) — but the reason matters
+      // when a signed-in user still cannot reach Drive.
+      console.error("[backup] google silent sign-in unavailable:", error);
+      return undefined;
+    }
   );
   if (silentResponse?.type === "success") {
     scopes = silentResponse.data.scopes ?? [];
@@ -121,6 +126,7 @@ async function getGoogleDriveAccessToken(interactive = true) {
     }
     const signInResponse = await withNativeTimeout(GoogleSignin.signIn(), "GOOGLE_DRIVE_AUTH_SETUP_REQUIRED", SIGN_IN_TIMEOUT_MS).catch(
       (error) => {
+        console.error("[backup] google sign-in step failed:", error);
         throw normalizeGoogleAuthError(error);
       }
     );
@@ -138,6 +144,9 @@ async function getGoogleDriveAccessToken(interactive = true) {
       "GOOGLE_DRIVE_AUTH_SETUP_REQUIRED",
       SIGN_IN_TIMEOUT_MS
     ).catch((error) => {
+      // The Drive scope is what makes the backup possible; report exactly why
+      // the extra authorization was refused instead of a generic code.
+      console.error("[backup] google drive scope request failed:", error);
       throw normalizeGoogleAuthError(error);
     });
     if (!scopedResponse || scopedResponse.type !== "success") {
@@ -146,6 +155,7 @@ async function getGoogleDriveAccessToken(interactive = true) {
   }
 
   const tokens = await withNativeTimeout(GoogleSignin.getTokens(), "GOOGLE_DRIVE_TOKEN_TIMEOUT", TOKEN_TIMEOUT_MS).catch((error) => {
+    console.error("[backup] google token request failed:", error);
     throw normalizeGoogleAuthError(error);
   });
   if (!tokens.accessToken) {
@@ -261,6 +271,9 @@ function withTimeout<T>(promise: (signal: AbortSignal) => Promise<T>, code: stri
 function normalizeGoogleAuthError(error: unknown) {
   const message = getErrorMessage(error);
   const lowerMessage = message.toLowerCase();
+  // Preserve the native text: the mapped code alone cannot distinguish a
+  // developer-error (misconfigured OAuth client) from a timeout.
+  console.error("[backup] google auth error:", message);
 
   if (lowerMessage.includes("cancel")) {
     return new Error("GOOGLE_SIGN_IN_CANCELLED");
