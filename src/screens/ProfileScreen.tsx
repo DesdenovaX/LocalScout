@@ -713,72 +713,79 @@ export function ProfileScreen({ route }: Props) {
     });
 
   const renderHome = () => (
-    <ScrollView contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.lg }]}>
-      <Text style={{ color: colors.text, fontFamily: font.bold, fontSize: typography.size.xl }}>{t("profile.title")}</Text>
-      <SettingsSection title={t("settings.section.preferences")}>
-        <SettingsRow
-          color={colors.primaryGlass}
-          icon={<Palette size={24} color={colors.primary} />}
-          title={t("settings.appearance.title")}
-          subtitle={`${t(`profile.theme.${preference}`)} · ${i18n.language.toUpperCase()}`}
-          onPress={() => setPage("appearance")}
-        />
-        <SettingsRow
-          color={colors.accentSoft}
-          icon={<BrainCircuit size={24} color={colors.accent} />}
-          title={t("settings.ai.title")}
-          subtitle={t(`aiProvider.${provider}`)}
-          onPress={() => setPage("ai")}
-        />
-        <SettingsRow
-          color={colors.successSoft}
-          icon={<BellRing size={24} color={colors.success} />}
-          title={t("settings.notifications.title")}
-          subtitle={t("settings.notifications.subtitle", {
-            range: proximityRangeMeters,
-            sound: selectedProximitySoundName,
-          })}
-          onPress={() => setPage("notifications")}
-        />
-        <SettingsRow
-          color={colors.categoryGlass}
-          icon={<Tags size={24} color={colors.category} />}
-          title={t("settings.categories.title")}
-          subtitle={t("settings.categories.subtitle", { categories: knownCategories.length, tags: knownTags.length })}
-          onPress={() => setPage("categories")}
-          last
-        />
-      </SettingsSection>
-      <SettingsSection title={t("settings.section.data")}>
-        <SettingsRow
-          color={colors.warningSoft}
-          icon={<DatabaseBackup size={24} color={colors.warning} />}
-          title={t("backup.title")}
-          subtitle={t("backup.count", { count: placeCount })}
-          onPress={() => setPage("backup")}
-        />
-        <SettingsRow
-          color={colors.dangerSoft}
-          icon={<Eraser size={24} color={colors.danger} />}
-          title={t("reset.title")}
-          subtitle={t("reset.subtitle")}
-          onPress={() => setPage("reset")}
-          last
-        />
-      </SettingsSection>
-      {SHOW_FEATURE_REQUESTS ? (
-        <SettingsSection title={t("settings.section.support")}>
+    <>
+      <View style={[styles.detailHeader, { paddingHorizontal: spacing.md, paddingTop: spacing.md }]}>
+        <Text style={{ color: colors.text, fontFamily: font.bold, fontSize: typography.size.xl, flex: 1 }}>{t("profile.title")}</Text>
+      </View>
+      <ScrollView
+        style={styles.pageScroll}
+        contentContainerStyle={[styles.content, { padding: spacing.md, paddingTop: spacing.lg, gap: spacing.lg }]}
+      >
+        <SettingsSection title={t("settings.section.preferences")}>
           <SettingsRow
-            color={colors.warningSoft}
-            icon={<Lightbulb size={24} color={colors.warning} />}
-            title={t("featureRequests.title")}
-            subtitle={t("featureRequests.subtitle")}
-            onPress={() => setPage("featureRequests")}
+            color={colors.primaryGlass}
+            icon={<Palette size={24} color={colors.primary} />}
+            title={t("settings.appearance.title")}
+            subtitle={`${t(`profile.theme.${preference}`)} · ${i18n.language.toUpperCase()}`}
+            onPress={() => setPage("appearance")}
+          />
+          <SettingsRow
+            color={colors.accentSoft}
+            icon={<BrainCircuit size={24} color={colors.accent} />}
+            title={t("settings.ai.title")}
+            subtitle={t(`aiProvider.${provider}`)}
+            onPress={() => setPage("ai")}
+          />
+          <SettingsRow
+            color={colors.successSoft}
+            icon={<BellRing size={24} color={colors.success} />}
+            title={t("settings.notifications.title")}
+            subtitle={t("settings.notifications.subtitle", {
+              range: proximityRangeMeters,
+              sound: selectedProximitySoundName,
+            })}
+            onPress={() => setPage("notifications")}
+          />
+          <SettingsRow
+            color={colors.categoryGlass}
+            icon={<Tags size={24} color={colors.category} />}
+            title={t("settings.categories.title")}
+            subtitle={t("settings.categories.subtitle", { categories: knownCategories.length, tags: knownTags.length })}
+            onPress={() => setPage("categories")}
             last
           />
         </SettingsSection>
-      ) : null}
-    </ScrollView>
+        <SettingsSection title={t("settings.section.data")}>
+          <SettingsRow
+            color={colors.warningSoft}
+            icon={<DatabaseBackup size={24} color={colors.warning} />}
+            title={t("backup.title")}
+            subtitle={t("backup.count", { count: placeCount })}
+            onPress={() => setPage("backup")}
+          />
+          <SettingsRow
+            color={colors.dangerSoft}
+            icon={<Eraser size={24} color={colors.danger} />}
+            title={t("reset.title")}
+            subtitle={t("reset.subtitle")}
+            onPress={() => setPage("reset")}
+            last
+          />
+        </SettingsSection>
+        {SHOW_FEATURE_REQUESTS ? (
+          <SettingsSection title={t("settings.section.support")}>
+            <SettingsRow
+              color={colors.warningSoft}
+              icon={<Lightbulb size={24} color={colors.warning} />}
+              title={t("featureRequests.title")}
+              subtitle={t("featureRequests.subtitle")}
+              onPress={() => setPage("featureRequests")}
+              last
+            />
+          </SettingsSection>
+        ) : null}
+      </ScrollView>
+    </>
   );
 
   const renderAppearance = () => (
@@ -1537,50 +1544,64 @@ function SettingsDetail({
   const { t, i18n } = useTranslation();
   const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
 
-  const body = (
-    <>
-      <View style={[styles.detailHeader, { gap: spacing.sm }]}>
-        <IconButton
-          accessibilityLabel={t("common.back")}
-          icon={
-            i18n.language === "ar" ? <ChevronRight size={22} color={colors.primary} /> : <ChevronLeft size={22} color={colors.primary} />
-          }
-          onPress={onBack}
-          radius={radius.md}
-          size={44}
-        />
-        <Text style={{ color: colors.text, fontFamily: font.bold, fontSize: typography.size.xl, flex: 1 }}>{title}</Text>
-      </View>
-      {framed ? (
-        <View
-          style={[
-            styles.section,
-            !scrollable && styles.detailFixedSection,
-            {
-              backgroundColor: colors.surfaceGlass,
-              borderColor: colors.glassBorder,
-              borderRadius: radius.lg,
-              padding: spacing.md,
-              gap: spacing.md,
-              shadowColor: colors.shadow,
-            },
-            elevation.glass,
-            sectionStyle,
-          ]}
-        >
-          {children}
-        </View>
-      ) : (
-        children
-      )}
-    </>
+  // The page header stays put: it is rendered beside the scroll container, not
+  // inside it, so scrolling the settings content never hides the way back.
+  const header = (
+    <View style={[styles.detailHeader, { gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md }]}>
+      <IconButton
+        accessibilityLabel={t("common.back")}
+        icon={i18n.language === "ar" ? <ChevronRight size={22} color={colors.primary} /> : <ChevronLeft size={22} color={colors.primary} />}
+        onPress={onBack}
+        radius={radius.md}
+        size={44}
+      />
+      <Text style={{ color: colors.text, fontFamily: font.bold, fontSize: typography.size.xl, flex: 1 }}>{title}</Text>
+    </View>
+  );
+
+  const content = framed ? (
+    <View
+      style={[
+        styles.section,
+        !scrollable && styles.detailFixedSection,
+        {
+          backgroundColor: colors.surfaceGlass,
+          borderColor: colors.glassBorder,
+          borderRadius: radius.lg,
+          padding: spacing.md,
+          gap: spacing.md,
+          shadowColor: colors.shadow,
+        },
+        elevation.glass,
+        sectionStyle,
+      ]}
+    >
+      {children}
+    </View>
+  ) : (
+    children
   );
 
   if (!scrollable) {
-    return <View style={[styles.content, styles.detailContentFixed, { padding: spacing.md, gap: spacing.md }, contentStyle]}>{body}</View>;
+    return (
+      <View style={styles.screen}>
+        {header}
+        <View style={[styles.content, styles.detailContentFixed, { padding: spacing.md, gap: spacing.md }, contentStyle]}>{content}</View>
+      </View>
+    );
   }
 
-  return <ScrollView contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.md }, contentStyle]}>{body}</ScrollView>;
+  return (
+    <View style={styles.screen}>
+      {header}
+      <ScrollView
+        style={styles.pageScroll}
+        contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.md }, contentStyle]}
+      >
+        {content}
+      </ScrollView>
+    </View>
+  );
 }
 
 function TermManagerBlock({
@@ -2019,6 +2040,11 @@ function sameTranslationText(first: string, second: string) {
 
 const styles = StyleSheet.create({
   screen: {
+    flex: 1,
+  },
+  // The scroll region of a settings page: takes the space left under the
+  // pinned header instead of pushing it off screen.
+  pageScroll: {
     flex: 1,
   },
   content: {
