@@ -513,56 +513,41 @@ export function formatDictationPreview(transcript: string): DictationPreviewLine
     return { quantity: quantityOnly, name: quantityOnly ? "" : split.name, isNameOnly: !quantityOnly };
   });
 
-  // Pair a quantity-only segment with the nearest name-only segment
-  // (Arabic order: item then quantity; English: quantity then item).
+  // Pair each quantity with the name it owns. Both word orders resolve through
+  // the same "still unnamed quantity" slot: an item spoken quantity-first
+  // ("10 كيلو لحمه") and one spoken name-first ("لحمه 10 كيلو") end up with the
+  // same line. A bare name fills the unnamed quantity above it; once that
+  // quantity is named, extra words start their own items, so pause-separated
+  // dictation keeps every item on its own line instead of orphaning quantities.
   const lines: DictationPreviewLine[] = [];
-  for (let index = 0; index < parsed.length; index += 1) {
-    const entry = parsed[index];
+  const unnamedQuantityLine = () => {
+    const last = lines[lines.length - 1];
+    return last && last.quantity && !last.name ? last : undefined;
+  };
+  for (const entry of parsed) {
     if (entry.isNameOnly) {
-      lines.push({ quantity: undefined, name: entry.name });
-      continue;
-    }
-    if (entry.name) {
-      lines.push({ quantity: entry.quantity, name: entry.name });
-      continue;
-    }
-    // Quantity-only followed by name+quantity ("2.5 kg" + "Sugar 3 bags"):
-    // the first quantity owns the next segment's name; that segment's own
-    // quantity waits for the following name-only segment.
-    const follower = parsed[index + 1];
-    if (follower && !follower.isNameOnly && follower.name) {
-      lines.push({ quantity: entry.quantity, name: follower.name });
-      if (index + 2 < parsed.length && parsed[index + 2].isNameOnly) {
-        lines.push({ quantity: follower.quantity, name: parsed[index + 2].name });
-        index += 2;
+      const pending = unnamedQuantityLine();
+      if (pending) {
+        const nameTokens = entry.name.split(" ").filter(Boolean);
+        pending.name = nameTokens[0];
+        for (const extra of nameTokens.slice(1)) {
+          lines.push({ quantity: undefined, name: extra });
+        }
       } else {
-        lines.push({ quantity: follower.quantity, name: "" });
-        index += 1;
+        lines.push({ quantity: undefined, name: entry.name });
       }
       continue;
     }
-    // Quantity-only: the quantity belongs to the item the user names with
-    // it. When names accumulated before it (Arabic order), the walk already
-    // paired them; here, pair with the FOLLOWING name-only segment if one
-    // exists (English order / "ملح و 15 كيس دقيق"), else the previous line.
-    if (entry.name) {
-      lines.push({ quantity: entry.quantity, name: entry.name });
+    const pending = unnamedQuantityLine();
+    if (pending && entry.name) {
+      // The name sits before this quantity, but the earlier quantity is still
+      // unnamed, so it belongs to that one ("10 كيلو لحمه 20 كيلو بطاطس" is
+      // segmented as ["10 كيلو", "لحمه 20 كيلو", "بطاطس 10 كيلو"]).
+      pending.name = entry.name;
+      lines.push({ quantity: entry.quantity, name: "" });
       continue;
     }
-    const next = parsed[index + 1];
-    if (next?.isNameOnly) {
-      // Colloquial quantity-first speech ("ثلاث علبه صلصه"): the quantity
-      // pairs with the first name token only; later name tokens in the same
-      // segment start their own quantity-less items ("ملح").
-      const nameTokens = next.name.split(" ");
-      lines.push({ quantity: entry.quantity, name: nameTokens[0] });
-      if (nameTokens.length > 1) {
-        lines.push({ quantity: undefined, name: nameTokens.slice(1).join(" ") });
-      }
-      index += 1;
-      continue;
-    }
-    lines.push({ quantity: entry.quantity, name: "" });
+    lines.push({ quantity: entry.quantity, name: entry.name });
   }
   return lines.filter((line) => line.name.length > 0 || line.quantity);
 }

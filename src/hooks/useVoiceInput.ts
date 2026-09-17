@@ -17,6 +17,19 @@ let activeVoiceSessionId: string | undefined;
 let voiceSessionSequence = 0;
 const DEFAULT_ALTERNATE_LANGUAGES = ["ar-EG", "en-US"];
 
+/**
+ * True when `next` revises the same utterance as `previous`.
+ * Android recognizers restate the live utterance with more words as it is
+ * spoken ("10 كيلو" -> "10 كيلو لحمه"), so one text is always a prefix of the
+ * other. A new utterance starts over and shares no such prefix.
+ */
+export function isSameUtterance(previous: string, next: string): boolean {
+  const a = previous.trim();
+  const b = next.trim();
+  if (!a || !b) return true;
+  return b.startsWith(a) || a.startsWith(b);
+}
+
 export function useVoiceInput(
   onResult: (items: ExtractedShoppingItem[], transcript: string, isCurrent: () => boolean) => void | Promise<void>,
   options: VoiceInputOptions = {}
@@ -179,6 +192,17 @@ export function useVoiceInput(
     const text = event.results[0]?.transcript?.trim() ?? "";
     if (!text) return;
     clearSilenceTimer();
+    const previous = currentSegment.current;
+    // Some Android recognizers (Samsung's Soda service) never emit a final
+    // result: onResults() arrives with an empty array and isFinal is never set.
+    // Detect the utterance boundary from the text instead — a revision of the
+    // live utterance always builds on the previous text ("10 كيلو" ->
+    // "10 كيلو لحمه"), while a new utterance starts over ("10 كيلو لحمه" ->
+    // "20 كيلو بطاطس"). Promote the finished utterance so the next one cannot
+    // replace it.
+    if (previous && !isSameUtterance(previous, text)) {
+      accumulatedTranscript.current = mergeTranscript(accumulatedTranscript.current, previous);
+    }
     currentSegment.current = text;
     const combined = mergeTranscript(accumulatedTranscript.current, text);
     latestTranscript.current = combined;
@@ -188,8 +212,11 @@ export function useVoiceInput(
       // Preserve it before the next interim result replaces only the live segment.
       accumulatedTranscript.current = combined;
       currentSegment.current = "";
-      scheduleFinish(combined);
     }
+    // Re-arm the "stay quiet when you are done" deadline on every result: a
+    // recognizer that never finalizes would otherwise leave dictation with no
+    // pending finish, and stopping for the silence window would save nothing.
+    scheduleFinish(combined);
   });
 
   useSpeechRecognitionEvent("speechstart", () => {
@@ -197,18 +224,11 @@ export function useVoiceInput(
   });
   useSpeechRecognitionEvent("speechend", () => {
     if (!isActiveSession() || processing.current) return;
-    // Some Android recognizers (Samsung's Soda service) never emit a final
-    // result: onResults() arrives with an empty array and every utterance is
-    // only ever interim. onEndOfSpeech is the one signal that an utterance is
-    // complete — promote the live segment into the accumulator there, or a
-    // new utterance's partials would replace the whole transcript.
-    const segment = currentSegment.current.trim();
-    if (segment) {
-      accumulatedTranscript.current = mergeTranscript(accumulatedTranscript.current, segment);
-      currentSegment.current = "";
-      latestTranscript.current = accumulatedTranscript.current;
-      setTranscript(latestTranscript.current);
-    }
+    // Do NOT freeze the live segment here: on Samsung the recognizer reports
+    // end-of-speech BEFORE it transcribes the item name ("10 كيلو" then
+    // "10 كيلو لحمه"), so locking here orphans the quantity from its name.
+    // The segment is promoted in the result handler as soon as a genuinely
+    // new utterance starts.
     scheduleFinish(latestTranscript.current, endGraceMs);
   });
 
