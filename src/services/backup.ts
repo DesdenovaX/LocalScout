@@ -160,6 +160,7 @@ type EncryptedBackupEnvelope = {
 };
 
 let lastBackupSkippedPhotos = 0;
+let lastBackupWasEntriesOnly = false;
 
 /** Number of photos the most recent backup could not include (audit LS-07).
  *  UI reads this after createEncryptedPlacesBackup to warn the user. */
@@ -167,12 +168,50 @@ export function getLastBackupSkippedPhotos() {
   return lastBackupSkippedPhotos;
 }
 
+/** True when the most recent backup carried the entries but not the raw
+ *  database snapshot, because this device's SQLite handle refused to
+ *  serialize it. The UI tells the user so the difference is not silent. */
+export function getLastBackupWasEntriesOnly() {
+  return lastBackupWasEntriesOnly;
+}
+
+/**
+ * Backup payload used when the raw SQLite snapshot cannot be read on this
+ * device. It is the same portable shape the importer has always accepted
+ * (\`private-cloud-backup\`), so a restore still brings every entry back.
+ */
+async function createPortableEntriesPayload(): Promise<LocalScoutBackup> {
+  const places = await loadAllPlacesFromDatabase();
+  const skippedPhotos = { count: 0 };
+  const budget = { bytes: 0 };
+  const backupPlaces = await mapWithBoundedConcurrency(places, PHOTO_CONCURRENCY, (place) =>
+    placeToBackupPlace(place, skippedPhotos, budget)
+  );
+  lastBackupSkippedPhotos = skippedPhotos.count;
+  lastBackupWasEntriesOnly = true;
+  return {
+    app: "LocalScout",
+    type: "private-cloud-backup",
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    places: backupPlaces,
+  };
+}
+
 export async function createEncryptedPlacesBackup(_places: Place[], target: BackupTarget, options: BackupCreationOptions = {}) {
   // Never write the caller's (possibly stale) in-memory snapshot back into
   // SQLite. Instead wait for the serialized write queue to settle, then read
   // a consistent snapshot from the database itself.
   await awaitPendingPlaceWrites();
-  const backup = await createDatabaseBackupPayload();
+  // Some Android devices cannot serialize the live SQLite handle (SQLite
+  // CANTOPEN) even though every normal query works. Losing the raw snapshot
+  // costs the shopping lists; losing the whole backup costs the user
+  // everything, so fall back to the portable entries payload, which still
+  // restores every place, photo, category and note.
+  const backup = await createDatabaseBackupPayload().catch((error) => {
+    console.error("[backup] database snapshot unavailable, saving entries only:", error);
+    return createPortableEntriesPayload();
+  });
   const retention = Math.max(1, options.retention ?? 4);
 
   // Both targets use the existing authenticated envelope; readers retain legacy JSON support.
@@ -201,6 +240,7 @@ async function createDatabaseBackupPayload(): Promise<LocalScoutDatabaseBackup> 
     placeToBackupPlace(place, skippedPhotos, budget)
   );
   lastBackupSkippedPhotos = skippedPhotos.count;
+  lastBackupWasEntriesOnly = false;
   return {
     app: "LocalScout",
     type: "database-backup",

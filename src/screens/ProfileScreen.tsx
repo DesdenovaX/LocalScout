@@ -52,6 +52,7 @@ import {
   pickAndImportSharedPlacesFile,
   sharePlacesWithUsers,
   getLastBackupSkippedPhotos,
+  getLastBackupWasEntriesOnly,
 } from "../services/backup";
 import { reloadTermTranslationCache, saveTermTranslationPair, translateTermAndCache } from "../services/termTranslations";
 import { reloadShoppingItemTranslationCache } from "../services/shoppingItemTranslations";
@@ -549,7 +550,10 @@ export function ProfileScreen({ route }: Props) {
         await createEncryptedPlacesBackup(places, target, { passphrase: backupPassphrase.trim() || undefined });
         closeBackupModal();
         const skipped = getLastBackupSkippedPhotos();
-        const base = target === "googleDrive" ? t("backup.googleDriveBackupReady") : t("backup.localBackupReady");
+        let base = target === "googleDrive" ? t("backup.googleDriveBackupReady") : t("backup.localBackupReady");
+        if (getLastBackupWasEntriesOnly()) {
+          base = `${base} ${t("backup.entriesOnly")}`;
+        }
         return skipped > 0 ? `${base} ${t("backup.photosSkipped", { count: skipped })}` : base;
       }
 

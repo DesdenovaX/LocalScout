@@ -666,15 +666,36 @@ async function loadMapPlacesInBoundsFromDatabase(bounds: MapViewportBounds, limi
 export async function exportPlaceDatabaseSnapshot(maxBytes?: number) {
   await ensurePlaceDatabase();
   const db = await getPlaceDatabase();
-  await db.execAsync("PRAGMA wal_checkpoint(PASSIVE);");
+  // Checkpointing only shrinks the file; a handle that refuses it can still
+  // serialize, so a failure here must not cost the user their backup.
+  await db.execAsync("PRAGMA wal_checkpoint(PASSIVE);").catch((error) => {
+    console.error("[backup] wal checkpoint failed:", error);
+  });
   if (maxBytes !== undefined) {
-    const count = await db.getFirstAsync<{ page_count: number }>("PRAGMA page_count");
-    const size = await db.getFirstAsync<{ page_size: number }>("PRAGMA page_size");
-    if (!count || !size || count.page_count * size.page_size > maxBytes) throw new Error("BACKUP_TOO_LARGE");
+    const declaredBytes = await readDeclaredDatabaseBytes(db).catch((error) => {
+      console.error("[backup] database size probe failed:", error);
+      return undefined;
+    });
+    if (declaredBytes !== undefined && declaredBytes > maxBytes) throw new Error("BACKUP_TOO_LARGE");
   }
   const bytes = await db.serializeAsync("main");
   if (maxBytes !== undefined && bytes.byteLength > maxBytes) throw new Error("BACKUP_TOO_LARGE");
   return bytes;
+}
+
+/**
+ * Size the database from its page counters before serializing it.
+ * Returns undefined when the handle cannot answer (an unreadable probe is not
+ * proof of an oversized database — the exact post-serialization check still
+ * runs), instead of failing a backup the user asked for.
+ */
+async function readDeclaredDatabaseBytes(db: SQLite.SQLiteDatabase) {
+  const count = await db.getFirstAsync<{ page_count: number }>("PRAGMA page_count");
+  const size = await db.getFirstAsync<{ page_size: number }>("PRAGMA page_size");
+  if (!count?.page_count || !size?.page_size) {
+    return undefined;
+  }
+  return count.page_count * size.page_size;
 }
 
 export async function readPlacesFromDatabaseSnapshot(bytes: Uint8Array) {

@@ -294,6 +294,7 @@
   "backup.googleDriveNetworkError": "Google Drive could not be reached. Check your internet connection and try again.",
   "backup.imported": "Imported {{count}} places.",
   "backup.importCanceled": "Import canceled.",
+  "backup.entriesOnly": "This backup carries your entries; the database snapshot could not be read on this device.",
   "backup.error": "Backup action failed. Check the file and try again.",
   "backup.count": "{{count}} saved places on this device.",
   "backup.security": "Local Backup stays in this app's device storage. Google Drive uses your Google account and Local Scout's private Drive folder. Backup and share photos are compressed, and shared entry files exclude private notes and ratings.",
