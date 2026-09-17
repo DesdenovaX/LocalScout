@@ -680,13 +680,35 @@ export async function exportPlaceDatabaseSnapshot(maxBytes?: number) {
     if (declaredBytes !== undefined && declaredBytes > maxBytes) throw new Error("BACKUP_TOO_LARGE");
   }
   console.error("[backup] snapshot: probing size");
-  const bytes = await db.serializeAsync("main").catch((error) => {
-    console.error("[backup] snapshot: serializeAsync failed:", error);
-    throw error;
-  });
-  console.error("[backup] snapshot: serialized", bytes.byteLength);
-  if (maxBytes !== undefined && bytes.byteLength > maxBytes) throw new Error("BACKUP_TOO_LARGE");
-  return bytes;
+  // A WAL-mode image carries the WAL flag in its header (file-format byte 18),
+  // so a copy deserialized from it still believes a -wal sidecar exists and
+  // every statement against it fails with SQLITE_CANTOPEN. That is why the
+  // snapshot could be written but never read back, and why restoring one would
+  // fail the same way. Serializing under the rollback journal produces a
+  // self-contained image the read-back and the restore path can both open.
+  const journal = await db.getFirstAsync<{ journal_mode: string }>("PRAGMA journal_mode").catch(() => undefined);
+  const restoringWal = (journal?.journal_mode ?? "").toLowerCase() === "wal";
+  if (restoringWal) {
+    await db.execAsync("PRAGMA journal_mode = DELETE;").catch((error) => {
+      console.error("[backup] could not leave WAL for the snapshot:", error);
+    });
+  }
+  try {
+    const bytes = await db.serializeAsync("main").catch((error) => {
+      console.error("[backup] snapshot: serializeAsync failed:", error);
+      throw error;
+    });
+    console.error("[backup] snapshot: serialized", bytes.byteLength);
+    if (maxBytes !== undefined && bytes.byteLength > maxBytes) throw new Error("BACKUP_TOO_LARGE");
+    return bytes;
+  } finally {
+    // The app keeps running in WAL either way.
+    if (restoringWal) {
+      await db.execAsync("PRAGMA journal_mode = WAL;").catch((error) => {
+        console.error("[backup] could not restore WAL after the snapshot:", error);
+      });
+    }
+  }
 }
 
 /**
