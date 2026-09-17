@@ -5,6 +5,7 @@ import {
   MAX_BACKUP_PAYLOAD_BYTES,
   MAX_DATABASE_BACKUP_BYTES,
   MAX_AGGREGATE_PHOTO_BYTES,
+  reservePhotoBytes,
   assertTextBudget,
 } from "./backupLimits";
 import * as DocumentPicker from "expo-document-picker";
@@ -305,9 +306,9 @@ async function placeToBackupPlace(place: Place, skippedPhotos?: { count: number 
 
   for (const uri of place.photos.slice(0, 5)) {
     const backupPhoto = await uriToBackupPhoto(uri);
-    if (backupPhoto) {
-      budget.bytes += Math.floor(backupPhoto.base64.length / 4) * 3;
-      if (budget.bytes > MAX_AGGREGATE_PHOTO_BYTES) throw new Error("BACKUP_TOO_LARGE");
+    // A photo that no longer fits the aggregate budget is skipped and counted;
+    // failing here would throw away every place in the backup.
+    if (backupPhoto && reservePhotoBytes(budget, backupPhoto.base64)) {
       photos.push(backupPhoto);
     } else if (skippedPhotos) {
       skippedPhotos.count += 1;
@@ -316,9 +317,7 @@ async function placeToBackupPlace(place: Place, skippedPhotos?: { count: number 
 
   for (const uri of (place.menuPhotos ?? []).slice(0, 5)) {
     const backupPhoto = await uriToBackupPhoto(uri);
-    if (backupPhoto) {
-      budget.bytes += Math.floor(backupPhoto.base64.length / 4) * 3;
-      if (budget.bytes > MAX_AGGREGATE_PHOTO_BYTES) throw new Error("BACKUP_TOO_LARGE");
+    if (backupPhoto && reservePhotoBytes(budget, backupPhoto.base64)) {
       menuPhotos.push(backupPhoto);
     } else if (skippedPhotos) {
       skippedPhotos.count += 1;

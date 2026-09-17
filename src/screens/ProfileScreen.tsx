@@ -477,6 +477,10 @@ export function ProfileScreen({ route }: Props) {
       setBackupStatusTone("success");
       setBackupStatus(status);
     } catch (error) {
+      // The status line is a friendly mapping of the failure; keep the raw
+      // cause in the device log so a failed backup can be diagnosed instead of
+      // surfacing only "check the file and try again".
+      console.error("[backup] action failed:", error);
       setBackupStatusTone("error");
       setBackupStatus(getBackupErrorMessage(error));
     } finally {
