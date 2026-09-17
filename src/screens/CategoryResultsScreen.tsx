@@ -39,6 +39,36 @@ export function CategoryResultsScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.md, backgroundColor: colors.background },
+        ]}
+      >
+        <View style={[styles.titleRow, { gap: spacing.sm }]}>
+          <IconButton
+            accessibilityLabel={t("common.back")}
+            icon={isArabic ? <ArrowRight size={22} /> : <ArrowLeft size={22} />}
+            onPress={() => navigation.goBack()}
+            size={46}
+            radius={23}
+          />
+          <View style={styles.titleText}>
+            <Text numberOfLines={1} style={{ color: colors.text, fontFamily: font.bold, fontSize: typography.size.xl, textAlign }}>
+              {title}
+            </Text>
+            <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm, textAlign }}>
+              {t("categoryResults.count", { count: results.length })}
+            </Text>
+          </View>
+        </View>
+        <Button
+          title={t("categoryResults.showOnMap")}
+          onPress={() => navigation.navigate("SearchResults", { keyword, mode: "category", type, placeIds, returnTo: "Directory" })}
+          icon={<Map size={18} color={colors.primary} />}
+          style={styles.mapButton}
+        />
+      </View>
       <FlatList
         data={results}
         keyExtractor={(place) => place.id}
@@ -51,33 +81,6 @@ export function CategoryResultsScreen({ route, navigation }: Props) {
         maxToRenderPerBatch={6}
         windowSize={7}
         contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.md }]}
-        ListHeaderComponent={
-          <View style={[styles.header, { gap: spacing.md }]}>
-            <View style={[styles.titleRow, { gap: spacing.sm }]}>
-              <IconButton
-                accessibilityLabel={t("common.back")}
-                icon={isArabic ? <ArrowRight size={22} /> : <ArrowLeft size={22} />}
-                onPress={() => navigation.goBack()}
-                size={46}
-                radius={23}
-              />
-              <View style={styles.titleText}>
-                <Text numberOfLines={1} style={{ color: colors.text, fontFamily: font.bold, fontSize: typography.size.xl, textAlign }}>
-                  {title}
-                </Text>
-                <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm, textAlign }}>
-                  {t("categoryResults.count", { count: results.length })}
-                </Text>
-              </View>
-            </View>
-            <Button
-              title={t("categoryResults.showOnMap")}
-              onPress={() => navigation.navigate("SearchResults", { keyword, mode: "category", type, placeIds, returnTo: "Directory" })}
-              icon={<Map size={18} color={colors.primary} />}
-              style={styles.mapButton}
-            />
-          </View>
-        }
         ListEmptyComponent={
           <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.md, textAlign }}>
             {t("categoryResults.empty")}

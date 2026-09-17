@@ -1130,6 +1130,68 @@ export function AddPlaceScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={[styles.premiumHeader, { paddingHorizontal: spacing.md, paddingTop: spacing.sm, backgroundColor: colors.background }]}>
+        <View style={[styles.headerMainRow, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
+          <View style={[styles.headerCopy, { alignItems: isRtl ? "flex-end" : "flex-start" }]}>
+            <Text
+              style={{
+                color: colors.text,
+                fontFamily: font.bold,
+                fontSize: typography.size.lg,
+                textAlign: isRtl ? "right" : "left",
+              }}
+            >
+              {screenTitle}
+            </Text>
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontFamily: font.regular,
+                fontSize: typography.size.xs,
+                lineHeight: 18,
+                textAlign: isRtl ? "right" : "left",
+              }}
+            >
+              {screenSubtitle}
+            </Text>
+          </View>
+          <View style={[styles.headerTools, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
+            <View
+              accessible
+              accessibilityLabel={`${t("add.location")}: ${location ? "complete" : "incomplete"}. ${t("add.placeName")}: ${placeName.trim() ? "complete" : "incomplete"}. ${t("categories.title")}: ${categories.length ? "complete" : "incomplete"}.`}
+              style={[
+                styles.statusIndicator,
+                {
+                  backgroundColor: colors.surfaceGlassStrong,
+                  borderColor: colors.borderStrong,
+                  borderRadius: radius.md,
+                },
+              ]}
+            >
+              <View style={[styles.statusIconCell, { backgroundColor: location ? colors.success : colors.backgroundTint }]}>
+                <MapPin size={17} color={location ? "#FFFFFF" : colors.textMuted} />
+              </View>
+              <View style={[styles.statusDivider, { backgroundColor: colors.borderStrong }]} />
+              <View style={[styles.statusIconCell, { backgroundColor: placeName.trim() ? colors.success : colors.backgroundTint }]}>
+                <Type size={17} color={placeName.trim() ? "#FFFFFF" : colors.textMuted} />
+              </View>
+              <View style={[styles.statusDivider, { backgroundColor: colors.borderStrong }]} />
+              <View style={[styles.statusIconCell, { backgroundColor: categories.length ? colors.success : colors.backgroundTint }]}>
+                <Tags size={17} color={categories.length ? "#FFFFFF" : colors.textMuted} />
+              </View>
+            </View>
+            <IconButton
+              accessibilityLabel={t("common.cancel")}
+              hitSlop={8}
+              onPress={cancel}
+              icon={<X size={18} />}
+              tone="ghost"
+              size={36}
+              radius={18}
+            />
+          </View>
+        </View>
+      </View>
       <ScrollView
         ref={formScrollRef}
         contentContainerStyle={[styles.form, { paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.sm }]}
@@ -1137,68 +1199,6 @@ export function AddPlaceScreen({ route, navigation }: Props) {
         scrollEnabled={formScrollEnabled}
         keyboardShouldPersistTaps="always"
       >
-        <View style={styles.premiumHeader}>
-          <View style={[styles.headerMainRow, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
-            <View style={[styles.headerCopy, { alignItems: isRtl ? "flex-end" : "flex-start" }]}>
-              <Text
-                style={{
-                  color: colors.text,
-                  fontFamily: font.bold,
-                  fontSize: typography.size.lg,
-                  textAlign: isRtl ? "right" : "left",
-                }}
-              >
-                {screenTitle}
-              </Text>
-              <Text
-                style={{
-                  color: colors.textMuted,
-                  fontFamily: font.regular,
-                  fontSize: typography.size.xs,
-                  lineHeight: 18,
-                  textAlign: isRtl ? "right" : "left",
-                }}
-              >
-                {screenSubtitle}
-              </Text>
-            </View>
-            <View style={[styles.headerTools, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
-              <View
-                accessible
-                accessibilityLabel={`${t("add.location")}: ${location ? "complete" : "incomplete"}. ${t("add.placeName")}: ${placeName.trim() ? "complete" : "incomplete"}. ${t("categories.title")}: ${categories.length ? "complete" : "incomplete"}.`}
-                style={[
-                  styles.statusIndicator,
-                  {
-                    backgroundColor: colors.surfaceGlassStrong,
-                    borderColor: colors.borderStrong,
-                    borderRadius: radius.md,
-                  },
-                ]}
-              >
-                <View style={[styles.statusIconCell, { backgroundColor: location ? colors.success : colors.backgroundTint }]}>
-                  <MapPin size={17} color={location ? "#FFFFFF" : colors.textMuted} />
-                </View>
-                <View style={[styles.statusDivider, { backgroundColor: colors.borderStrong }]} />
-                <View style={[styles.statusIconCell, { backgroundColor: placeName.trim() ? colors.success : colors.backgroundTint }]}>
-                  <Type size={17} color={placeName.trim() ? "#FFFFFF" : colors.textMuted} />
-                </View>
-                <View style={[styles.statusDivider, { backgroundColor: colors.borderStrong }]} />
-                <View style={[styles.statusIconCell, { backgroundColor: categories.length ? colors.success : colors.backgroundTint }]}>
-                  <Tags size={17} color={categories.length ? "#FFFFFF" : colors.textMuted} />
-                </View>
-              </View>
-              <IconButton
-                accessibilityLabel={t("common.cancel")}
-                hitSlop={8}
-                onPress={cancel}
-                icon={<X size={18} />}
-                tone="ghost"
-                size={36}
-                radius={18}
-              />
-            </View>
-          </View>
-        </View>
         <View
           style={[
             styles.sectionCard,

@@ -182,7 +182,7 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.md }]}>
+      <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md, backgroundColor: colors.background }}>
         <View style={[styles.detailTopBar, { width: contentWidth, gap: spacing.md }]}>
           <IconButton
             accessibilityLabel={t("common.back")}
@@ -207,6 +207,8 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
             tone="ghost"
           />
         </View>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { padding: spacing.md, gap: spacing.md }]}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
