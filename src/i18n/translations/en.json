@@ -109,6 +109,8 @@
   "add.noPhoto": "No photos yet.",
   "add.deletePhoto": "Delete photo",
   "add.missingPhoto": "Add at least one photo before saving.",
+  "add.missingCategory": "Add at least one category before saving.",
+  "add.categoryRequired": "Category is required",
   "add.missingLocation": "Choose a location on the mini-map or tap locate me before saving.",
   "shopping.title": "My Lists",
   "shopping.empty": "Add a service you want to remember while walking around.",

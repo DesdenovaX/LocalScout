@@ -57,6 +57,11 @@ test("place save guard rejects same-render reentry while location is pending", a
     saveInFlight: { current: false },
     photos: ["photo"],
     location: { latitude: 1, longitude: 2 },
+    // The place form now requires a category, so the fixture supplies one and
+    // the real gate (the save must still reach the enrichment step).
+    categories: ["restaurant"],
+    keywordInput: "",
+    getMissingPlaceField: evaluate(fs.readFileSync("src/services/placeForm.ts", "utf8"), {}).getMissingPlaceField,
     draftGeneration: { current: 0 },
     getDataGeneration: () => 0,
     isDataGenerationCurrent: () => false,
@@ -74,4 +79,33 @@ test("place save guard rejects same-render reentry while location is pending", a
   assert.equal(requests, 1);
   location.resolve({});
   await first;
+});
+
+test("place save is refused while the category is missing", async () => {
+  const statuses = [];
+  let requests = 0;
+  const save = saveHandler("src/screens/AddPlaceScreen.tsx", {
+    Keyboard: { dismiss() {} },
+    saving: false,
+    saveInFlight: { current: false },
+    photos: ["photo"],
+    location: { latitude: 1, longitude: 2 },
+    categories: [],
+    keywordInput: "",
+    getMissingPlaceField: evaluate(fs.readFileSync("src/services/placeForm.ts", "utf8"), {}).getMissingPlaceField,
+    draftGeneration: { current: 0 },
+    getDataGeneration: () => 0,
+    isDataGenerationCurrent: () => true,
+    setSaving: () => {},
+    setFormStatus: (status) => statuses.push(status),
+    withSaveTimeout: (p) => p,
+    enrichLocationCountry: () => {
+      requests++;
+      return {};
+    },
+    t: (k) => k,
+  });
+  await save();
+  assert.equal(statuses.pop(), "add.missingCategory");
+  assert.equal(requests, 0, "an incomplete form must not start the save");
 });

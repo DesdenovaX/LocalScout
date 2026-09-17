@@ -112,6 +112,8 @@
   "add.noPhoto": "لا توجد صور بعد.",
   "add.deletePhoto": "حذف الصورة",
   "add.missingPhoto": "ضيف صورة واحدة على الأقل قبل الحفظ.",
+  "add.missingCategory": "ضيف تصنيف واحد على الأقل قبل الحفظ.",
+  "add.categoryRequired": "التصنيف مطلوب",
   "add.missingLocation": "حدد المكان على الخريطة الصغيرة أو اضغط حدد موقعي قبل الحفظ.",
   "shopping.title": "قوايمي",
   "shopping.empty": "ضيف خدمة عايز تفتكرها وإنت ماشي.",

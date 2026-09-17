@@ -27,6 +27,7 @@ import { KeywordChip } from "../components/ui/KeywordChip";
 import { LocalScoutMap } from "../components/map/MapView";
 import { useCamera } from "../hooks/useCamera";
 import { getCanonicalCategory, getCategoryDisplayLabel } from "../services/categoryLabels";
+import { getMissingPlaceField } from "../services/placeForm";
 import { enrichLocationCountry, getCurrentLocation } from "../services/location";
 import { translateTermAndCache } from "../services/termTranslations";
 import { getFuzzySuggestions } from "../services/fuzzyMatch";
@@ -900,12 +901,21 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     if (saving || saveInFlight.current) {
       return;
     }
-    if (photos.length === 0) {
-      setFormStatus(t("add.missingPhoto"));
+    // A place is filed by its category: the Directory, search and the
+    // proximity alerts all key off it, so require one before saving. A term
+    // still sitting in the input counts, matching what the save would store.
+    const missingField = getMissingPlaceField({
+      photoCount: photos.length,
+      hasLocation: Boolean(location),
+      categoryCount: categories.length + (keywordInput.trim() ? 1 : 0),
+    });
+    if (missingField) {
+      setFormStatus(t(missingField));
       return;
     }
     if (!location) {
-      setFormStatus(t("add.missingLocation"));
+      // Unreachable through the gate above; keeps the narrowing the draft
+      // value needs (a boolean check does not narrow the state itself).
       return;
     }
     saveInFlight.current = true;
@@ -1395,6 +1405,15 @@ export function AddPlaceScreen({ route, navigation }: Props) {
             <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md, flex: 1 }}>
               {t("categories.title")}
             </Text>
+            {categories.length === 0 ? (
+              <Text
+                accessibilityLabel={t("add.categoryRequired")}
+                testID="categoryRequiredMarker"
+                style={{ color: colors.danger, fontFamily: font.semiBold, fontSize: typography.size.md }}
+              >
+                *
+              </Text>
+            ) : null}
             {categories.length + keywords.length > 0 ? (
               <Text style={{ color: colors.textMuted, fontFamily: font.medium, fontSize: typography.size.xs }}>
                 {categories.length + keywords.length}
