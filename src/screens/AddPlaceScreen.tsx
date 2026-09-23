@@ -15,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
-import { Check, FileText, ImagePlus, LocateFixed, MapPin, Phone, Plus, Save, Tags, Trash2, Type, X } from "lucide-react-native";
+import { Check, FileText, ImagePlus, LocateFixed, MapPin, Phone, Plus, Save, Tags, Trash2, Type, X, Zap, ZapOff } from "lucide-react-native";
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -49,6 +49,7 @@ type PhotoTarget = "place" | "menu";
 const CAMERA_ZOOM_MAX = 0.5;
 const CAMERA_ZOOM_PINCH_FACTOR = 0.45;
 const CAMERA_ZOOM_PRESETS = [0, 0.2, 0.35, 0.5];
+type CameraFlash = "off" | "auto" | "on";
 type ReturnTabName = NonNullable<NonNullable<TabsParamList["AddPlace"]>["returnTo"]>;
 type CameraShot = {
   uri: string;
@@ -128,6 +129,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   const [menuPhotos, setMenuPhotos] = useState<string[]>([]);
   const [photoSourceTarget, setPhotoSourceTarget] = useState<PhotoTarget | undefined>(undefined);
   const [cameraZoom, setCameraZoom] = useState(0);
+  const [cameraFlash, setCameraFlash] = useState<CameraFlash>("auto");
   const [cameraTarget, setCameraTarget] = useState<PhotoTarget>("place");
   const [, setAiNamedPlace] = useState(false);
   const cameraZoomRef = useRef(0);
@@ -522,9 +524,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       if (draftGeneration.current !== generation) {
         return;
       }
-      const hasExtractedDetails = Boolean(
-        details.placeName || details.phoneNumbers?.length || details.categories?.length || details.keywords?.length
-      );
+      const hasExtractedIdentity = Boolean(details.placeName || details.phoneNumbers?.length);
       const extractedName = details.placeName;
 
       if (extractedName) {
@@ -547,7 +547,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
         const suggested = mergeTerms([], details.keywords ?? [], false, canonicalTermPool);
         setPhotoSuggestedKeywords((current) => mergeSuggestionTerms(current, suggested, keywords, canonicalTermPool));
       }
-      setPhotoInfoStatus(hasExtractedDetails ? t("add.photoExtracted") : "");
+      setPhotoInfoStatus(hasExtractedIdentity ? t("add.photoExtracted") : t("add.photoExtractFailed"));
     } catch {
       if (draftGeneration.current === generation) {
         setPhotoInfoStatus(t("add.photoExtractFailed"));
@@ -669,6 +669,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       return;
     }
     const { target } = photoReview;
+    const ocrUri = photoReview.crop ? photoReview.uri : photoReview.originalUri;
     const nextQueuedShot = pendingPhotoReviews[0];
     if (getPhotoCount(target, photos, menuPhotos) >= 5) {
       setPhotoReview(undefined);
@@ -689,13 +690,11 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     }
     let storedUri: string | undefined;
     try {
-      const isCroppedReview = Boolean(photoReview.crop);
-      const shouldPreserveTextDetail = target === "menu" || isCroppedReview;
       storedUri = await compressAndStorePhoto(photoReview.originalUri, photoReview.crop, {
         owner: photoOwner.current,
-        maxWidth: shouldPreserveTextDetail ? 2400 : 2000,
-        quality: shouldPreserveTextDetail ? 0.94 : 0.9,
-        maxBytes: shouldPreserveTextDetail ? 2600 * 1024 : 1600 * 1024,
+        maxWidth: 2400,
+        quality: 0.94,
+        maxBytes: 3000 * 1024,
       });
     } catch {
       setFormStatus(t("backup.error"));
@@ -734,7 +733,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
         }
       });
     if (target === "place") {
-      void readPhotoDetails(storedUri);
+      void readPhotoDetails(ocrUri);
     }
     if (nextQueuedShot) {
       void openPhotoReview(nextQueuedShot.uri, nextQueuedShot.target, nextQueuedShot.id);
@@ -993,9 +992,26 @@ export function AddPlaceScreen({ route, navigation }: Props) {
             size={44}
             radius={22}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(`add.flash.${cameraFlash}`)}
+            onPress={() => setCameraFlash((current) => (current === "auto" ? "on" : current === "on" ? "off" : "auto"))}
+            style={styles.cameraFlashButton}
+          >
+            {cameraFlash === "off" ? <ZapOff size={20} color="#FFFFFF" /> : <Zap size={20} color="#FFFFFF" />}
+            <Text style={styles.cameraFlashLabel}>{t(`add.flash.${cameraFlash}`)}</Text>
+          </Pressable>
         </SafeAreaView>
         <View style={styles.cameraViewport}>
-          <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} animateShutter={false} facing="back" mute zoom={cameraZoom} />
+          <CameraView
+            ref={cameraRef}
+            style={StyleSheet.absoluteFill}
+            animateShutter={false}
+            facing="back"
+            flash={cameraFlash}
+            mute
+            zoom={cameraZoom}
+          />
           <GestureDetector gesture={pinchGesture}>
             <View collapsable={false} style={styles.cameraTouchLayer} />
           </GestureDetector>
@@ -2249,9 +2265,25 @@ const styles = StyleSheet.create({
   },
   cameraTopBar: {
     minHeight: 62,
-    alignItems: "flex-end",
-    justifyContent: "flex-end",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     backgroundColor: "#000000",
+  },
+  cameraFlashButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "#777777",
+  },
+  cameraFlashLabel: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
   },
 
   cameraViewport: {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+  <cloud-backup disableIfNoEncryptionCapabilities="true">
+    <include domain="file" path="SQLite/"/>
+    <include domain="file" path="places/"/>
+    <include domain="file" path="mmkv/"/>
+  </cloud-backup>
+  <device-transfer>
+    <include domain="file" path="SQLite/"/>
+    <include domain="file" path="places/"/>
+    <include domain="file" path="mmkv/"/>
+  </device-transfer>
+</data-extraction-rules>

@@ -1,5 +1,5 @@
 import { memo, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, BackHandler, Modal, Pressable, ScrollView, SectionList, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Animated, BackHandler, Modal, Pressable, ScrollView, SectionList, StyleSheet, Switch, Text, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
@@ -144,6 +144,7 @@ export function ProfileScreen({ route }: Props) {
   const [backupPassphrase, setBackupPassphrase] = useState("");
   const [backupStatus, setBackupStatus] = useState("");
   const [backupStatusTone, setBackupStatusTone] = useState<"info" | "success" | "error">("info");
+  const [backupToastOpacity] = useState(() => new Animated.Value(0));
   const [backupMode, setBackupMode] = useState<BackupMode | undefined>();
   const [resetBusy, setResetBusy] = useState<ResetAction | undefined>();
   const [resetStatus, setResetStatus] = useState("");
@@ -151,6 +152,26 @@ export function ProfileScreen({ route }: Props) {
   const [featureStatus, setFeatureStatus] = useState("");
   const [featureModalOpen, setFeatureModalOpen] = useState(false);
   const [, setTranslationRefresh] = useState(0);
+  const showBackupToast = page === "backup" && backupMode === undefined && Boolean(backupStatus);
+
+  useEffect(() => {
+    if (!showBackupToast) {
+      backupToastOpacity.stopAnimation();
+      backupToastOpacity.setValue(0);
+      return;
+    }
+
+    backupToastOpacity.setValue(1);
+    const timeout = setTimeout(() => {
+      Animated.timing(backupToastOpacity, { toValue: 0, duration: 450, useNativeDriver: true }).start(({ finished }) => {
+        if (finished) setBackupStatus("");
+      });
+    }, 2000);
+    return () => {
+      clearTimeout(timeout);
+      backupToastOpacity.stopAnimation();
+    };
+  }, [backupToastOpacity, showBackupToast, backupStatus]);
   const knownCategories = useMemo(() => uniqueTerms([...categories, ...places.flatMap((place) => place.categories)]), [categories, places]);
   const knownTags = useMemo(() => uniqueTerms([...managedTags, ...places.flatMap((place) => place.keywords)]), [managedTags, places]);
   const selectedProximitySoundName =
@@ -503,6 +524,9 @@ export function ProfileScreen({ route }: Props) {
 
   const getBackupErrorMessage = (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("BACKUP_PASSPHRASE_TOO_SHORT")) {
+      return t("backup.passphraseTooShort");
+    }
     if (message.includes("GOOGLE_SIGN_IN_CANCELLED")) {
       return t("backup.googleDriveSignInCanceled");
     }
@@ -608,7 +632,7 @@ export function ProfileScreen({ route }: Props) {
 
     void runBackupAction(
       async () => {
-        await createEncryptedPlacesBackup(places, target, { interactive: true, retention: 4 });
+        await createEncryptedPlacesBackup(places, target, { interactive: true, retention: 4, kind: "automatic" });
         const skippedPhotos = getLastBackupSkippedPhotos();
         if (skippedPhotos > 0) {
           void skippedPhotos; // surfaced on next manual backup status; auto flow keeps terse success
@@ -1004,11 +1028,6 @@ export function ProfileScreen({ route }: Props) {
 
   const renderBackup = () => (
     <SettingsDetail title={t("backup.title")} onBack={goHome}>
-      <Text
-        style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm, lineHeight: typography.lineHeight.sm }}
-      >
-        {t("backup.body")}
-      </Text>
       <View
         style={[
           styles.autoBackupCard,
@@ -1022,11 +1041,6 @@ export function ProfileScreen({ route }: Props) {
         ]}
       >
         <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md }}>{t("backup.autoTitle")}</Text>
-        <Text
-          style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm, lineHeight: typography.lineHeight.sm }}
-        >
-          {t("backup.autoBody")}
-        </Text>
         <View style={[styles.autoBackupRow, { gap: spacing.sm }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontFamily: font.medium, fontSize: typography.size.sm }}>{t("backup.autoLocal")}</Text>
@@ -1070,41 +1084,50 @@ export function ProfileScreen({ route }: Props) {
         </View>
         <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs }}>{t("backup.autoRetention")}</Text>
       </View>
-      <Button
-        title={t("backup.backup")}
-        onPress={() => openBackupModal("backup")}
-        disabled={placeCount === 0 || backupBusy}
-        loading={backupBusy}
-        variant="secondary"
-        icon={<Download size={18} color={colors.secondary} />}
-      />
-      <Button
-        title={t("backup.restore")}
-        onPress={() => openBackupModal("restore")}
-        disabled={backupBusy}
-        variant="ghost"
-        icon={<Upload size={18} color={colors.primary} />}
-      />
-      <Button
-        title={t("backup.shareEntries")}
-        onPress={shareEntries}
-        disabled={backupBusy || placeCount === 0}
-        variant="ghost"
-        icon={<MessageSquarePlus size={18} color={colors.primary} />}
-      />
-      <Button
-        title={t("backup.importShared")}
-        onPress={importSharedEntries}
-        disabled={backupBusy}
-        variant="ghost"
-        icon={<Upload size={18} color={colors.primary} />}
-      />
+      <View style={[styles.backupActionRow, { gap: spacing.sm }]}>
+        <Button
+          title={t("backup.backup")}
+          onPress={() => openBackupModal("backup")}
+          disabled={placeCount === 0 || backupBusy}
+          loading={backupBusy}
+          variant="secondary"
+          icon={<Download size={18} color={colors.secondary} />}
+          wrapText
+          style={{ flex: 1, minWidth: 0, minHeight: 64, paddingHorizontal: spacing.sm }}
+        />
+        <Button
+          title={t("backup.restore")}
+          onPress={() => openBackupModal("restore")}
+          disabled={backupBusy}
+          variant="ghost"
+          icon={<Upload size={18} color={colors.primary} />}
+          wrapText
+          style={{ flex: 1, minWidth: 0, minHeight: 64, paddingHorizontal: spacing.sm }}
+        />
+      </View>
+      <View style={[styles.backupActionRow, { gap: spacing.sm }]}>
+        <Button
+          title={t("backup.shareEntries")}
+          onPress={shareEntries}
+          disabled={backupBusy || placeCount === 0}
+          variant="ghost"
+          icon={<MessageSquarePlus size={18} color={colors.primary} />}
+          wrapText
+          style={{ flex: 1, minWidth: 0, minHeight: 64, paddingHorizontal: spacing.sm }}
+        />
+        <Button
+          title={t("backup.importShared")}
+          onPress={importSharedEntries}
+          disabled={backupBusy}
+          variant="ghost"
+          icon={<Upload size={18} color={colors.primary} />}
+          wrapText
+          style={{ flex: 1, minWidth: 0, minHeight: 64, paddingHorizontal: spacing.sm }}
+        />
+      </View>
       <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm }}>
         {t("backup.count", { count: placeCount })}
       </Text>
-      {backupStatus ? (
-        <Text style={{ color: getBackupStatusColor(), fontFamily: font.medium, fontSize: typography.size.sm }}>{backupStatus}</Text>
-      ) : null}
       <View
         style={[
           styles.backupFormat,
@@ -1259,6 +1282,25 @@ export function ProfileScreen({ route }: Props) {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       {renderPage()}
+      {showBackupToast ? (
+        <Animated.View
+          accessibilityLiveRegion="polite"
+          pointerEvents="none"
+          style={[
+            styles.backupToast,
+            {
+              opacity: backupToastOpacity,
+              backgroundColor: colors.surfaceGlassStrong,
+              borderColor: colors.glassBorder,
+              borderRadius: radius.md,
+              padding: spacing.md,
+              marginHorizontal: spacing.md,
+            },
+          ]}
+        >
+          <Text style={{ color: getBackupStatusColor(), fontFamily: font.medium, fontSize: typography.size.sm }}>{backupStatus}</Text>
+        </Animated.View>
+      ) : null}
       <Modal visible={backupMode !== undefined} transparent animationType="fade" onRequestClose={closeBackupModal}>
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
           <View
@@ -2213,11 +2255,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  backupActionRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
   backupFormat: {
     borderRadius: 18,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
+  },
+  backupToast: {
+    position: "absolute",
+    bottom: 20,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    borderWidth: 1,
+    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
   },
   flexText: {
     flex: 1,

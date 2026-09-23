@@ -100,6 +100,7 @@ async function runDueAutomaticBackupsInternal(places: Place[]) {
       await createEncryptedPlacesBackup(places, target, {
         interactive: false,
         retention: settings.retention,
+        kind: "automatic",
       });
       status = {
         ...status,

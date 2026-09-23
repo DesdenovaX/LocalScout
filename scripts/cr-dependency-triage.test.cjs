@@ -9,8 +9,9 @@ test("CR-26: image-size override applied and remaining advisories documented", (
   // The high-severity image-size advisory (GHSA-w3rx-r6r6-pgpr, image
   // parser DoS — build-time asset processing path only, via RN
   // community-cli-plugin/metro; NOT the app's runtime photo import) is
-  // remediated by forcing >=2.0.2 everywhere.
-  assert.equal(pkg.overrides?.["image-size"], "^2.0.2", "image-size override must be ^2.0.2");
+  // remediated by forcing the fixed 2.0.4 release everywhere, inside the
+  // Expo SDK 57 patch range.
+  assert.equal(pkg.overrides?.["image-size"], "^2.0.4", "image-size override must be ^2.0.4");
 
   // No vulnerable 1.x copy may be installed anywhere in the lockfile.
   const lock = fs.readFileSync(path.join(root, "package-lock.json"), "utf8");
@@ -20,9 +21,13 @@ test("CR-26: image-size override applied and remaining advisories documented", (
     "no locked image-size 1.x copies may remain"
   );
 
-  // The remaining advisories are the Expo-pinned react-navigation chain
-  // (decode-uri-component/query-string, moderate percent-encoding DoS) with
-  // NO upstream fix available (audit reports fixAvailable:false) — accepted
-  // as unreachable: no external navigation-link input exists in the app.
-  // Revisit when Expo SDK 57 dependencies publish patched versions.
+  // The react-navigation chain advisory (decode-uri-component/query-string,
+  // moderate percent-encoding DoS) is closed by the patched release bump:
+  // the package is no longer anywhere in the lockfile, so no local patch or
+  // override is needed. The app has no external navigation-link input.
+  assert.doesNotMatch(lock, /"decode-uri-component"/, "the vulnerable decoder must not be reinstalled");
+
+  // patch-package existed only for the two removed patches.
+  assert.equal(pkg.devDependencies?.["patch-package"], undefined);
+  assert.equal(pkg.scripts?.postinstall, undefined);
 });

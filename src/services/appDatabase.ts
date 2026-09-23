@@ -3,7 +3,7 @@ import * as SQLite from "expo-sqlite";
 import { ShoppingItem, ShoppingList } from "../types/shoppingItem";
 import { LOCAL_SCOUT_DATABASE_NAME } from "./databaseConfig";
 import { getTermCompactIdentityKey } from "./termFormatting";
-import { writePlace, writePlaceTerms } from "./placeDatabase";
+import { ensurePlaceDatabase, writePlace, writePlaceTerms } from "./placeDatabase";
 import type { Place } from "../types/place";
 
 export const APP_DATA_SCHEMA_SQL = `
@@ -358,7 +358,7 @@ export async function readDurableAppDataFromDatabaseSnapshot(
 ): Promise<DurableAppDataSnapshot & { validSnapshot: boolean }> {
   // The snapshot handle is a temporary native resource: it must be closed on
   // every path (CR-09), including validation failures (CR-02).
-  const snapshotDb = await SQLite.deserializeDatabaseAsync(bytes);
+  const snapshotDb = await SQLite.deserializeDatabaseAsync(bytes, { finalizeUnusedStatementsBeforeClosing: false });
   try {
     // An incompatible or corrupt snapshot is NOT the same as a valid empty
     // one: distinguish them so restore can reject garbage instead of
@@ -468,7 +468,7 @@ export async function restorePlacesTransaction(snapshot: DurableAppDataSnapshot,
   // CR-01: one exclusive transaction replaces shopping/terms/app_json AND
   // the places tables, so restore can never leave durable data from
   // generation B and places from generation A (or the reverse).
-  await ensureAppDatabaseAsync();
+  await ensurePlaceDatabase();
   const db = await getAppDatabaseAsync();
   const now = new Date().toISOString();
   await db.withExclusiveTransactionAsync(async (txn) => {
@@ -639,7 +639,10 @@ export async function clearDurableAppDataInDatabase(includePlaces = false) {
 
 function getAppDatabaseSync() {
   if (!sharedDb) {
-    sharedDb = SQLite.openDatabaseSync(LOCAL_SCOUT_DATABASE_NAME);
+    // FTS5 can leave internal statements on the connection. Expo SQLite's
+    // close-time sweep may finalize them twice; all app queries finalize their
+    // own statements, so skip that native sweep for this and child transactions.
+    sharedDb = SQLite.openDatabaseSync(LOCAL_SCOUT_DATABASE_NAME, { finalizeUnusedStatementsBeforeClosing: false });
   }
   return sharedDb;
 }

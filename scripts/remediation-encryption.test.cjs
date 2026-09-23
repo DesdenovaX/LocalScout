@@ -19,6 +19,8 @@ test("backup encryption round trips with a passphrase on another device and auth
       "deriveBackupKey",
       "safeHexToBytes",
       "clampNumber",
+      "MIN_BACKUP_PASSPHRASE_LENGTH",
+      "assertBackupPassphraseStrength",
       "encryptBackupPayload",
       "decryptBackupPayload",
     ],
@@ -33,6 +35,8 @@ test("backup encryption round trips with a passphrase on another device and auth
     }
   );
   const payload = { app: "LocalScout", version: 2, exportedAt: "2026-09-08", places: [] };
+  // A passphrase below the minimum is refused before any encryption work.
+  await assert.rejects(api.encryptBackupPayload(payload, "short"), /BACKUP_PASSPHRASE_TOO_SHORT/);
   const portable = await api.encryptBackupPayload(payload, "a test-only recovery phrase");
   deviceKey = "different-device";
   assert.equal(JSON.stringify(await api.decryptBackupPayload(portable, "a test-only recovery phrase")), JSON.stringify(payload));

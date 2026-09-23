@@ -21,6 +21,7 @@ import { Share } from "react-native";
 import { v4 as uuid } from "uuid";
 import { Place } from "../types/place";
 import { downloadPrivateGoogleDriveBackup, uploadPrivateGoogleDriveBackup } from "./googleDriveBackup";
+import { BACKUP_EXTENSION, BACKUP_FILE_PREFIX, BackupKind, backupsToPrune, makeBackupFileName } from "./backupFilePolicy";
 import { sanitizeCountryCode } from "./location";
 
 import {
@@ -85,8 +86,6 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SHARED_PLACES_MIME_TYPE = "application/json";
 const LOCAL_BACKUP_DIR = "backups/";
-const LOCAL_BACKUP_PREFIX = "localscout-backup-";
-const LOCAL_BACKUP_EXTENSION = ".localscoutbackup";
 const SHARED_PLACES_EXTENSION = ".localscoutshare";
 const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -97,6 +96,7 @@ export type BackupTarget = "local" | "googleDrive";
 export type BackupCreationOptions = {
   interactive?: boolean;
   retention?: number;
+  kind?: BackupKind;
   /** Optional recovery passphrase for either target. Never persisted. Without it, recovery requires this device key. */
   passphrase?: string;
 };
@@ -199,6 +199,7 @@ async function createPortableEntriesPayload(): Promise<LocalScoutBackup> {
 }
 
 export async function createEncryptedPlacesBackup(_places: Place[], target: BackupTarget, options: BackupCreationOptions = {}) {
+  assertBackupPassphraseStrength(options.passphrase);
   // Never write the caller's (possibly stale) in-memory snapshot back into
   // SQLite. Instead wait for the serialized write queue to settle, then read
   // a consistent snapshot from the database itself.
@@ -212,17 +213,18 @@ export async function createEncryptedPlacesBackup(_places: Place[], target: Back
     console.error("[backup] database snapshot unavailable, saving entries only:", error);
     return createPortableEntriesPayload();
   });
-  const retention = Math.max(1, options.retention ?? 4);
+  const kind = options.kind ?? "manual";
+  const retention = Math.max(1, options.retention ?? (kind === "automatic" ? 4 : 1));
 
   // Both targets use the existing authenticated envelope; readers retain legacy JSON support.
   const envelope = await encryptBackupPayload(backup, options.passphrase);
   const encryptedBackup = JSON.stringify(envelope);
   assertBackupSize(encryptedBackup);
   if (target === "googleDrive") {
-    await uploadPrivateGoogleDriveBackup(encryptedBackup, { interactive: options.interactive ?? true, retention });
+    await uploadPrivateGoogleDriveBackup(encryptedBackup, { interactive: options.interactive ?? true, retention, kind });
     return "";
   }
-  return writeLocalBackupFile(encryptedBackup, retention);
+  return writeLocalBackupFile(encryptedBackup, retention, kind);
 }
 
 async function createDatabaseBackupPayload(): Promise<LocalScoutDatabaseBackup> {
@@ -292,7 +294,7 @@ export async function sharePlacesWithUsers(places: Place[]) {
   };
   const sharedFile = JSON.stringify(sharedPlaces, null, 2);
   assertBackupSize(sharedFile);
-  const uri = await writeTextFile(`${LOCAL_BACKUP_PREFIX}shared-${safeTimestamp()}${SHARED_PLACES_EXTENSION}`, sharedFile);
+  const uri = await writeTextFile(`${BACKUP_FILE_PREFIX}shared-${safeTimestamp()}${SHARED_PLACES_EXTENSION}`, sharedFile);
   await shareFile(uri, SHARED_PLACES_MIME_TYPE, "Share Local Scout entries");
   return uri;
 }
@@ -550,20 +552,20 @@ async function writeTextFile(filename: string, text: string) {
   return file.uri;
 }
 
-async function writeLocalBackupFile(text: string, retention: number) {
+async function writeLocalBackupFile(text: string, retention: number, kind: BackupKind) {
   const directory = await ensureLocalBackupDirectory();
-  const file = new File(directory, `${LOCAL_BACKUP_PREFIX}${safeTimestamp()}${LOCAL_BACKUP_EXTENSION}`);
+  const file = new File(directory, makeBackupFileName(safeTimestamp(), kind));
   file.write(text, { encoding: EncodingType.UTF8 });
-  pruneLocalBackupFiles(directory, retention);
+  pruneLocalBackupFiles(directory, kind, retention);
   return file.uri;
 }
 
-function pruneLocalBackupFiles(directory: Directory, retention: number) {
+function pruneLocalBackupFiles(directory: Directory, kind: BackupKind, retention: number) {
   const files = readDirectoryFiles(directory)
-    .filter((name) => name.startsWith(LOCAL_BACKUP_PREFIX) && name.endsWith(LOCAL_BACKUP_EXTENSION))
+    .filter((name) => name.startsWith(BACKUP_FILE_PREFIX) && name.endsWith(BACKUP_EXTENSION))
     .sort()
     .reverse();
-  for (const name of files.slice(retention)) {
+  for (const name of backupsToPrune(files, kind, retention)) {
     try {
       new File(directory, name).delete();
     } catch {
@@ -576,7 +578,7 @@ async function readLatestLocalBackupFile() {
   const directory = await ensureLocalBackupDirectory();
   const files = readDirectoryFiles(directory);
   const latest = files
-    .filter((file) => file.startsWith(LOCAL_BACKUP_PREFIX) && file.endsWith(LOCAL_BACKUP_EXTENSION))
+    .filter((file) => file.startsWith(BACKUP_FILE_PREFIX) && file.endsWith(BACKUP_EXTENSION))
     .sort()
     .reverse()[0];
   if (!latest) {
@@ -648,6 +650,13 @@ async function shareFile(uri: string, mimeType: string, dialogTitle: string) {
 
 const PASSPHRASE_BACKUP_KDF_NAME = "PBKDF2-HMAC-SHA256-PASSPHRASE";
 const PASSPHRASE_KDF_ITERATIONS = 210_000;
+const MIN_BACKUP_PASSPHRASE_LENGTH = 12;
+
+function assertBackupPassphraseStrength(passphrase?: string) {
+  if (passphrase && passphrase.trim().length < MIN_BACKUP_PASSPHRASE_LENGTH) {
+    throw new Error("BACKUP_PASSPHRASE_TOO_SHORT");
+  }
+}
 
 async function encryptBackupPayload(
   backup: LocalScoutBackup | LocalScoutDatabaseBackup,
@@ -658,6 +667,7 @@ async function encryptBackupPayload(
   const salt = randomBytes(16);
   const nonce = randomBytes(24);
   const usePassphrase = Boolean(passphrase && passphrase.length > 0);
+  assertBackupPassphraseStrength(passphrase);
   // Passphrase-encrypted backups derive their key from the user secret so
   // they can be restored on any device (audit LS-01/LS-09). Device-key
   // backups require the original device key, for either storage target.

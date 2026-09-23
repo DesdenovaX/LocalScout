@@ -62,6 +62,14 @@ function inferRingtoneName(uri: string) {
   if (!lastSegment) {
     return "Custom ringtone";
   }
-  const decoded = decodeURIComponent(lastSegment).replace(/[_-]+/g, " ").trim();
-  return decoded || "Custom ringtone";
+  // decodeURIComponent throws on malformed escapes, and a ringtone label is
+  // never worth an exception: fall back to the raw segment, which still
+  // names the picked sound.
+  let decoded = lastSegment;
+  try {
+    decoded = decodeURIComponent(lastSegment);
+  } catch {
+    // Malformed percent-encoding: keep the raw segment.
+  }
+  return decoded.replace(/[_-]+/g, " ").trim() || "Custom ringtone";
 }

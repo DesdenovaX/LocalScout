@@ -6,16 +6,13 @@ const { execFileSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-const patchPath = path.join(root, "patches/image-size+2.0.2.patch");
-
-test("image-size advisory is scoped to a local patch, without an Expo/RN upgrade", () => {
-  assert.equal(packageJson.overrides["image-size"], "^2.0.2");
-  assert.ok(fs.existsSync(patchPath));
-  assert.equal(packageJson.dependencies.expo, "~57.0.21");
+test("image-size advisory is resolved by a fixed version within Expo SDK 57", () => {
+  assert.equal(packageJson.overrides["image-size"], "^2.0.4");
+  assert.equal(packageJson.dependencies.expo, "~57.0.24");
   assert.equal(packageJson.dependencies["react-native"], "0.86.3");
 });
 
-test("patched image-size malformed container inputs terminate in a bounded subprocess", () => {
+test("image-size malformed container inputs terminate in a bounded subprocess", () => {
   const script = `
     const { ICNS } = require('image-size/types/icns');
     const { HEIF } = require('image-size/types/heif');

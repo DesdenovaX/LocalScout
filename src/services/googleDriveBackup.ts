@@ -1,13 +1,11 @@
 import { fetch } from "expo/fetch";
 import { MAX_BACKUP_BYTES, readBoundedResponse } from "./backupLimits";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
+import { BACKUP_FILE_PREFIX, LEGACY_BACKUP_FILE_NAME, BackupKind, backupsToPrune, makeBackupFileName } from "./backupFilePolicy";
 
 const DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3";
-const BACKUP_FILE_PREFIX = "localscout-backup-";
-const LEGACY_BACKUP_FILE_NAME = "localscout-backup.localscoutbackup";
-const BACKUP_EXTENSION = ".localscoutbackup";
 const BACKUP_MIME_TYPE = "application/json";
 const SIGN_IN_TIMEOUT_MS = 30000;
 const TOKEN_TIMEOUT_MS = 15000;
@@ -28,10 +26,11 @@ function configureGoogleSignIn() {
   configured = true;
 }
 
-export async function uploadPrivateGoogleDriveBackup(contents: string, options: { interactive?: boolean; retention?: number } = {}) {
+export async function uploadPrivateGoogleDriveBackup(contents: string, options: { interactive?: boolean; retention?: number; kind?: BackupKind } = {}) {
   const accessToken = await getGoogleDriveAccessToken(options.interactive ?? true);
   const boundary = `localscout-${Date.now().toString(36)}`;
-  const backupName = `${BACKUP_FILE_PREFIX}${safeDriveTimestamp()}${BACKUP_EXTENSION}`;
+  const kind = options.kind ?? "manual";
+  const backupName = makeBackupFileName(safeDriveTimestamp(), kind);
   const metadata = {
     name: backupName,
     mimeType: BACKUP_MIME_TYPE,
@@ -71,7 +70,7 @@ export async function uploadPrivateGoogleDriveBackup(contents: string, options: 
     "GOOGLE_DRIVE_UPLOAD_TIMEOUT",
     DRIVE_TIMEOUT_MS
   );
-  await pruneGoogleDriveBackups(accessToken, Math.max(1, options.retention ?? 4));
+  await pruneGoogleDriveBackups(accessToken, kind, Math.max(1, options.retention ?? 4));
 }
 
 export async function downloadPrivateGoogleDriveBackup() {
@@ -191,9 +190,10 @@ async function listBackupFiles(accessToken: string) {
   return parsed.files ?? [];
 }
 
-async function pruneGoogleDriveBackups(accessToken: string, retention: number) {
+async function pruneGoogleDriveBackups(accessToken: string, kind: BackupKind, retention: number) {
   const files = await listBackupFiles(accessToken);
-  for (const file of files.slice(retention)) {
+  const namesToPrune = backupsToPrune(files.map((file) => file.name ?? ""), kind, retention);
+  for (const file of files.filter((entry) => namesToPrune.includes(entry.name ?? ""))) {
     const fileId = file.id;
     if (!fileId) continue;
     await withTimeout(

@@ -16,6 +16,7 @@ type ButtonProps = {
   style?: ViewStyle;
   compact?: boolean;
   iconOnly?: boolean;
+  wrapText?: boolean;
 };
 
 /**
@@ -24,7 +25,7 @@ type ButtonProps = {
  * The Pressable is the single face: one gradient, one border, one soft shadow,
  * and compressed press physics. Never add an inner rim, shelf, or socket.
  */
-export function Button({ title, onPress, variant = "primary", icon, loading, disabled, style, compact, iconOnly }: ButtonProps) {
+export function Button({ title, onPress, variant = "primary", icon, loading, disabled, style, compact, iconOnly, wrapText }: ButtonProps) {
   const { mode, typography, spacing, radius, elevation3d } = useTheme();
   const { i18n } = useTranslation();
   const font = i18n.language === "ar" ? typography.fonts.ar.semiBold : typography.fonts.en.semiBold;
@@ -67,13 +68,13 @@ export function Button({ title, onPress, variant = "primary", icon, loading, dis
         end={{ x: 0.82, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={[styles.content, { gap: compact ? spacing.xs : spacing.sm }]}>
+      <View style={[styles.content, wrapText && styles.wrappingContent, { gap: compact ? spacing.xs : spacing.sm }]}>
         {loading ? <ActivityIndicator color={textColor} /> : iconNode}
         {!iconOnly ? (
           <Text
             maxFontSizeMultiplier={1}
-            numberOfLines={compact ? 1 : 2}
-            style={[styles.text, { color: textColor, fontFamily: font, fontSize: compact ? typography.size.xs : typography.size.sm }]}
+            numberOfLines={wrapText ? undefined : compact ? 1 : 2}
+            style={[styles.text, wrapText && styles.wrappingText, { color: textColor, fontFamily: font, fontSize: compact ? typography.size.xs : typography.size.sm }]}
           >
             {title}
           </Text>
@@ -160,7 +161,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     zIndex: 1,
   },
+  wrappingContent: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "column",
+  },
   text: {
     textAlign: "center",
+  },
+  wrappingText: {
+    flexShrink: 1,
   },
 });

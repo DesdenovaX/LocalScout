@@ -197,6 +197,28 @@ export async function ensurePlaceDatabase() {
             PRIMARY KEY (place_id, type, compact_term),
             FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE CASCADE
           );
+          CREATE TABLE IF NOT EXISTS place_photos (
+            place_id TEXT NOT NULL,
+            uri TEXT NOT NULL,
+            PRIMARY KEY (place_id, uri),
+            FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE CASCADE
+          );
+          CREATE INDEX IF NOT EXISTS idx_place_photos_uri ON place_photos (uri);
+          CREATE VIRTUAL TABLE IF NOT EXISTS place_search_fts USING fts5(
+            search_text, display_name, content='places', content_rowid='rowid', tokenize='trigram'
+          );
+          CREATE TRIGGER IF NOT EXISTS place_search_insert AFTER INSERT ON places BEGIN
+            INSERT INTO place_search_fts(rowid, search_text, display_name) VALUES (new.rowid, new.search_text, new.display_name);
+          END;
+          CREATE TRIGGER IF NOT EXISTS place_search_delete AFTER DELETE ON places BEGIN
+            INSERT INTO place_search_fts(place_search_fts, rowid, search_text, display_name)
+              VALUES ('delete', old.rowid, old.search_text, old.display_name);
+          END;
+          CREATE TRIGGER IF NOT EXISTS place_search_update AFTER UPDATE OF search_text, display_name ON places BEGIN
+            INSERT INTO place_search_fts(place_search_fts, rowid, search_text, display_name)
+              VALUES ('delete', old.rowid, old.search_text, old.display_name);
+            INSERT INTO place_search_fts(rowid, search_text, display_name) VALUES (new.rowid, new.search_text, new.display_name);
+          END;
           CREATE INDEX IF NOT EXISTS idx_place_terms_type_compact ON place_terms (type, compact_term);
           CREATE INDEX IF NOT EXISTS idx_place_terms_type_term ON place_terms (type, term COLLATE NOCASE);
           CREATE INDEX IF NOT EXISTS idx_place_terms_place_id ON place_terms (place_id);
@@ -209,8 +231,10 @@ export async function ensurePlaceDatabase() {
           CREATE INDEX IF NOT EXISTS idx_places_lat_lng ON places (latitude, longitude);
           CREATE INDEX IF NOT EXISTS idx_places_search_text ON places (search_text);
         `);
+        await initializePlaceSearchIndex(db);
         await backfillPlacePayloads(db);
         await rebuildMissingPlaceTerms(db);
+        await backfillPlacePhotoReferences(db);
         await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", ["schema_version", SCHEMA_VERSION]);
       })
       .catch((error) => {
@@ -441,29 +465,32 @@ export async function cleanupUnreferencedPlacePhotos() {
 export async function deletePlaceFromDatabase(id: string) {
   await ensurePlaceDatabase();
   const db = await getPlaceDatabase();
-  // CR-29: capture the row's photo URIs before deleting it, then remove the
-  // files no other saved place still references.
-  const row = await db.getFirstAsync<PlaceRow>(`SELECT ${selectPlaceColumns()} FROM places WHERE id = ?`, [id]);
-  await db.runAsync("DELETE FROM places WHERE id = ?", [id]);
-  if (row) {
-    const place = rowToPlace(row);
-    const remainingRows = await db.getAllAsync<{ photos_json: string | null; menu_photos_json: string | null }>(
-      "SELECT photos_json, menu_photos_json FROM places"
+  const unreferenced: string[] = [];
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const row = await txn.getFirstAsync<{ photos_json: string | null; menu_photos_json: string | null }>(
+      "SELECT photos_json, menu_photos_json FROM places WHERE id = ?", [id]
     );
-    const stillReferenced = new Set<string>();
-    for (const remaining of remainingRows) {
-      const photos = safeParseStringArray(remaining.photos_json);
-      const menuPhotos = safeParseStringArray(remaining.menu_photos_json);
-      for (const uri of [...photos, ...menuPhotos]) {
-        stillReferenced.add(uri);
-      }
+    if (!row) return;
+    await txn.runAsync("DELETE FROM places WHERE id = ?", [id]);
+    for (const uri of new Set([...safeParseStringArray(row.photos_json), ...safeParseStringArray(row.menu_photos_json)])) {
+      const reference = await txn.getFirstAsync<{ present: number }>("SELECT 1 AS present FROM place_photos WHERE uri = ? LIMIT 1", [uri]);
+      if (!reference) unreferenced.push(uri);
     }
-    for (const uri of [...place.photos, ...(place.menuPhotos ?? [])]) {
-      if (!stillReferenced.has(uri)) {
-        deletePhotoFileIfUnreferenced(uri);
-      }
-    }
+  });
+  for (const uri of unreferenced) deletePhotoFileIfUnreferenced(uri);
+}
+
+function placeSearchPredicate(query: string, alias = "") {
+  const prefix = alias ? `${alias}.` : "";
+  // FTS5's trigram index can accelerate a LIKE containing three literal
+  // characters. Keep the original predicate for short and wildcard queries.
+  if (!/[^%_]{3}/u.test(query)) {
+    return `(${prefix}search_text LIKE ? OR ${prefix}display_name LIKE ?)`;
   }
+  return `(${prefix}rowid IN (
+    SELECT rowid FROM place_search_fts WHERE search_text LIKE ?
+    UNION SELECT rowid FROM place_search_fts WHERE display_name LIKE ?
+  ))`;
 }
 
 export async function searchPlacesInDatabase(keyword: string, options: SearchOptions = {}) {
@@ -476,7 +503,7 @@ export async function searchPlacesInDatabase(keyword: string, options: SearchOpt
   const rows = await db.getAllAsync<PlaceRow>(
     `SELECT ${selectPlaceColumns()}
      FROM places
-     WHERE search_text LIKE ? OR display_name LIKE ?
+     WHERE ${placeSearchPredicate(query)}
      ORDER BY updated_at DESC
      LIMIT ? OFFSET ?`,
     [`%${query}%`, `%${query}%`, safeLimit(options.limit), Math.max(0, options.offset ?? 0)]
@@ -511,7 +538,7 @@ export async function queryDirectoryPlacesFromDatabase(options: QueryDirectoryPl
   const params: (string | number)[] = [];
   const query = options.query?.trim().toLocaleLowerCase();
   if (query) {
-    where.push("(p.search_text LIKE ? OR p.display_name LIKE ?)");
+    where.push(placeSearchPredicate(query, "p"));
     params.push(`%${query}%`, `%${query}%`);
   }
   if (options.category) {
@@ -631,7 +658,7 @@ async function searchMapPlacesInDatabase(keyword: string, options: SearchOptions
   const rows = await db.getAllAsync<MapPlaceRow>(
     `SELECT ${MAP_PLACE_COLUMNS}
      FROM places
-     WHERE search_text LIKE ? OR display_name LIKE ?
+     WHERE ${placeSearchPredicate(query)}
      ORDER BY updated_at DESC
      LIMIT ? OFFSET ?`,
     [`%${query}%`, `%${query}%`, safeLimit(options.limit, 600), Math.max(0, options.offset ?? 0)]
@@ -724,7 +751,7 @@ async function readDeclaredDatabaseBytes(db: SQLite.SQLiteDatabase) {
 }
 
 export async function readPlacesFromDatabaseSnapshot(bytes: Uint8Array) {
-  const snapshotDb = await SQLite.deserializeDatabaseAsync(bytes);
+  const snapshotDb = await SQLite.deserializeDatabaseAsync(bytes, { finalizeUnusedStatementsBeforeClosing: false });
   try {
     const rows = await snapshotDb.getAllAsync<PlaceRow>(
       `SELECT ${selectPlaceColumns()}
@@ -859,16 +886,49 @@ async function rebuildMissingPlaceTerms(db: SQLite.SQLiteDatabase) {
   await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [PLACE_TERMS_REPAIR_META_KEY, "1"]);
 }
 
+async function backfillPlacePhotoReferences(db: SQLite.SQLiteDatabase) {
+  const key = "place_photo_references_v1";
+  const complete = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = ?", [key]);
+  if (complete?.value === "1") return;
+  let afterId = "";
+  while (true) {
+    const rows = await db.getAllAsync<{ id: string; photos_json: string | null; menu_photos_json: string | null }>(
+      "SELECT id, photos_json, menu_photos_json FROM places WHERE id > ? ORDER BY id LIMIT 500", [afterId]
+    );
+    if (!rows.length) break;
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      for (const row of rows) {
+        for (const uri of new Set([...safeParseStringArray(row.photos_json), ...safeParseStringArray(row.menu_photos_json)])) {
+          await txn.runAsync("INSERT OR IGNORE INTO place_photos (place_id, uri) VALUES (?, ?)", [row.id, uri]);
+        }
+      }
+    });
+    afterId = rows[rows.length - 1].id;
+  }
+  await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES (?, '1')", [key]);
+}
+
+async function initializePlaceSearchIndex(db: SQLite.SQLiteDatabase) {
+  const key = "place_search_fts_trigram_v1";
+  const complete = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = ?", [key]);
+  if (complete?.value === "1") return;
+  await db.runAsync("INSERT INTO place_search_fts(place_search_fts) VALUES ('rebuild')");
+  await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES (?, '1')", [key]);
+}
+
 export async function writePlace(db: SQLite.SQLiteDatabase, place: Place) {
   const displayName = getPlaceDisplayName(place, "");
   await db.runAsync(
-    `INSERT OR REPLACE INTO places (
+    `INSERT INTO places (
       id, name, display_name, latitude, longitude, address, country_code,
       phone_number, phone_numbers_json, working_hours_json, personal_rating,
       rating_quality, rating_price, personal_note, public_note, photos_json, menu_photos_json,
       categories_json, keywords_json, search_terms_json, search_text, payload_json,
       created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET ${PLACE_COLUMNS.filter((column) => column !== "id")
+      .map((column) => `${column} = excluded.${column}`)
+      .join(", ")}`,
     [
       place.id,
       place.name ?? null,
@@ -896,6 +956,10 @@ export async function writePlace(db: SQLite.SQLiteDatabase, place: Place) {
       place.updatedAt,
     ]
   );
+  await db.runAsync("DELETE FROM place_photos WHERE place_id = ?", [place.id]);
+  for (const uri of new Set([...(place.photos ?? []), ...(place.menuPhotos ?? [])])) {
+    await db.runAsync("INSERT INTO place_photos (place_id, uri) VALUES (?, ?)", [place.id, uri]);
+  }
 }
 
 export async function writePlaceTerms(
