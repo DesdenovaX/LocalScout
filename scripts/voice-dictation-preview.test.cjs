@@ -11,7 +11,7 @@ const translationsEn = JSON.parse(fs.readFileSync(path.join(root, "src/i18n/tran
 const translationsAr = JSON.parse(fs.readFileSync(path.join(root, "src/i18n/translations/ar.json"), "utf8"));
 
 async function loadShoppingText() {
-  const stripped = stripTypeScriptTypes(textSource, { mode: "transform" });
+  const stripped = stripTypeScriptTypes(textSource);
   return import(`data:text/javascript;base64,${Buffer.from(stripped).toString("base64")}`);
 }
 

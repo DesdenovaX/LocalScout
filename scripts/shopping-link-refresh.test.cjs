@@ -10,7 +10,7 @@ const sourcePath = path.join(root, "src/services/shoppingLinkRefresh.ts");
 
 async function loadCoordinator() {
   const source = fs.readFileSync(sourcePath, "utf8");
-  const stripped = stripTypeScriptTypes(source, { mode: "transform" });
+  const stripped = stripTypeScriptTypes(source);
   return import(`data:text/javascript;base64,${Buffer.from(stripped).toString("base64")}`);
 }
 

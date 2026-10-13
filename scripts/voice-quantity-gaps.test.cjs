@@ -10,7 +10,7 @@ const voiceHookSource = fs.readFileSync(path.join(root, "src/hooks/useVoiceInput
 const extractionSource = fs.readFileSync(path.join(root, "src/services/voiceExtraction.ts"), "utf8");
 
 async function loadShoppingText() {
-  const stripped = stripTypeScriptTypes(textSource, { mode: "transform" });
+  const stripped = stripTypeScriptTypes(textSource);
   return import(`data:text/javascript;base64,${Buffer.from(stripped).toString("base64")}`);
 }
 

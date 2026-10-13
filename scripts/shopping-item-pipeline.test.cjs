@@ -10,13 +10,13 @@ const textSource = fs.readFileSync(path.join(root, "src/services/shoppingText.ts
 const prioritySource = fs.readFileSync(path.join(root, "src/services/shoppingPriority.ts"), "utf8");
 
 async function loadPipeline() {
-  const text = stripTypeScriptTypes(textSource, { mode: "transform" });
+  const text = stripTypeScriptTypes(textSource);
   const textModule = await import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
   const pipeline = pipelineSource.replace(
     'import { cleanShoppingQuantity, formatShoppingItemName, localizeShoppingQuantity, splitShoppingQuantity } from "./shoppingText";',
     ""
   ).replace('import { parseVoicePriority } from "./shoppingPriority";', "");
-  const transformed = `${text}\n${stripTypeScriptTypes(prioritySource, { mode: "transform" })}\n${stripTypeScriptTypes(pipeline, { mode: "transform" })}`;
+  const transformed = `${text}\n${stripTypeScriptTypes(prioritySource)}\n${stripTypeScriptTypes(pipeline)}`;
   const url = `data:text/javascript;base64,${Buffer.from(transformed).toString("base64")}`;
   const module = await import(url);
   return { ...textModule, ...module };

@@ -11,7 +11,7 @@ const storeSource = fs.readFileSync(path.join(root, "src/store/shoppingListStore
 const voiceSource = fs.readFileSync(path.join(root, "src/services/voiceExtraction.ts"), "utf8");
 
 async function loadModule(source) {
-  const stripped = stripTypeScriptTypes(source, { mode: "transform" });
+  const stripped = stripTypeScriptTypes(source);
   const url = `data:text/javascript;base64,${Buffer.from(stripped).toString("base64")}`;
   return import(url);
 }

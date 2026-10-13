@@ -98,7 +98,12 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   return ts.forEachChild(node, child => find(child, predicate));
 }
-const local = name => find(source, node => ts.isVariableDeclaration(node) && node.name.getText(source) === name).getText(source);
+const local = name => {
+  const declaration = find(source, node => ts.isVariableDeclaration(node) && node.name.getText(source) === name);
+  const list = declaration.parent;
+  const keyword = source.text.slice(list.getStart(source), list.declarations[0].getStart(source)).trim();
+  return `${keyword} ${declaration.getText(source)}`;
+};
 test("retry is always visible, uses localized compact text, and spins only for a user retry", () => {
   const button = find(source, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === "Button" && node.getText(source).includes('t("add.retryAllPhotos")'));
   assert.ok(button);

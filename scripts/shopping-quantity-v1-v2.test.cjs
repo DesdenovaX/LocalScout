@@ -8,7 +8,7 @@ const root = process.cwd();
 const source = fs.readFileSync(path.join(root, "src/services/shoppingText.ts"), "utf8");
 
 async function loadShoppingText() {
-  const stripped = stripTypeScriptTypes(source, { mode: "transform" });
+  const stripped = stripTypeScriptTypes(source);
   return import(`data:text/javascript;base64,${Buffer.from(stripped).toString("base64")}`);
 }
 
