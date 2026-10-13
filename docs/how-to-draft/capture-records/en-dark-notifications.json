@@ -1,0 +1,224 @@
+{
+  "name": "en-dark-notifications",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Back",
+      "text": "",
+      "bounds": "[42,184][158,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "Notifications",
+      "text": "Notifications",
+      "bounds": "[178,191][1038,292]",
+      "enabled": "true"
+    },
+    {
+      "label": "Alert range",
+      "text": "Alert range",
+      "bounds": "[218,387][995,448]",
+      "enabled": "true"
+    },
+    {
+      "label": "Choose how close you need to be before Local Scout reminds you.",
+      "text": "Choose how close you need to be before Local Scout reminds you.",
+      "bounds": "[218,448][995,546]",
+      "enabled": "true"
+    },
+    {
+      "label": "100 m",
+      "text": "",
+      "bounds": "[87,567][282,669]",
+      "enabled": "true"
+    },
+    {
+      "label": "100 m",
+      "text": "100 m",
+      "bounds": "[131,590][237,645]",
+      "enabled": "true"
+    },
+    {
+      "label": "200 m",
+      "text": "",
+      "bounds": "[303,567][506,669]",
+      "enabled": "true"
+    },
+    {
+      "label": "200 m",
+      "text": "200 m",
+      "bounds": "[347,590][461,645]",
+      "enabled": "true"
+    },
+    {
+      "label": "300 m",
+      "text": "",
+      "bounds": "[528,567][731,669]",
+      "enabled": "true"
+    },
+    {
+      "label": "300 m",
+      "text": "300 m",
+      "bounds": "[572,590][686,645]",
+      "enabled": "true"
+    },
+    {
+      "label": "500 m",
+      "text": "",
+      "bounds": "[752,567][955,669]",
+      "enabled": "true"
+    },
+    {
+      "label": "500 m",
+      "text": "500 m",
+      "bounds": "[796,590][909,645]",
+      "enabled": "true"
+    },
+    {
+      "label": "750 m",
+      "text": "",
+      "bounds": "[87,690][286,793]",
+      "enabled": "true"
+    },
+    {
+      "label": "750 m",
+      "text": "750 m",
+      "bounds": "[131,713][241,768]",
+      "enabled": "true"
+    },
+    {
+      "label": "1000 m",
+      "text": "",
+      "bounds": "[307,690][526,793]",
+      "enabled": "true"
+    },
+    {
+      "label": "1000 m",
+      "text": "1000 m",
+      "bounds": "[351,713][481,768]",
+      "enabled": "true"
+    },
+    {
+      "label": "Custom",
+      "text": "",
+      "bounds": "[548,690][774,793]",
+      "enabled": "true"
+    },
+    {
+      "label": "Custom",
+      "text": "Custom",
+      "bounds": "[592,713][729,768]",
+      "enabled": "true"
+    },
+    {
+      "label": "Alert sound",
+      "text": "Alert sound",
+      "bounds": "[218,834][995,895]",
+      "enabled": "true"
+    },
+    {
+      "label": "Choose the sound used for nearby-place reminders.",
+      "text": "Choose the sound used for nearby-place reminders.",
+      "bounds": "[218,895][995,993]",
+      "enabled": "true"
+    },
+    {
+      "label": "Default",
+      "text": "",
+      "bounds": "[87,1014][304,1116]",
+      "enabled": "true"
+    },
+    {
+      "label": "Default",
+      "text": "Default",
+      "bounds": "[131,1037][259,1092]",
+      "enabled": "true"
+    },
+    {
+      "label": "Custom",
+      "text": "",
+      "bounds": "[325,1014][551,1116]",
+      "enabled": "true"
+    },
+    {
+      "label": "Custom",
+      "text": "Custom",
+      "bounds": "[369,1037][506,1092]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

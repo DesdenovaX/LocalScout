@@ -1,0 +1,104 @@
+{
+  "name": "ar-dark-verification-manual",
+  "date": "2026-10-12",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "رجوع",
+      "text": "",
+      "bounds": "[48,258][216,426]",
+      "enabled": "true"
+    },
+    {
+      "label": "Guide_Starbucks_Demo",
+      "text": "Guide_Starbucks_Demo",
+      "bounds": "[264,204][1016,413]",
+      "enabled": "true"
+    },
+    {
+      "label": "(إضافة يدوية)",
+      "text": "(إضافة يدوية)",
+      "bounds": "[264,419][1016,479]",
+      "enabled": "true"
+    },
+    {
+      "label": "تفاصيل",
+      "text": "",
+      "bounds": "[1064,258][1232,426]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[141,599][343,647]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم الجودة",
+      "text": "تقييم الجودة",
+      "bounds": "[75,794][517,865]",
+      "enabled": "true"
+    },
+    {
+      "label": "مسح التقييم",
+      "text": "",
+      "bounds": "[535,797][601,863]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم الجودة",
+      "text": "",
+      "bounds": "[74,886][602,982]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم السعر",
+      "text": "تقييم السعر",
+      "bounds": "[679,794][1121,865]",
+      "enabled": "true"
+    },
+    {
+      "label": "مسح التقييم",
+      "text": "",
+      "bounds": "[1139,797][1205,863]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم السعر",
+      "text": "",
+      "bounds": "[678,886][1206,982]",
+      "enabled": "true"
+    },
+    {
+      "label": "اعرض على الخريطة",
+      "text": "",
+      "bounds": "[48,1073][628,1231]",
+      "enabled": "true"
+    },
+    {
+      "label": "اعرض على الخريطة",
+      "text": "اعرض على الخريطة",
+      "bounds": "[192,1076][562,1228]",
+      "enabled": "true"
+    },
+    {
+      "label": "افتح في خرائط Google",
+      "text": "",
+      "bounds": "[652,1073][1232,1231]",
+      "enabled": "true"
+    },
+    {
+      "label": "افتح في خرائط Google",
+      "text": "افتح في خرائط Google",
+      "bounds": "[796,1076][1166,1228]",
+      "enabled": "true"
+    }
+  ]
+}

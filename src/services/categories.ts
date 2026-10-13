@@ -1,4 +1,4 @@
-import { CATEGORY_ALIASES, FIXED_CATEGORIES } from "../constants/categories";
+import { CATEGORY_ALIASES } from "../constants/categories";
 import { loadManagedTermsSync, replaceManagedTermsSync } from "./appDatabase";
 import { readJson } from "./storage";
 import { formatCustomTerm, getTermCompactIdentityKey, getTermIdentityKey } from "./termFormatting";
@@ -9,7 +9,7 @@ const MAX_CATEGORY_LENGTH = 60;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
 export function getManagedCategories() {
-  const legacy = normalizeCategoryList(readJson<string[]>(CATEGORIES_KEY, FIXED_CATEGORIES));
+  const legacy = normalizeCategoryList(readJson<string[]>(CATEGORIES_KEY, []));
   return normalizeCategoryList(loadManagedTermsSync("category", legacy));
 }
 
@@ -35,7 +35,7 @@ export function sameCategoryName(first: string, second: string) {
 
 function normalizeCategoryList(categories: unknown) {
   if (!Array.isArray(categories)) {
-    return FIXED_CATEGORIES;
+    return [];
   }
 
   const seen = new Set<string>();
@@ -50,7 +50,7 @@ function normalizeCategoryList(categories: unknown) {
       return true;
     });
 
-  return clean.length > 0 ? clean : FIXED_CATEGORIES;
+  return clean;
 }
 
 function getCategoryIdentityKeys(value: string) {

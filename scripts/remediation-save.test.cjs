@@ -56,6 +56,8 @@ test("place save guard rejects same-render reentry while location is pending", a
     saving: false,
     saveInFlight: { current: false },
     photos: ["photo"],
+    manualEntry: false, placeName: "", photoProofs: [],
+    photoExtractionsInFlight:{current:0},photoRetryInFlight:{current:false},identityReviews:[],
     location: { latitude: 1, longitude: 2 },
     // The place form now requires a category, so the fixture supplies one and
     // the real gate (the save must still reach the enrichment step).
@@ -89,6 +91,8 @@ test("place save is refused while the category is missing", async () => {
     saving: false,
     saveInFlight: { current: false },
     photos: ["photo"],
+    manualEntry: false, placeName: "", photoProofs: [],
+    photoExtractionsInFlight:{current:0},photoRetryInFlight:{current:false},identityReviews:[],
     location: { latitude: 1, longitude: 2 },
     categories: [],
     keywordInput: "",

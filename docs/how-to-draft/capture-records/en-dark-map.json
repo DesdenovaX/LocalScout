@@ -1,0 +1,146 @@
+{
+  "name": "en-dark-map",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "LocalScout",
+      "text": "LocalScout",
+      "bounds": "[42,163][882,237]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[944,152][1038,246]",
+      "enabled": "true"
+    },
+    {
+      "label": "Search",
+      "text": "Search",
+      "bounds": "[149,282][891,395]",
+      "enabled": "true"
+    },
+    {
+      "label": "Voice search",
+      "text": "",
+      "bounds": "[912,290][1012,390]",
+      "enabled": "true"
+    },
+    {
+      "label": "Locate me",
+      "text": "",
+      "bounds": "[933,394][1038,499]",
+      "enabled": "true"
+    },
+    {
+      "label": "Reset north",
+      "text": "",
+      "bounds": "[933,520][1038,625]",
+      "enabled": "true"
+    },
+    {
+      "label": "Open map styles",
+      "text": "",
+      "bounds": "[933,646][1038,751]",
+      "enabled": "true"
+    },
+    {
+      "label": "Showing a Map created with MapLibre. Scroll by dragging two fingers. Zoom by pinching two fingers.",
+      "text": "",
+      "bounds": "[19,318][1063,2421]",
+      "enabled": "true"
+    },
+    {
+      "label": "Attribution icon. Activate to show attribution dialog.",
+      "text": "",
+      "bounds": "[997,2355][1052,2410]",
+      "enabled": "true"
+    },
+    {
+      "label": "Explore nearby",
+      "text": "",
+      "bounds": "[82,2036][1000,2177]",
+      "enabled": "true"
+    },
+    {
+      "label": "Explore nearby",
+      "text": "Explore nearby",
+      "bounds": "[182,2079][934,2134]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2191][241,2344]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2277][234,2312]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2191][440,2344]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2277][434,2312]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2191][641,2344]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2191][841,2344]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2277][835,2312]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2191][1042,2344]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2277][1035,2312]",
+      "enabled": "true"
+    }
+  ]
+}

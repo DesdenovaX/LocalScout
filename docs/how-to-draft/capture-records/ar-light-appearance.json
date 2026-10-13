@@ -1,0 +1,164 @@
+{
+  "name": "ar-light-appearance",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "light",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "رجوع",
+      "text": "",
+      "bounds": "[42,185][158,301]",
+      "enabled": "true"
+    },
+    {
+      "label": "المظهر",
+      "text": "المظهر",
+      "bounds": "[178,184][1038,302]",
+      "enabled": "true"
+    },
+    {
+      "label": "اللغة",
+      "text": "اللغة",
+      "bounds": "[86,388][994,459]",
+      "enabled": "true"
+    },
+    {
+      "label": "AR",
+      "text": "",
+      "bounds": "[87,502][227,604]",
+      "enabled": "true"
+    },
+    {
+      "label": "AR",
+      "text": "AR",
+      "bounds": "[131,525][182,580]",
+      "enabled": "true"
+    },
+    {
+      "label": "EN",
+      "text": "",
+      "bounds": "[248,502][388,604]",
+      "enabled": "true"
+    },
+    {
+      "label": "EN",
+      "text": "EN",
+      "bounds": "[292,525][343,580]",
+      "enabled": "true"
+    },
+    {
+      "label": "المظهر",
+      "text": "المظهر",
+      "bounds": "[86,645][994,716]",
+      "enabled": "true"
+    },
+    {
+      "label": "حسب الجهاز",
+      "text": "",
+      "bounds": "[87,759][343,871]",
+      "enabled": "true"
+    },
+    {
+      "label": "حسب الجهاز",
+      "text": "حسب الجهاز",
+      "bounds": "[131,782][298,847]",
+      "enabled": "true"
+    },
+    {
+      "label": "فاتح",
+      "text": "",
+      "bounds": "[364,759][513,869]",
+      "enabled": "true"
+    },
+    {
+      "label": "فاتح",
+      "text": "فاتح",
+      "bounds": "[408,782][468,845]",
+      "enabled": "true"
+    },
+    {
+      "label": "داكن",
+      "text": "",
+      "bounds": "[535,759][686,869]",
+      "enabled": "true"
+    },
+    {
+      "label": "داكن",
+      "text": "داكن",
+      "bounds": "[579,782][641,845]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "إضافة",
+      "bounds": "[501,2289][582,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

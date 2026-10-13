@@ -95,15 +95,17 @@ const loadShoppingState = () => {
     const serviceName = formatShoppingItemName(item.serviceName);
     const quantity = cleanShoppingQuantity(item.quantity);
     const notificationsEnabled = item.notificationsEnabled ?? true;
+    const priority: ShoppingItem["priority"] = item.priority === "high" ? "high" : "normal";
     if (
       item.listId !== listId ||
       item.serviceName !== serviceName ||
       item.quantity !== quantity ||
-      item.notificationsEnabled !== notificationsEnabled
+      item.notificationsEnabled !== notificationsEnabled ||
+      item.priority !== priority
     ) {
       migrated = true;
     }
-    return { ...item, listId, serviceName, quantity, notificationsEnabled };
+    return { ...item, listId, serviceName, quantity, notificationsEnabled, priority };
   });
 
   let activeListId = databaseSnapshot?.activeListId || storage.getString(ACTIVE_LIST_KEY) || lists[0].id;
@@ -300,7 +302,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => {
     },
     updateItem: (id, draft) => {
       const current = get();
-      const items = current.items.map((item) => {
+      const items = current.items.map((item): ShoppingItem => {
         if (item.id !== id) {
           return item;
         }
@@ -313,6 +315,7 @@ export const useShoppingListStore = create<ShoppingListState>((set, get) => {
         return {
           ...next,
           serviceName,
+          priority: next.priority === "high" ? "high" : "normal",
           quantity: draft.quantity !== undefined ? cleanShoppingQuantity(draft.quantity) : next.quantity,
           linkedKeyword,
           isLinked:
@@ -371,7 +374,7 @@ function createShoppingItem(draft: ShoppingItemDraft, listId: string): ShoppingI
     linkedKeyword,
     isLinked: hasLinkedPlaceSync(serviceName, linkedKeyword),
     notificationsEnabled: draft.notificationsEnabled ?? true,
-    priority: draft.priority,
+    priority: draft.priority === "high" ? "high" : "normal",
     dueDate: draft.dueDate,
     isCompleted: false,
     createdAt: new Date().toISOString(),

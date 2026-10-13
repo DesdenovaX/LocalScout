@@ -3,7 +3,7 @@ import * as SQLite from "expo-sqlite";
 import { ShoppingItem, ShoppingList } from "../types/shoppingItem";
 import { LOCAL_SCOUT_DATABASE_NAME } from "./databaseConfig";
 import { getTermCompactIdentityKey } from "./termFormatting";
-import { ensurePlaceDatabase, writePlace, writePlaceTerms } from "./placeDatabase";
+import { ensurePlaceDatabase, preparePlaceForDatabase, writePlace, writePlaceTerms } from "./placeDatabase";
 import type { Place } from "../types/place";
 
 export const APP_DATA_SCHEMA_SQL = `
@@ -48,6 +48,7 @@ export const APP_DATA_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_shopping_items_list_id ON shopping_items (list_id);
   CREATE INDEX IF NOT EXISTS idx_shopping_items_notifications ON shopping_items (notifications_enabled, is_completed);
   CREATE INDEX IF NOT EXISTS idx_shopping_items_service_name ON shopping_items (service_name COLLATE NOCASE);
+  UPDATE shopping_items SET priority = 'normal' WHERE priority NOT IN ('normal', 'high');
 `;
 
 export type ManagedTermType = "category" | "tag";
@@ -91,7 +92,7 @@ type ShoppingItemRow = {
   linked_keyword: string | null;
   is_linked: number;
   notifications_enabled: number;
-  priority: ShoppingItem["priority"];
+  priority: string;
   due_date: string | null;
   is_completed: number;
   created_at: string;
@@ -261,7 +262,7 @@ export function upsertShoppingItemSync(item: ShoppingItem) {
       item.linkedKeyword ?? null,
       item.isLinked ? 1 : 0,
       item.notificationsEnabled ? 1 : 0,
-      item.priority,
+      item.priority === "high" ? "high" : "normal",
       item.dueDate ?? null,
       item.isCompleted ? 1 : 0,
       item.createdAt,
@@ -337,7 +338,7 @@ export function replaceShoppingSnapshotSync(snapshot: ShoppingDatabaseSnapshot) 
           item.linkedKeyword ?? null,
           item.isLinked ? 1 : 0,
           item.notificationsEnabled ? 1 : 0,
-          item.priority,
+          item.priority === "high" ? "high" : "normal",
           item.dueDate ?? null,
           item.isCompleted ? 1 : 0,
           item.createdAt,
@@ -533,7 +534,7 @@ export async function restorePlacesTransaction(snapshot: DurableAppDataSnapshot,
           item.linkedKeyword ?? null,
           item.isLinked ? 1 : 0,
           item.notificationsEnabled ? 1 : 0,
-          item.priority,
+          item.priority === "high" ? "high" : "normal",
           item.dueDate ?? null,
           item.isCompleted ? 1 : 0,
           item.createdAt,
@@ -547,8 +548,11 @@ export async function restorePlacesTransaction(snapshot: DurableAppDataSnapshot,
     await txn.runAsync("DELETE FROM place_terms");
     await txn.runAsync("DELETE FROM places");
     for (const place of placesToWrite) {
-      await writePlace(txn, place as Place);
-      await writePlaceTerms(txn, place as Place, snapshot.managedCategories, snapshot.managedTags);
+      // Portable photo conversion omits derived search fields. Rebuild them
+      // before committing so restored categories/tags remain searchable.
+      const normalized = preparePlaceForDatabase(place as Place, snapshot.managedCategories);
+      await writePlace(txn, normalized);
+      await writePlaceTerms(txn, normalized, snapshot.managedCategories, snapshot.managedTags);
     }
   });
 }
@@ -609,7 +613,7 @@ export async function replaceDurableAppDataInDatabase(snapshot: DurableAppDataSn
           item.linkedKeyword ?? null,
           item.isLinked ? 1 : 0,
           item.notificationsEnabled ? 1 : 0,
-          item.priority,
+          item.priority === "high" ? "high" : "normal",
           item.dueDate ?? null,
           item.isCompleted ? 1 : 0,
           item.createdAt,
@@ -709,7 +713,7 @@ function rowToShoppingItem(row: ShoppingItemRow): ShoppingItem {
     linkedKeyword: row.linked_keyword ?? undefined,
     isLinked: row.is_linked === 1,
     notificationsEnabled: row.notifications_enabled === 1,
-    priority: row.priority,
+    priority: row.priority === "high" ? "high" : "normal",
     dueDate: row.due_date ?? undefined,
     isCompleted: row.is_completed === 1,
     createdAt: row.created_at,

@@ -1,0 +1,266 @@
+{
+  "name": "en-dark-item-form-top",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "0 items",
+      "text": "0 items",
+      "bounds": "[42,163][588,210]",
+      "enabled": "true"
+    },
+    {
+      "label": "My Lists",
+      "text": "My Lists",
+      "bounds": "[42,212][588,313]",
+      "enabled": "true"
+    },
+    {
+      "label": "Explorer Mode",
+      "text": "Explorer Mode",
+      "bounds": "[680,215][903,262]",
+      "enabled": "true"
+    },
+    {
+      "label": "Explorer Mode",
+      "text": "",
+      "bounds": "[916,203][1038,274]",
+      "enabled": "true"
+    },
+    {
+      "label": "Select list",
+      "text": "",
+      "bounds": "[42,340][886,471]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekend",
+      "text": "Weekend",
+      "bounds": "[168,353][789,408]",
+      "enabled": "true"
+    },
+    {
+      "label": "Notifications on",
+      "text": "Notifications on",
+      "bounds": "[168,410][789,457]",
+      "enabled": "true"
+    },
+    {
+      "label": "Turn notifications off",
+      "text": "",
+      "bounds": "[907,340][1038,471]",
+      "enabled": "true"
+    },
+    {
+      "label": "Bottom Sheet",
+      "text": "",
+      "bounds": "[0,1067][1080,2424]",
+      "enabled": "true"
+    },
+    {
+      "label": "Bottom sheet handle",
+      "text": "",
+      "bounds": "[0,1067][1080,1133]",
+      "enabled": "true"
+    },
+    {
+      "label": "Bottom Sheet",
+      "text": "",
+      "bounds": "[0,1133][1080,2424]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add item",
+      "text": "Add item",
+      "bounds": "[42,1175][1038,1252]",
+      "enabled": "true"
+    },
+    {
+      "label": "Adding to Weekend",
+      "text": "Adding to Weekend",
+      "bounds": "[42,1294][1038,1349]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add your API key in Settings to enable voice input",
+      "text": "Add your API key in Settings to enable voice input",
+      "bounds": "[42,1391][1038,1446]",
+      "enabled": "true"
+    },
+    {
+      "label": "Service or item name",
+      "text": "Service or item name",
+      "bounds": "[86,1493][648,1615]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 KG",
+      "text": "2 KG",
+      "bounds": "[757,1493][994,1615]",
+      "enabled": "true"
+    },
+    {
+      "label": "Priority",
+      "text": "Priority",
+      "bounds": "[42,1703][776,1758]",
+      "enabled": "true"
+    },
+    {
+      "label": "Normal",
+      "text": "",
+      "bounds": "[42,1774][401,1879]",
+      "enabled": "true"
+    },
+    {
+      "label": "Normal",
+      "text": "Normal",
+      "bounds": "[192,1803][305,1850]",
+      "enabled": "true"
+    },
+    {
+      "label": "High",
+      "text": "",
+      "bounds": "[417,1774][776,1879]",
+      "enabled": "true"
+    },
+    {
+      "label": "High",
+      "text": "High",
+      "bounds": "[588,1803][659,1850]",
+      "enabled": "true"
+    },
+    {
+      "label": "Due date",
+      "text": "",
+      "bounds": "[797,1769][1038,1880]",
+      "enabled": "true"
+    },
+    {
+      "label": "Due date",
+      "text": "Due date",
+      "bounds": "[849,1801][987,1848]",
+      "enabled": "true"
+    },
+    {
+      "label": "Save",
+      "text": "",
+      "bounds": "[42,1921][530,2057]",
+      "enabled": "false"
+    },
+    {
+      "label": "Save",
+      "text": "Save",
+      "bounds": "[242,1962][330,2017]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[551,1921][1038,2057]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "Cancel",
+      "bounds": "[732,1962][857,2017]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add a service you want to remember while walking around.",
+      "text": "Add a service you want to remember while walking around.",
+      "bounds": "[116,733][964,874]",
+      "enabled": "true"
+    },
+    {
+      "label": "Adding to Weekend",
+      "text": "Adding to Weekend",
+      "bounds": "[368,895][711,948]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add item",
+      "text": "",
+      "bounds": "[116,970][965,1080]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add item",
+      "text": "Add item",
+      "bounds": "[471,1002][609,1049]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Voice",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Voice",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Voice",
+      "text": "Voice",
+      "bounds": "[498,2284][585,2313]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

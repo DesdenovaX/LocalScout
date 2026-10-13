@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { FIXED_CATEGORIES } from "../constants/categories";
 import { cleanCategoryName, getManagedCategories, sameCategoryName, saveManagedCategories } from "../services/categories";
 import { getTermIdentityKey } from "../services/termFormatting";
 
@@ -41,7 +40,7 @@ export const useCategoriesStore = create<CategoriesState>((set, get) => ({
     set({ categories });
   },
   resetCategories: () => {
-    const categories = saveManagedCategories([...FIXED_CATEGORIES]);
+    const categories = saveManagedCategories([]);
     set({ categories });
   },
 }));

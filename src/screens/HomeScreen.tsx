@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import {
   CheckCircle2,
@@ -33,6 +33,7 @@ import {
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LocalScoutMap, type MapViewport } from "../components/map/MapView";
+import { BOTTOM_DOCK_BOTTOM_GAP, BOTTOM_DOCK_SIDE_INSET, BOTTOM_TAB_HEIGHT } from "../navigation/bottomDock";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
 import { InputField } from "../components/ui/InputField";
@@ -53,6 +54,7 @@ const HOME_OSM_ZOOM = 15.85;
 const MAP_FALLBACK_PLACE_LIMIT = 1_000;
 
 export function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<TabsParamList, "MapTab">>();
@@ -76,6 +78,16 @@ export function HomeScreen() {
   const [focusedPlace, setFocusedPlace] = useState<Place | undefined>();
   const [mapViewport, setMapViewport] = useState<MapViewport | undefined>();
   const [cameraCenter, setCameraCenter] = useState<Place["location"] | undefined>();
+  const handledFocusRequest = useRef<{ placeId: string; request?: number } | undefined>(undefined);
+  useEffect(() => {
+    const placeId = focusedPlace?.id;
+    if (!placeId) return;
+    let canceled = false;
+    void getPlaceAsync(placeId).then((latest) => {
+      if (!canceled) setFocusedPlace((current) => current?.id === placeId ? latest : current);
+    }).catch(() => undefined);
+    return () => { canceled = true; };
+  }, [focusedPlace?.id, getPlaceAsync, places]);
   const results = useMemo(() => (query.trim() ? mapPlaces : []), [mapPlaces, query]);
   const hasQuery = query.trim().length > 0;
   const mapCenter = cameraCenter ?? location;
@@ -133,27 +145,43 @@ export function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fallbackMapPlaces, hasQuery, mapViewportSignature, query, searchPlaces]);
 
-  useEffect(() => {
-    const focusPlaceId = route.params?.focusPlaceId;
-    if (!focusPlaceId) {
-      return;
-    }
-    let cancelled = false;
-    setQuery("");
-    setExploreIndex(0);
-    getPlaceAsync(focusPlaceId)
-      .then((place) => {
-        if (!cancelled && place) {
-          setFocusedPlace(place);
-          setCameraCenter(place.location);
-          setCameraRequest((request) => request + 1);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [getPlaceAsync, route.params?.focusPlaceId, route.params?.focusRequest]);
+  useFocusEffect(
+    useCallback(() => {
+      const focusPlaceId = route.params?.focusPlaceId;
+      const focusLocation = route.params?.focusLocation;
+      const focusRequest = route.params?.focusRequest;
+      if (
+        !focusPlaceId ||
+        (handledFocusRequest.current?.placeId === focusPlaceId && handledFocusRequest.current.request === focusRequest)
+      ) {
+        return;
+      }
+      let cancelled = false;
+      setQuery("");
+      setExploreIndex(0);
+      setFocusedPlace(undefined);
+      if (focusLocation) {
+        setCameraCenter(focusLocation);
+        setCameraRequest((request) => request + 1);
+        handledFocusRequest.current = { placeId: focusPlaceId, request: focusRequest };
+      }
+      getPlaceAsync(focusPlaceId)
+        .then((place) => {
+          if (!cancelled && place) {
+            setFocusedPlace(place);
+            if (!focusLocation) {
+              setCameraCenter(place.location);
+              setCameraRequest((request) => request + 1);
+              handledFocusRequest.current = { placeId: focusPlaceId, request: focusRequest };
+            }
+          }
+        })
+        .catch(() => undefined);
+      return () => {
+        cancelled = true;
+      };
+    }, [getPlaceAsync, route.params?.focusPlaceId, route.params?.focusLocation, route.params?.focusRequest])
+  );
 
   useEffect(() => {
     if (!location) {
@@ -188,7 +216,7 @@ export function HomeScreen() {
   const collapsedExploreHeight = 56;
   const expandedExploreHeight = Math.round(Math.min(Math.max(windowHeight * 0.2, 188), 224));
   const explorePanelHeight = exploreOpen ? expandedExploreHeight : collapsedExploreHeight;
-  const explorePanelBottom = 76;
+  const explorePanelBottom = insets.bottom + BOTTOM_DOCK_BOTTOM_GAP + BOTTOM_TAB_HEIGHT - 1;
   const exploreHeightAnim = useRef(new Animated.Value(collapsedExploreHeight)).current;
   useEffect(() => {
     Animated.spring(exploreHeightAnim, {
@@ -310,10 +338,14 @@ export function HomeScreen() {
           cameraRequest={cameraRequest}
           northRequest={northRequest}
           cameraPadding={exploreOpen ? { bottom: explorePanelHeight + explorePanelBottom } : undefined}
-          popupBottomOffset={exploreOpen ? explorePanelHeight + explorePanelBottom + 16 : 160}
+          popupBottomOffset={exploreOpen ? explorePanelHeight + explorePanelBottom + 16 : insets.bottom + 170}
           onDismissPlace={() => setFocusedPlace(undefined)}
           onSelectPlace={setFocusedPlace}
           onDetails={(place) => navigation.navigate("PlaceDetails", { placeId: place.id, returnTo: "MapTab" })}
+          onAddPinnedPlace={(pinnedLocation) => navigation.navigate("Tabs", {
+            screen: "AddPlace",
+            params: { placeId: undefined, pinnedLocation, manualRequest: Date.now(), verificationRequest: undefined, returnTo: "MapTab" },
+          })}
           onViewportChange={handleMapViewportChange}
         />
       </View>
@@ -322,11 +354,14 @@ export function HomeScreen() {
         style={[StyleSheet.absoluteFill, { backgroundColor: mode === "dark" ? "rgba(7, 6, 17, 0.18)" : "rgba(255, 255, 255, 0.10)" }]}
       />
       <SafeAreaView pointerEvents="box-none" style={[styles.overlay, { elevation: 20 }]}>
-        <View style={[styles.brandHeader, { flexDirection: isRtl ? "row-reverse" : "row" }]}>
-          <View style={[styles.brandCopy, { alignItems: isRtl ? "flex-end" : "flex-start" }]}>
+        <View style={[styles.brandHeader, { direction: "ltr", flexDirection: "row" }]}>
+          <View style={[styles.brandCopy, { alignItems: "flex-start" }]}>
             <Text
               allowFontScaling={false}
-              style={[styles.brandWord, { color: colors.primary, fontFamily: font.bold, fontSize: 21, width: 320 }]}
+              style={[
+                styles.brandWord,
+                { color: colors.primary, fontFamily: font.bold, fontSize: 21, width: 320, writingDirection: "ltr", textAlign: "left" },
+              ]}
             >
               <Text style={{ color: colors.text }}>Local</Text>
               Scout
@@ -483,8 +518,8 @@ export function HomeScreen() {
           {
             height: exploreHeightAnim,
             bottom: explorePanelBottom,
-            left: 24,
-            right: 24,
+            left: BOTTOM_DOCK_SIDE_INSET,
+            right: BOTTOM_DOCK_SIDE_INSET,
             backgroundColor: mode === "light" ? "rgba(255, 255, 255, 0.92)" : "rgba(20, 14, 42, 0.92)",
             borderColor: mode === "light" ? "rgba(124, 58, 237, 0.16)" : "rgba(216, 184, 255, 0.22)",
             shadowColor: colors.glow,
@@ -890,10 +925,11 @@ const styles = StyleSheet.create({
   },
   explorePanel: {
     position: "absolute",
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderBottomLeftRadius: 6,
-    borderBottomRightRadius: 6,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    borderBottomWidth: 0,
     borderWidth: 1,
     overflow: "hidden",
     zIndex: 35,

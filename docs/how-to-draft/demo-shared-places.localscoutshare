@@ -1,0 +1,21 @@
+{
+  "app": "LocalScout",
+  "type": "shared-places",
+  "version": 1,
+  "exportedAt": "2026-10-12T10:00:00.000Z",
+  "places": [
+    {
+      "id": "localscout-guide-demo-pharmacy",
+      "name": "Neighborhood Pharmacy (Demo)",
+      "photos": [],
+      "menuPhotos": [],
+      "location": { "latitude": 30.0438, "longitude": 31.2378, "countryCode": "EG" },
+      "categories": ["Pharmacy"],
+      "keywords": ["Medicine"],
+      "publicNote": "Demonstration entry for the how-to guide. Location is illustrative.",
+      "needsPhotoVerification": true,
+      "createdAt": "2026-10-12T10:00:00.000Z",
+      "updatedAt": "2026-10-12T10:00:00.000Z"
+    }
+  ]
+}

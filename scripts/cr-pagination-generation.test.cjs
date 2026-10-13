@@ -28,13 +28,14 @@ test("CR-19: pagination results are bound to their filter generation", () => {
   );
   // The reload effect must invalidate in-flight page requests on filter
   // change (bump the generation), not only cancel its own fetch.
-  const reload = source.slice(
-    source.indexOf("useEffect(() => {"),
-    source.indexOf("}, [directorySignature, i18n.language, places])")
-  );
+  const reloadStart = source.indexOf("useEffect(() => {", source.indexOf("const alphabet = useMemo("));
+  const reload = source.slice(reloadStart, source.indexOf("}, [alphabet, i18n.language", reloadStart));
   assert.match(
     reload,
-    /directoryRequestGeneration\.current \+= 1/,
+    /\+\+directoryRequestGeneration\.current/,
     "filter reload must bump the pagination generation"
   );
+  assert.match(reload, /setDirectoryLoadingMore\(false\)/, "filter reload must reset the previous page request");
+  assert.match(fn, /activeFilterSignature\.current !== requestFilterSignature/, "page results must match the active filters");
+  assert.match(fn, /\.finally\(\(\) => \{[\s\S]*directoryRequestGeneration\.current === generation/, "stale requests cannot clear newer loading state");
 });

@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
-import { GestureResponderEvent, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { FileText, MapPin, Phone, X } from "lucide-react-native";
+import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
+import { FileText, MapPin, Phone } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Place } from "../../types/place";
 import { useTheme } from "../../theme";
@@ -9,6 +10,7 @@ import { WhatsAppIcon } from "./WhatsAppIcon";
 import { RatingStars } from "./RatingStars";
 import { Button } from "./Button";
 import { IconButton } from "./IconButton";
+import { ZoomablePhotoModal } from "./ZoomablePhotoModal";
 import { getPlaceDisplayName } from "../../services/placeLabels";
 import { getCategoryBilingualLabel, getCategoryDisplayLabel } from "../../services/categoryLabels";
 import { canUseWhatsAppNumber, formatPhoneNumberForDisplay, getPlacePhoneNumbers } from "../../services/placePhones";
@@ -74,7 +76,14 @@ export const PlaceCard = memo(function PlaceCard({ compact, place, distance, onP
             setPreviewPhotoUri(place.photos[0]);
           }}
         >
-          <Image source={{ uri: place.photos[0] }} style={[styles.thumbnail, compact && styles.thumbnailCompact]} />
+          <Image
+            source={{ uri: place.photos[0] }}
+            contentFit="cover"
+            allowDownscaling
+            cachePolicy="disk"
+            recyclingKey={place.photos[0]}
+            style={[styles.thumbnail, compact && styles.thumbnailCompact]}
+          />
         </Pressable>
       ) : (
         <View style={[styles.thumbnail, compact && styles.thumbnailCompact, { backgroundColor: colors.elevatedGlass }]} />
@@ -91,6 +100,9 @@ export const PlaceCard = memo(function PlaceCard({ compact, place, distance, onP
         >
           {title}
         </Text>
+        {place.needsPhotoVerification ? (
+          <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs, textAlign: i18n.dir() === "rtl" ? "right" : "left" }}>{t("add.manualLabel")}</Text>
+        ) : null}
         {typeof distance === "number" || hasMenuPhotos ? (
           <View style={[styles.metaRow, { gap: spacing.sm }]}>
             {typeof distance === "number" ? (
@@ -202,21 +214,7 @@ export const PlaceCard = memo(function PlaceCard({ compact, place, distance, onP
           />
         ) : null}
       </View>
-      <Modal visible={Boolean(previewPhotoUri)} transparent animationType="fade" onRequestClose={() => setPreviewPhotoUri(undefined)}>
-        <View style={[styles.previewOverlay, { backgroundColor: colors.overlayStrong }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewPhotoUri(undefined)} />
-          {previewPhotoUri ? <Image source={{ uri: previewPhotoUri }} resizeMode="contain" style={styles.previewImage} /> : null}
-          <IconButton
-            accessibilityLabel={t("common.cancel")}
-            icon={<X size={24} />}
-            onPress={() => setPreviewPhotoUri(undefined)}
-            size={48}
-            radius={24}
-            style={styles.previewCloseButton}
-            tone="ghost"
-          />
-        </View>
-      </Modal>
+      <ZoomablePhotoModal uri={previewPhotoUri} onClose={() => setPreviewPhotoUri(undefined)} />
     </Pressable>
   );
 });
@@ -281,20 +279,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-  },
-  previewOverlay: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  previewImage: {
-    width: "96%",
-    height: "82%",
-  },
-  previewCloseButton: {
-    position: "absolute",
-    top: 48,
-    right: 18,
   },
 });
 

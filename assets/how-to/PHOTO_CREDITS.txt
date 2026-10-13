@@ -1,0 +1,8 @@
+Storefront example included in LocalScout how-to screenshots.
+Photo: Starbucks Coffee Festival Supermall storefront
+Author: SuperArticleGuy
+Source: https://commons.wikimedia.org/wiki/File:Starbucks_Coffee_Festival_Supermall_storefront.jpg
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Original image unchanged. Screenshots may include the photo inside the app UI.
+
+Guide copies are resized and encoded as WebP. Storefront photo derivatives retain CC BY-SA 4.0.

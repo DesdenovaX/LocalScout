@@ -1,0 +1,248 @@
+{
+  "name": "en-dark-backup-actions",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Back",
+      "text": "",
+      "bounds": "[42,184][158,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup & Restore",
+      "text": "Backup & Restore",
+      "bounds": "[178,191][1038,292]",
+      "enabled": "true"
+    },
+    {
+      "label": "Automatic backups",
+      "text": "Automatic backups",
+      "bounds": "[131,300][949,38]",
+      "enabled": "true"
+    },
+    {
+      "label": "Back up locally",
+      "text": "Back up locally",
+      "bounds": "[132,300][807,153]",
+      "enabled": "true"
+    },
+    {
+      "label": "No automatic backup yet",
+      "text": "No automatic backup yet",
+      "bounds": "[132,300][807,200]",
+      "enabled": "true"
+    },
+    {
+      "label": "Back up to Google Drive",
+      "text": "Back up to Google Drive",
+      "bounds": "[132,300][807,331]",
+      "enabled": "true"
+    },
+    {
+      "label": "No automatic backup yet",
+      "text": "No automatic backup yet",
+      "bounds": "[132,331][807,378]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup frequency",
+      "text": "Backup frequency",
+      "bounds": "[131,437][949,492]",
+      "enabled": "true"
+    },
+    {
+      "label": "Daily",
+      "text": "",
+      "bounds": "[132,535][310,637]",
+      "enabled": "true"
+    },
+    {
+      "label": "Daily",
+      "text": "Daily",
+      "bounds": "[176,558][264,613]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekly",
+      "text": "",
+      "bounds": "[330,535][550,637]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekly",
+      "text": "Weekly",
+      "bounds": "[374,558][505,613]",
+      "enabled": "true"
+    },
+    {
+      "label": "Monthly",
+      "text": "",
+      "bounds": "[572,535][806,637]",
+      "enabled": "true"
+    },
+    {
+      "label": "Monthly",
+      "text": "Monthly",
+      "bounds": "[616,558][761,613]",
+      "enabled": "true"
+    },
+    {
+      "label": "Keeps one manual backup and one automatic backup in each destination. New backups replace the older backup of the same type.",
+      "text": "Keeps one manual backup and one automatic backup in each destination. New backups replace the older backup of the same type.",
+      "bounds": "[131,678][949,803]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup",
+      "text": "",
+      "bounds": "[87,890][530,1058]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup",
+      "text": "Backup",
+      "bounds": "[241,980][375,1035]",
+      "enabled": "true"
+    },
+    {
+      "label": "Restore",
+      "text": "",
+      "bounds": "[551,890][993,1058]",
+      "enabled": "true"
+    },
+    {
+      "label": "Restore",
+      "text": "Restore",
+      "bounds": "[704,980][841,1035]",
+      "enabled": "true"
+    },
+    {
+      "label": "Share Entries",
+      "text": "",
+      "bounds": "[87,1100][530,1268]",
+      "enabled": "true"
+    },
+    {
+      "label": "Share Entries",
+      "text": "Share Entries",
+      "bounds": "[189,1190][427,1245]",
+      "enabled": "true"
+    },
+    {
+      "label": "Import Shared Entries",
+      "text": "",
+      "bounds": "[551,1100][993,1268]",
+      "enabled": "true"
+    },
+    {
+      "label": "Import Shared Entries",
+      "text": "Import Shared Entries",
+      "bounds": "[578,1190][966,1245]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 saved places on this device.",
+      "text": "1 saved places on this device.",
+      "bounds": "[86,1310][994,1363]",
+      "enabled": "true"
+    },
+    {
+      "label": "Android local backups and their recovery key stay in Downloads/LocalScout after uninstall. Restore after reinstall needs one folder authorization. Drive backups use your private Local Scout folder. Shared entries omit private notes and ratings.",
+      "text": "Android local backups and their recovery key stay in Downloads/LocalScout after uninstall. Restore after reinstall needs one folder authorization. Drive backups use your private Local Scout folder. Shared entries omit private notes and ratings.",
+      "bounds": "[168,1428][970,1631]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete LocalScout backups and the recovery key from this Google account, then disconnect Google Drive from LocalScout. This cannot be undone.",
+      "text": "Delete LocalScout backups and the recovery key from this Google account, then disconnect Google Drive from LocalScout. This cannot be undone.",
+      "bounds": "[86,1697][994,1823]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete Drive data",
+      "text": "",
+      "bounds": "[87,1866][993,2003]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete Drive data",
+      "text": "Delete Drive data",
+      "bounds": "[421,1907][728,1962]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-export type ShoppingPriority = "high" | "medium" | "low";
+export type ShoppingPriority = "normal" | "high";
 
 export type ShoppingList = {
   id: string;

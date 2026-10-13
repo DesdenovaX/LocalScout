@@ -1,0 +1,50 @@
+{
+  "name": "en-dark-factory-reset-confirm",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Factory reset Local Scout?",
+      "text": "Factory reset Local Scout?",
+      "bounds": "[207,977][951,1054]",
+      "enabled": "true"
+    },
+    {
+      "label": "This clears almost everything in the app and returns Local Scout to a fresh state. Make a backup first if you may need this data later.",
+      "text": "This clears almost everything in the app and returns Local Scout to a fresh state. Make a backup first if you may need this data later.",
+      "bounds": "[129,1096][951,1348]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[129,1390][530,1527]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "Cancel",
+      "bounds": "[267,1431][392,1486]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear",
+      "text": "",
+      "bounds": "[551,1390][951,1527]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear",
+      "text": "Clear",
+      "bounds": "[703,1431][799,1486]",
+      "enabled": "true"
+    }
+  ]
+}

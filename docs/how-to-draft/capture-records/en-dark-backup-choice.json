@@ -1,0 +1,56 @@
+{
+  "name": "en-dark-backup-choice",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Backup",
+      "text": "Backup",
+      "bounds": "[91,905][989,982]",
+      "enabled": "true"
+    },
+    {
+      "label": "Local Backup",
+      "text": "",
+      "bounds": "[92,1025][988,1162]",
+      "enabled": "true"
+    },
+    {
+      "label": "Local Backup",
+      "text": "Local Backup",
+      "bounds": "[454,1066][694,1121]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google Drive",
+      "text": "",
+      "bounds": "[92,1203][988,1339]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google Drive",
+      "text": "Google Drive",
+      "bounds": "[458,1244][690,1299]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[92,1382][988,1519]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "Cancel",
+      "bounds": "[477,1423][602,1478]",
+      "enabled": "true"
+    }
+  ]
+}

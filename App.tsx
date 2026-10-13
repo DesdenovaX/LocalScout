@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
@@ -11,7 +12,9 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } f
 import { ThemeProvider, useTheme } from "./src/theme";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
+import { ConfirmationDialog } from "./src/components/ui/ConfirmationDialog";
 import { useProximityAlert } from "./src/hooks/useProximityAlert";
+import { useManualVerificationNavigation } from "./src/hooks/useManualVerificationNavigation";
 import { hasGemmaApiKey, hydrateGemmaSettings } from "./src/services/aiSettings";
 import {
   hasCompletedWelcomeSetup,
@@ -25,6 +28,7 @@ import { AiKeySetupScreen } from "./src/screens/AiKeySetupScreen";
 import { WelcomeSetupScreen } from "./src/screens/WelcomeSetupScreen";
 import { usePlacesStore } from "./src/store/placesStore";
 import { runDueAutomaticBackups } from "./src/services/autoBackup";
+import { migrateLocalBackupsToPublicStorage } from "./src/services/backup";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 SplashScreen.setOptions({ duration: 250, fade: true });
@@ -36,6 +40,7 @@ function Root() {
   const [aiKeySetupComplete, setAiKeySetupComplete] = useState(hasCompletedAiKeySetup);
   const [permissionSetupLoading, setPermissionSetupLoading] = useState(false);
   useProximityAlert();
+  const { navigationRef, onReady } = useManualVerificationNavigation();
 
   useEffect(() => {
     let active = true;
@@ -48,7 +53,10 @@ function Root() {
         }
       })
       .catch(() => undefined);
-    const runAutomaticBackups = () => runDueAutomaticBackups(usePlacesStore.getState().places);
+    const runAutomaticBackups = async () => {
+      await migrateLocalBackupsToPublicStorage().catch((error) => console.warn("[backup] local backup migration failed:", error));
+      return runDueAutomaticBackups(usePlacesStore.getState().places);
+    };
     void usePlacesStore
       .getState()
       .hydrate()
@@ -114,7 +122,7 @@ function Root() {
 
   return (
     <ErrorBoundary>
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef} onReady={onReady}>
         <StatusBar style={mode === "dark" ? "light" : "dark"} />
         <AppNavigator />
       </NavigationContainer>
@@ -123,7 +131,7 @@ function Root() {
 }
 
 export default function App() {
-  useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     AlJazeera_400Regular: require("./assets/fonts/jazeera-regular.ttf"),
     AlJazeera_500Medium: require("./assets/fonts/jazeera-regular.ttf"),
     AlJazeera_600SemiBold: require("./assets/fonts/jazeera-bold.ttf"),
@@ -138,11 +146,19 @@ export default function App() {
     void SplashScreen.hideAsync().catch(() => undefined);
   }, []);
 
+  // Measure text only after custom fonts load, avoiding cached fallback-font widths.
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <GestureHandlerRootView onLayout={handleRootLayout} style={{ flex: 1 }}>
-      <ThemeProvider>
-        <Root />
-      </ThemeProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <ThemeProvider>
+          <Root />
+          <ConfirmationDialog root />
+        </ThemeProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

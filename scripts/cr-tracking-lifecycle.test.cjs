@@ -10,7 +10,8 @@ test("CR-05: proximity tracking uses a serialized demand controller", () => {
   const controller = read("src/services/trackingController.ts");
   assert.match(hook, /createTrackingController/);
   assert.match(hook, /getNotificationItems\(\)\.length/);
-  assert.match(hook, /trackingController\.setDesired\(explorerModeEnabled && itemCount > 0\)/);
+  assert.match(hook, /trackingController\.setDesired\(\(explorerModeEnabled && itemCount > 0\) \|\| manualBackground\)/);
+  assert.match(hook, /manualBackground = hasManualPlaces && \(await Location\.getBackgroundPermissionsAsync\(\)\)\.granted/);
   assert.match(controller, /while \(dirty\)/);
   assert.match(controller, /pending = next\.catch/);
   assert.match(controller, /if \(!desired\)/);

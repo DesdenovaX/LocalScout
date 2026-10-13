@@ -1,0 +1,92 @@
+{
+  "name": "en-dark-list-picker",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Select list",
+      "text": "",
+      "bounds": "[106,931][974,1493]",
+      "enabled": "true"
+    },
+    {
+      "label": "Select list",
+      "text": "Select list",
+      "bounds": "[151,997][352,1059]",
+      "enabled": "true"
+    },
+    {
+      "label": "New list",
+      "text": "",
+      "bounds": "[824,976][929,1081]",
+      "enabled": "true"
+    },
+    {
+      "label": "Home, 0 items",
+      "text": "",
+      "bounds": "[151,1102][929,1265]",
+      "enabled": "true"
+    },
+    {
+      "label": "Home",
+      "text": "Home",
+      "bounds": "[190,1132][638,1187]",
+      "enabled": "true"
+    },
+    {
+      "label": "0 items",
+      "text": "0 items",
+      "bounds": "[190,1187][638,1234]",
+      "enabled": "true"
+    },
+    {
+      "label": "Edit",
+      "text": "",
+      "bounds": "[669,1134][769,1234]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "",
+      "bounds": "[790,1134][890,1234]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekend, 1 item",
+      "text": "",
+      "bounds": "[151,1285][929,1448]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekend",
+      "text": "Weekend",
+      "bounds": "[190,1315][638,1370]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 item",
+      "text": "1 item",
+      "bounds": "[190,1370][638,1417]",
+      "enabled": "true"
+    },
+    {
+      "label": "Edit",
+      "text": "",
+      "bounds": "[669,1317][769,1416]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "",
+      "bounds": "[790,1317][890,1416]",
+      "enabled": "true"
+    }
+  ]
+}

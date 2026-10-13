@@ -180,6 +180,17 @@ const dynamicTranslations = readAppJsonSync<Record<string, TranslationPair>>(
 );
 let translationVersion = 0;
 const groupsByAlias = buildGroupsByAlias();
+const translationListeners = new Set<() => void>();
+const pendingTranslations = new Map<string, Promise<TranslationPair | undefined>>();
+
+export function subscribeTermTranslations(listener: () => void) {
+  translationListeners.add(listener);
+  return () => translationListeners.delete(listener);
+}
+
+function notifyTermTranslationChange() {
+  translationListeners.forEach((listener) => listener());
+}
 
 function normalize(value: string) {
   return normalizeTermForMatch(value);
@@ -201,6 +212,7 @@ export function reloadTermTranslationCache() {
   }
   Object.assign(dynamicTranslations, reloaded);
   translationVersion += 1;
+  notifyTermTranslationChange();
 }
 
 export function getTranslatedTerm(value: string, language: string) {
@@ -236,6 +248,7 @@ export function saveTermTranslationPair(term: string, pair: TranslationPair) {
   dynamicTranslations[normalized] = { en, ar };
   translationVersion += 1;
   writeAppJsonSync(DYNAMIC_TRANSLATIONS_KEY, dynamicTranslations);
+  notifyTermTranslationChange();
   return true;
 }
 
@@ -270,14 +283,42 @@ function buildGroupsByAlias() {
   return byAlias;
 }
 
-export async function translateTermAndCache(term: string): Promise<TranslationPair | undefined> {
+export function translateTermAndCache(term: string): Promise<TranslationPair | undefined> {
   const generation = getDataGeneration();
-  if (!isDataGenerationCurrent(generation)) return undefined;
   const normalized = normalize(term);
+  if (!normalized || !isDataGenerationCurrent(generation)) return Promise.resolve(undefined);
   const existing = getTermTranslationPair(term);
   if (existing.en && existing.ar) {
-    return { en: existing.en, ar: existing.ar };
+    return Promise.resolve({ en: existing.en, ar: existing.ar });
   }
+  const pending = pendingTranslations.get(normalized);
+  if (pending) return pending;
+
+  const request = translateTermAndCacheUncached(term, normalized, generation).finally(() => {
+    if (pendingTranslations.get(normalized) === request) pendingTranslations.delete(normalized);
+  });
+  pendingTranslations.set(normalized, request);
+  return request;
+}
+
+export async function translateTermsAndCache(terms: string[], concurrency = 3) {
+  const uniqueTerms = Array.from(new Map(terms.map((term) => [normalize(term), term.trim()])).values()).filter(Boolean);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < uniqueTerms.length) {
+      const term = uniqueTerms[nextIndex++];
+      try {
+        await translateTermAndCache(term);
+      } catch {
+        // Best-effort translation should never block app screens or saved data.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, concurrency), uniqueTerms.length) }, worker));
+}
+
+async function translateTermAndCacheUncached(term: string, normalized: string, generation: number): Promise<TranslationPair | undefined> {
+  if (!isDataGenerationCurrent(generation)) return undefined;
 
   if (!(await hasAiApiKey())) {
     return undefined;
@@ -302,6 +343,7 @@ export async function translateTermAndCache(term: string): Promise<TranslationPa
         dynamicTranslations[normalized] = pair;
         translationVersion += 1;
         writeAppJsonSync(DYNAMIC_TRANSLATIONS_KEY, dynamicTranslations);
+        notifyTermTranslationChange();
         return pair;
       }
     }

@@ -1,0 +1,62 @@
+{
+  "name": "en-dark-restore-choice",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Restore",
+      "text": "Restore",
+      "bounds": "[91,790][989,867]",
+      "enabled": "true"
+    },
+    {
+      "label": "After reinstalling, select Downloads/LocalScout in Android's picker and tap Use this folder once. LocalScout then finds the latest backup and its key automatically. Access is limited to that folder.",
+      "text": "After reinstalling, select Downloads/LocalScout in Android's picker and tap Use this folder once. LocalScout then finds the latest backup and its key automatically. Access is limited to that folder.",
+      "bounds": "[91,909][989,1097]",
+      "enabled": "true"
+    },
+    {
+      "label": "Local Restore",
+      "text": "",
+      "bounds": "[92,1140][988,1277]",
+      "enabled": "true"
+    },
+    {
+      "label": "Local Restore",
+      "text": "Local Restore",
+      "bounds": "[453,1181][696,1236]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google Drive",
+      "text": "",
+      "bounds": "[92,1318][988,1454]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google Drive",
+      "text": "Google Drive",
+      "bounds": "[458,1359][690,1414]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[92,1497][988,1634]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "Cancel",
+      "bounds": "[477,1538][602,1593]",
+      "enabled": "true"
+    }
+  ]
+}

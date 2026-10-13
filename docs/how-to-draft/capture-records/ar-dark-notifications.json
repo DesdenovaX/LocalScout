@@ -1,0 +1,224 @@
+{
+  "name": "ar-dark-notifications",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "رجوع",
+      "text": "",
+      "bounds": "[42,185][158,301]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإشعارات",
+      "text": "الإشعارات",
+      "bounds": "[178,184][1038,302]",
+      "enabled": "true"
+    },
+    {
+      "label": "نطاق التنبيه",
+      "text": "نطاق التنبيه",
+      "bounds": "[218,389][995,460]",
+      "enabled": "true"
+    },
+    {
+      "label": "اختار تبقى قريب قد إيه قبل ما لوكال سكاوت يفكرك.",
+      "text": "اختار تبقى قريب قد إيه قبل ما لوكال سكاوت يفكرك.",
+      "bounds": "[218,460][995,522]",
+      "enabled": "true"
+    },
+    {
+      "label": "100 م",
+      "text": "",
+      "bounds": "[87,543][268,655]",
+      "enabled": "true"
+    },
+    {
+      "label": "100 م",
+      "text": "100 م",
+      "bounds": "[131,566][223,631]",
+      "enabled": "true"
+    },
+    {
+      "label": "200 م",
+      "text": "",
+      "bounds": "[289,543][477,655]",
+      "enabled": "true"
+    },
+    {
+      "label": "200 م",
+      "text": "200 م",
+      "bounds": "[333,566][432,631]",
+      "enabled": "true"
+    },
+    {
+      "label": "300 م",
+      "text": "",
+      "bounds": "[499,543][687,655]",
+      "enabled": "true"
+    },
+    {
+      "label": "300 م",
+      "text": "300 م",
+      "bounds": "[543,566][642,631]",
+      "enabled": "true"
+    },
+    {
+      "label": "500 م",
+      "text": "",
+      "bounds": "[708,543][897,655]",
+      "enabled": "true"
+    },
+    {
+      "label": "500 م",
+      "text": "500 م",
+      "bounds": "[752,566][851,631]",
+      "enabled": "true"
+    },
+    {
+      "label": "750 م",
+      "text": "",
+      "bounds": "[87,676][271,788]",
+      "enabled": "true"
+    },
+    {
+      "label": "750 م",
+      "text": "750 م",
+      "bounds": "[131,699][226,764]",
+      "enabled": "true"
+    },
+    {
+      "label": "1000 م",
+      "text": "",
+      "bounds": "[292,676][496,788]",
+      "enabled": "true"
+    },
+    {
+      "label": "1000 م",
+      "text": "1000 م",
+      "bounds": "[336,699][451,764]",
+      "enabled": "true"
+    },
+    {
+      "label": "مخصص",
+      "text": "",
+      "bounds": "[518,676][718,786]",
+      "enabled": "true"
+    },
+    {
+      "label": "مخصص",
+      "text": "مخصص",
+      "bounds": "[562,699][673,762]",
+      "enabled": "true"
+    },
+    {
+      "label": "صوت التنبيه",
+      "text": "صوت التنبيه",
+      "bounds": "[218,830][995,901]",
+      "enabled": "true"
+    },
+    {
+      "label": "اختار الصوت المستخدم لتذكير الأماكن القريبة.",
+      "text": "اختار الصوت المستخدم لتذكير الأماكن القريبة.",
+      "bounds": "[218,901][995,963]",
+      "enabled": "true"
+    },
+    {
+      "label": "الافتراضي",
+      "text": "",
+      "bounds": "[87,984][311,1094]",
+      "enabled": "true"
+    },
+    {
+      "label": "الافتراضي",
+      "text": "الافتراضي",
+      "bounds": "[131,1007][266,1070]",
+      "enabled": "true"
+    },
+    {
+      "label": "مخصص",
+      "text": "",
+      "bounds": "[332,984][532,1094]",
+      "enabled": "true"
+    },
+    {
+      "label": "مخصص",
+      "text": "مخصص",
+      "bounds": "[376,1007][487,1070]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "إضافة",
+      "bounds": "[501,2289][582,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "name": "ar-dark-list-delete-confirm",
+  "date": "2026-10-12",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "تأكيد الحذف",
+      "text": "تأكيد الحذف",
+      "bounds": "[147,1257][1043,1359]",
+      "enabled": "true"
+    },
+    {
+      "label": "هل تريد حذف Guide_Voice_Demo؟",
+      "text": "هل تريد حذف Guide_Voice_Demo؟",
+      "bounds": "[147,1407][1133,1479]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[147,1527][628,1683]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "حذف",
+      "bounds": "[323,1564][452,1647]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[652,1527][1133,1683]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "إلغاء",
+      "bounds": "[834,1564][951,1647]",
+      "enabled": "true"
+    }
+  ]
+}

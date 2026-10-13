@@ -1,0 +1,122 @@
+{
+  "name": "en-dark-place-details",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Back",
+      "text": "",
+      "bounds": "[42,229][189,376]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee_Shop_Demo",
+      "text": "Coffee_Shop_Demo",
+      "bounds": "[231,184][849,369]",
+      "enabled": "true"
+    },
+    {
+      "label": "(Manual Add)",
+      "text": "(Manual Add)",
+      "bounds": "[231,374][849,421]",
+      "enabled": "true"
+    },
+    {
+      "label": "Details",
+      "text": "",
+      "bounds": "[891,229][1038,376]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[123,1024][303,1066]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[432,1024][612,1066]",
+      "enabled": "true"
+    },
+    {
+      "label": "+1 202 555 0147",
+      "text": "+1 202 555 0147",
+      "bounds": "[128,1172][889,1227]",
+      "enabled": "true"
+    },
+    {
+      "label": "Call +1 202 555 0147",
+      "text": "",
+      "bounds": "[909,1142][1025,1258]",
+      "enabled": "true"
+    },
+    {
+      "label": "Quality Rating",
+      "text": "Quality Rating",
+      "bounds": "[66,1338][434,1393]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear rating",
+      "text": "",
+      "bounds": "[449,1337][507,1394]",
+      "enabled": "true"
+    },
+    {
+      "label": "Quality Rating",
+      "text": "",
+      "bounds": "[55,1413][517,1497]",
+      "enabled": "true"
+    },
+    {
+      "label": "Price Rating",
+      "text": "Price Rating",
+      "bounds": "[575,1338][942,1393]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear rating",
+      "text": "",
+      "bounds": "[958,1337][1015,1394]",
+      "enabled": "true"
+    },
+    {
+      "label": "Price Rating",
+      "text": "",
+      "bounds": "[564,1413][1026,1497]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show on Map",
+      "text": "",
+      "bounds": "[42,1581][530,1717]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show on Map",
+      "text": "Show on Map",
+      "bounds": "[199,1622][441,1677]",
+      "enabled": "true"
+    },
+    {
+      "label": "Open in Google Maps",
+      "text": "",
+      "bounds": "[551,1581][1038,1717]",
+      "enabled": "true"
+    },
+    {
+      "label": "Open in Google Maps",
+      "text": "Open in Google Maps",
+      "bounds": "[677,1599][981,1699]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "name": "ar-dark-shopping-item-saved",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "1 عنصر",
+      "text": "1 عنصر",
+      "bounds": "[42,163][625,217]",
+      "enabled": "true"
+    },
+    {
+      "label": "قوايمي",
+      "text": "قوايمي",
+      "bounds": "[42,219][625,337]",
+      "enabled": "true"
+    },
+    {
+      "label": "وضع المستكشف",
+      "text": "وضع المستكشف",
+      "bounds": "[717,223][903,277]",
+      "enabled": "true"
+    },
+    {
+      "label": "وضع المستكشف",
+      "text": "",
+      "bounds": "[916,215][1038,286]",
+      "enabled": "true"
+    },
+    {
+      "label": "Select list",
+      "text": "",
+      "bounds": "[42,364][886,495]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekend",
+      "text": "Weekend",
+      "bounds": "[168,372][789,432]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإشعارات مفعلة",
+      "text": "الإشعارات مفعلة",
+      "bounds": "[168,434][789,487]",
+      "enabled": "true"
+    },
+    {
+      "label": "إيقاف إشعارات القائمة",
+      "text": "",
+      "bounds": "[907,364][1038,495]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee",
+      "text": "Coffee",
+      "bounds": "[81,585][467,643]",
+      "enabled": "true"
+    },
+    {
+      "label": "إيقاف إشعارات العنصر",
+      "text": "",
+      "bounds": "[899,581][999,681]",
+      "enabled": "true"
+    },
+    {
+      "label": "كمية",
+      "text": "كمية",
+      "bounds": "[107,733][177,787]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 cup",
+      "text": "1 cup",
+      "bounds": "[193,723][319,798]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe",
+      "text": "Cafe",
+      "bounds": "[448,739][521,781]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[534,737][975,782]",
+      "enabled": "true"
+    },
+    {
+      "label": "لسه مفيش مكان محفوظ",
+      "text": "",
+      "bounds": "[81,870][297,964]",
+      "enabled": "false"
+    },
+    {
+      "label": "تم",
+      "text": "",
+      "bounds": "[315,870][531,964]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل",
+      "text": "",
+      "bounds": "[549,870][765,964]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[783,870][999,964]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "إضافة",
+      "bounds": "[501,2289][582,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

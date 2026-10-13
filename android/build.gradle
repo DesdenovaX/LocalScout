@@ -22,3 +22,21 @@ allprojects {
 
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"
+
+// pnpm store paths are deep enough to exceed Windows' path limit for generated
+// CMake/Prefab files. Stage dependency native builds under the shorter, ignored
+// project-level directory. The app configures its own staging path.
+subprojects { nativeProject ->
+  if (System.getProperty("os.name").toLowerCase().contains("windows") &&
+      nativeProject.name != "app") {
+    nativeProject.afterEvaluate {
+      def androidExtension = nativeProject.extensions.findByName("android")
+      if (androidExtension != null && androidExtension.externalNativeBuild.cmake != null) {
+        if (nativeProject.name != "app") {
+          androidExtension.externalNativeBuild.cmake.buildStagingDirectory =
+              new File(rootProject.projectDir, "app-cxx/${nativeProject.name}")
+        }
+      }
+    }
+  }
+}

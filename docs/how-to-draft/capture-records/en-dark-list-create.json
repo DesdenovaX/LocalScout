@@ -1,0 +1,50 @@
+{
+  "name": "en-dark-list-create",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "New list",
+      "text": "New list",
+      "bounds": "[91,987][989,1064]",
+      "enabled": "true"
+    },
+    {
+      "label": "List name",
+      "text": "List name",
+      "bounds": "[136,1112][943,1255]",
+      "enabled": "true"
+    },
+    {
+      "label": "Save",
+      "text": "",
+      "bounds": "[92,1301][530,1437]",
+      "enabled": "false"
+    },
+    {
+      "label": "Save",
+      "text": "Save",
+      "bounds": "[267,1342][355,1397]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[551,1301][988,1437]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "Cancel",
+      "bounds": "[707,1342][832,1397]",
+      "enabled": "true"
+    }
+  ]
+}

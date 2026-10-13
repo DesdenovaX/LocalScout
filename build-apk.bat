@@ -9,6 +9,7 @@ set "GRADLE_TASK="
 set "APK_PATH="
 set "ARCHS=arm64-v8a"
 set "NO_PAUSE="
+set "NO_INSTALL="
 set "CLEAN_BUILD="
 set "BUILD_TYPE_ARG="
 
@@ -18,9 +19,12 @@ if /I "%~1"=="--help" goto usage
 if /I "%~1"=="help" goto usage
 if /I "%~1"=="/?" goto usage
 if /I "%~1"=="--no-pause" set "NO_PAUSE=1"
+if /I "%~1"=="--no-install" set "NO_INSTALL=1"
 if /I "%~1"=="--clean" set "CLEAN_BUILD=1"
 if /I "%~1"=="clean" set "CLEAN_BUILD=1"
 if /I "%~1"=="all" set "ARCHS=armeabi-v7a,arm64-v8a,x86,x86_64"
+if /I "%~1"=="x86_64" set "ARCHS=x86_64"
+if /I "%~1"=="arm64-v8a" set "ARCHS=arm64-v8a"
 if /I "%~1"=="preview" set "BUILD_TYPE_ARG=Preview"
 if /I "%~1"=="--preview" set "BUILD_TYPE_ARG=Preview"
 if /I "%~1"=="debug" set "BUILD_TYPE_ARG=Debug"
@@ -117,6 +121,7 @@ echo %APK_PATH%
 for %%F in ("%APK_PATH%") do echo Size: %%~zF bytes
 echo.
 
+if defined NO_INSTALL goto done
 call :find_adb
 if not defined ADB_EXE (
   echo adb was not found. APK is ready, but automatic install is skipped.
@@ -177,11 +182,17 @@ echo.
 echo   build-apk.bat preview all
 echo     Builds a larger multi-architecture preview APK.
 echo.
+echo   build-apk.bat preview x86_64 --no-install --no-pause
+echo     Builds the optimized standalone APK for an x86_64 emulator.
+echo.
 echo   build-apk.bat debug all
 echo     Builds a larger multi-architecture debug APK.
 echo.
 echo   build-apk.bat --no-pause
 echo     Same as default, but does not pause before exit.
+echo.
+echo   build-apk.bat preview --no-install
+echo     Builds the APK without offering to install it.
 echo.
 echo   build-apk.bat debug --clean
 echo     Cleans stale native/generated artifacts before building. Use after a package rename.

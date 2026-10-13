@@ -6,6 +6,7 @@ import {
   PressEvent,
   PressEventWithFeatures,
   UserLocation,
+  useCurrentPosition,
   type CameraRef,
   GeoJSONSource,
   Layer,
@@ -14,22 +15,28 @@ import {
 } from "@maplibre/maplibre-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NativeSyntheticEvent, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Place, PlaceLocation } from "../../types/place";
 import { getMapStyle, MapStyleId } from "../../services/mapStyles";
 import { distanceMeters } from "../../services/location";
 import { useTheme } from "../../theme";
-import { PlacePin } from "./PlacePin";
+import { ClusterPin, PlacePin } from "./PlacePin";
+import { getClusterPinHeight, getPlacePinDiameter } from "./pinSizing";
 import { PlacePopup } from "./PlacePopup";
+import { getPinnedLocation } from "../../services/manualPlaces";
 
 type LocalScoutMapProps = {
   places?: Place[];
   center?: PlaceLocation;
+  /** Camera target independent of the selected pin, used by manual location pickers. */
+  cameraCenter?: PlaceLocation;
   distanceOrigin?: PlaceLocation;
   selectedPlaceId?: string;
   onSelectPlace?: (place: Place) => void;
   onDismissPlace?: () => void;
   onDetails?: (place: Place) => void;
   onLocationChange?: (location: PlaceLocation) => void;
+  onAddPinnedPlace?: (location: PlaceLocation) => void;
   styleId?: MapStyleId;
   zoom?: number;
   mini?: boolean;
@@ -71,13 +78,13 @@ const MAP_MAX_ZOOM = 20;
 const PLACE_CLUSTER_START_PERCENT = 75;
 const PLACE_CLUSTER_MAX_ZOOM = MAP_MIN_ZOOM + ((MAP_MAX_ZOOM - MAP_MIN_ZOOM) * PLACE_CLUSTER_START_PERCENT) / 100;
 const MAX_RENDERED_PLACE_MARKERS = 800;
-const PLACE_PIN_DIAMETER = 22;
-const CLUSTER_MARKER_DIAMETER = 58;
+const INITIAL_PLACE_MARKER_LIMIT = 200;
 
 type PlaceFeatureProperties = {
   kind: "place" | "cluster";
   id?: string;
   name?: string;
+  category?: string;
   count?: number;
   countLabel?: string;
 };
@@ -85,12 +92,14 @@ type PlaceFeatureProperties = {
 export function LocalScoutMap({
   places = [],
   center,
+  cameraCenter,
   distanceOrigin,
   selectedPlaceId,
   onSelectPlace,
   onDismissPlace,
   onDetails,
   onLocationChange,
+  onAddPinnedPlace,
   styleId = "osm",
   zoom,
   mini,
@@ -104,14 +113,17 @@ export function LocalScoutMap({
   onGestureEnd,
   onViewportChange,
 }: LocalScoutMapProps) {
-  const mapCenter = center ?? (mini ? places[0]?.location : undefined) ?? DEFAULT_CENTER;
+  const mapCenter = cameraCenter ?? center ?? (mini ? places[0]?.location : undefined) ?? DEFAULT_CENTER;
   const mapStyle = getMapStyle(styleId);
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [internalSelectedPlaceId, setInternalSelectedPlaceId] = useState<string | undefined>();
+  const [pendingPin, setPendingPin] = useState<PlaceLocation>();
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [bearingOverride, setBearingOverride] = useState<{ styleId: MapStyleId; bearing: number } | undefined>();
   const [mapLayout, setMapLayout] = useState({ width: 0, height: 0 });
+  const [mapLoadRevision, setMapLoadRevision] = useState(0);
   const [viewportBounds, setViewportBounds] = useState<MapViewport["bounds"] | undefined>();
   const placeById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
   const activePlaceId = selectedPlaceId ?? internalSelectedPlaceId;
@@ -127,6 +139,7 @@ export function LocalScoutMap({
   const defaultBearing = use3dCamera ? -24 : 0;
   const resolvedBearing = bearingOverride?.styleId === styleId ? bearingOverride.bearing : defaultBearing;
   const [viewportZoom, setViewportZoom] = useState(resolvedZoom);
+  const [pinZoom, setPinZoom] = useState(resolvedZoom);
   // Cluster whenever zoom is low OR the loaded set exceeds the custom-marker
   // render cap: previously an unclustered >800-place set produced an EMPTY
   // marker array while all native layers stayed hidden — a populated map
@@ -152,16 +165,18 @@ export function LocalScoutMap({
     [mapLayout, places, shouldClusterPlaces, viewportBounds, viewportZoom]
   );
   const markerFeatures = useMemo(() => {
-    if (mini) {
-      return [];
+    if (mini) return [];
+    const features = placesGeoJson.features.slice(0, MAX_RENDERED_PLACE_MARKERS);
+    if (
+      activePlace &&
+      Number.isFinite(activePlace.location.latitude) &&
+      Number.isFinite(activePlace.location.longitude) &&
+      !features.some((feature) => feature.properties.id === activePlace.id)
+    ) {
+      return [...features.slice(0, MAX_RENDERED_PLACE_MARKERS - 1), placeToFeature(activePlace)];
     }
-    if (shouldClusterPlaces) {
-      return placesGeoJson.features;
-    }
-    // With clustering forced on for over-cap sets, reaching here means the
-    // feature count is within the cap — render it.
-    return placesGeoJson.features;
-  }, [mini, placesGeoJson.features, shouldClusterPlaces]);
+    return features;
+  }, [activePlace, mini, placesGeoJson.features]);
 
   const emitViewportChange = useCallback(
     (viewState: Pick<ViewState, "bounds" | "zoom">) => {
@@ -170,6 +185,12 @@ export function LocalScoutMap({
         return;
       }
       setViewportZoom(viewState.zoom);
+      setPinZoom((current) =>
+        getPlacePinDiameter(current) === getPlacePinDiameter(viewState.zoom) &&
+        getClusterPinHeight(current) === getClusterPinHeight(viewState.zoom)
+          ? current
+          : viewState.zoom
+      );
       setViewportBounds({ west, south, east, north });
       onViewportChange?.({
         bounds: { west, south, east, north },
@@ -178,6 +199,18 @@ export function LocalScoutMap({
     },
     [onViewportChange]
   );
+
+  const updatePinZoom = useCallback((event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+    const zoom = event.nativeEvent.zoom;
+    if (!Number.isFinite(zoom)) {
+      return;
+    }
+    setPinZoom((current) =>
+      getPlacePinDiameter(current) === getPlacePinDiameter(zoom) && getClusterPinHeight(current) === getClusterPinHeight(zoom)
+        ? current
+        : zoom
+    );
+  }, []);
 
   const emitCurrentViewport = useCallback(() => {
     if (!onViewportChange) {
@@ -189,8 +222,8 @@ export function LocalScoutMap({
       .catch(() => undefined);
   }, [emitViewportChange, onViewportChange]);
 
-  const cameraCenterLatitude = center?.latitude;
-  const cameraCenterLongitude = center?.longitude;
+  const cameraCenterLatitude = (cameraCenter ?? center)?.latitude;
+  const cameraCenterLongitude = (cameraCenter ?? center)?.longitude;
   const cameraPaddingBottom = cameraPadding?.bottom;
   const cameraPaddingLeft = cameraPadding?.left;
   const cameraPaddingRight = cameraPadding?.right;
@@ -226,6 +259,7 @@ export function LocalScoutMap({
     cameraRequest,
     followCenter,
     hasCameraPadding,
+    mapLoadRevision,
     resolvedBearing,
     resolvedPitch,
     resolvedZoom,
@@ -245,6 +279,7 @@ export function LocalScoutMap({
   }, [northRequest, resolvedPitch, styleId]);
 
   const handleMapPress = (event: NativeSyntheticEvent<PressEvent>) => {
+    setPendingPin(undefined);
     if (activePlaceId) {
       setInternalSelectedPlaceId(undefined);
       onDismissPlace?.();
@@ -287,6 +322,7 @@ export function LocalScoutMap({
     }
     const place = placeById.get(placeId);
     if (place) {
+      setPendingPin(undefined);
       setInternalSelectedPlaceId(placeId);
       onSelectPlace?.(place);
     }
@@ -310,6 +346,7 @@ export function LocalScoutMap({
     }
     const place = placeById.get(placeId);
     if (place) {
+      setPendingPin(undefined);
       setInternalSelectedPlaceId(placeId);
       onSelectPlace?.(place);
     }
@@ -334,14 +371,49 @@ export function LocalScoutMap({
         mapStyle={mapStyle.style}
         logo={false}
         onPress={handleMapPress}
-        onDidFinishLoadingMap={emitCurrentViewport}
+        onLongPress={onAddPinnedPlace && !mini ? (event) => {
+          const pinnedLocation = getPinnedLocation(event.nativeEvent.lngLat);
+          if (!pinnedLocation) return;
+          setInternalSelectedPlaceId(undefined);
+          onDismissPlace?.();
+          setPendingPin(pinnedLocation);
+        } : undefined}
+        onRegionIsChanging={updatePinZoom}
+        onDidFinishLoadingMap={() => {
+          setMapLoadRevision((revision) => revision + 1);
+          emitCurrentViewport();
+        }}
         onRegionDidChange={(event: NativeSyntheticEvent<ViewStateChangeEvent>) => emitViewportChange(event.nativeEvent)}
       >
         <Camera ref={cameraRef} initialViewState={initialViewState} minZoom={MAP_MIN_ZOOM} maxZoom={MAP_MAX_ZOOM} />
-        {!mini && center ? <UserLocation animated heading /> : null}
+        {!mini ? <SelfLocationIndicator /> : null}
+        {!mini && pendingPin ? (
+          <Marker
+            id="manual-place-pin"
+            lngLat={[pendingPin.longitude, pendingPin.latitude]}
+            anchor="bottom"
+            accessibilityRole="button"
+            accessibilityLabel={t("add.addPinnedPlace")}
+            onPress={(event) => {
+              event.stopPropagation();
+              onAddPinnedPlace?.(pendingPin);
+              setPendingPin(undefined);
+            }}
+          >
+            <View style={{ alignItems: "center", gap: 4 }}>
+              <View
+                pointerEvents="none"
+                style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, borderColor: colors.primary, borderWidth: 2, alignItems: "center", justifyContent: "center" }}
+              >
+                <Text style={{ color: colors.primary, fontSize: 28, lineHeight: 32 }}>+</Text>
+              </View>
+              <PlacePin zoom={pinZoom} />
+            </View>
+          </Marker>
+        ) : null}
         {mini && center ? (
-          <Marker id="selected-location" lngLat={[center.longitude, center.latitude]}>
-            <PlacePin />
+          <Marker id="selected-location" lngLat={[center.longitude, center.latitude]} anchor="bottom">
+            <PlacePin zoom={pinZoom} />
           </Marker>
         ) : null}
         <GeoJSONSource id="places-source" data={placesGeoJson} onPress={onShapePress}>
@@ -431,23 +503,11 @@ export function LocalScoutMap({
                 lngLat={[longitude, latitude]}
                 onPress={() => focusCluster(feature.geometry.coordinates)}
               >
-                <View
-                  style={[
-                    styles.clusterMarker,
-                    {
-                      borderColor: getClusterColor(count, colors),
-                      backgroundColor: getClusterSoftColor(count, colors),
-                      shadowColor: colors.shadow,
-                    },
-                  ]}
-                >
-                  <View style={[styles.clusterOrbit, { borderColor: getClusterColor(count, colors) }]} />
-                  <View style={[styles.clusterCore, { backgroundColor: getClusterColor(count, colors), borderColor: colors.surface }]}>
-                    <Text style={[styles.clusterText, { color: colors.surface }]}>{feature.properties.countLabel}</Text>
-                  </View>
-                  <View style={[styles.clusterSpark, styles.clusterSparkTop, { backgroundColor: getClusterColor(count, colors) }]} />
-                  <View style={[styles.clusterSpark, styles.clusterSparkBottom, { backgroundColor: getClusterColor(count, colors) }]} />
-                </View>
+                <ClusterPin
+                  accessibilityLabel={t("directory.placeCount", { count })}
+                  countLabel={feature.properties.countLabel ?? String(count)}
+                  zoom={pinZoom}
+                />
               </Marker>
             );
           }
@@ -457,8 +517,14 @@ export function LocalScoutMap({
               id={feature.properties.id}
               lngLat={[longitude, latitude]}
               onPress={() => selectFeaturePlace(feature.properties.id)}
+              anchor="bottom"
             >
-              <PlacePin accessibilityLabel={feature.properties.name} />
+              <PlacePin
+                accessibilityLabel={feature.properties.name}
+                category={feature.properties.category || "store"}
+                selected={feature.properties.id === activePlaceId}
+                zoom={pinZoom}
+              />
             </Marker>
           );
         })}
@@ -469,6 +535,67 @@ export function LocalScoutMap({
         </View>
       ) : null}
     </View>
+  );
+}
+
+function SelfLocationIndicator() {
+  const position = useCurrentPosition();
+  const heading = position?.coords.heading;
+
+  // Keep custom layers inside the live source so they mount only after a GPS fix.
+  // UserLocation also registers the built-in heading image when heading is enabled.
+  // The source filters null children before cloning them. Explicit keys keep a
+  // heading update from reusing another layer whose native ID cannot change.
+  return (
+    <UserLocation animated heading>
+      <Layer
+        key="self-location-halo"
+        id="self-location-halo"
+        type="circle"
+        paint={{
+          "circle-radius": 18,
+          "circle-color": "#1565C0",
+          "circle-opacity": 0.2,
+          "circle-pitch-alignment": "viewport",
+        }}
+      />
+      {typeof heading === "number" && Number.isFinite(heading) && heading >= 0 ? (
+        <Layer
+          key="self-location-heading"
+          id="self-location-heading"
+          type="symbol"
+          layout={{
+            "icon-image": "mlrn-user-location-puck-heading",
+            "icon-allow-overlap": true,
+            "icon-pitch-alignment": "map",
+            "icon-rotation-alignment": "map",
+            "icon-rotate": heading,
+          }}
+        />
+      ) : null}
+      <Layer
+        key="self-location-outline"
+        id="self-location-outline"
+        type="circle"
+        paint={{
+          "circle-radius": 12,
+          "circle-color": "#FFFFFF",
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#0D47A1",
+          "circle-pitch-alignment": "viewport",
+        }}
+      />
+      <Layer
+        key="self-location-dot"
+        id="self-location-dot"
+        type="circle"
+        paint={{
+          "circle-radius": 8,
+          "circle-color": "#1565C0",
+          "circle-pitch-alignment": "viewport",
+        }}
+      />
+    </UserLocation>
   );
 }
 
@@ -502,11 +629,12 @@ function buildClusteredPlaceFeatures(
   }
 ): GeoJSON.Feature<GeoJSON.Point, PlaceFeatureProperties>[] {
   if (!options.bounds || options.layout.width <= 0 || options.layout.height <= 0) {
-    return places.map(placeToFeature);
+    // The map has not reported its viewport yet. Keep the first frame cheap;
+    // the viewport callback replaces this preview with clustered places.
+    return places.slice(0, INITIAL_PLACE_MARKER_LIMIT).map(placeToFeature);
   }
 
-  const radius = getClusterCollisionDistance(options.zoom);
-  const radiusSquared = radius * radius;
+  const initialRadius = getClusterCollisionDistance(options.zoom);
   const projectedPlaces = places
     .map((place) => ({
       place,
@@ -517,64 +645,27 @@ function buildClusteredPlaceFeatures(
         options.layout
       ),
     }))
-    .filter((projected) => projected.screen);
-  const parent = projectedPlaces.map((_, index) => index);
-  const cells = new Map<string, number[]>();
+    .filter((projected) => {
+      const screen = projected.screen;
+      return Boolean(
+        screen &&
+        screen.x >= -initialRadius * 2 &&
+        screen.x <= options.layout.width + initialRadius * 2 &&
+        screen.y >= -initialRadius * 2 &&
+        screen.y <= options.layout.height + initialRadius * 2
+      );
+    });
 
-  projectedPlaces.forEach((projected, index) => {
-    const screen = projected.screen as { x: number; y: number };
-    const cellX = Math.floor(screen.x / radius);
-    const cellY = Math.floor(screen.y / radius);
-    for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
-      for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
-        const nearby = cells.get(`${cellX + offsetX}:${cellY + offsetY}`);
-        if (!nearby) {
-          continue;
-        }
-        nearby.forEach((nearbyIndex) => {
-          const candidate = projectedPlaces[nearbyIndex];
-          const candidateScreen = candidate.screen as { x: number; y: number };
-          const dx = screen.x - candidateScreen.x;
-          const dy = screen.y - candidateScreen.y;
-          if (dx * dx + dy * dy <= radiusSquared) {
-            unionCluster(parent, index, nearbyIndex);
-          }
-        });
-      }
-    }
-    const key = `${cellX}:${cellY}`;
-    const bucket = cells.get(key);
-    if (bucket) {
-      bucket.push(index);
-    } else {
-      cells.set(key, [index]);
-    }
-  });
-
-  const groups = new Map<
-    number,
-    {
-      places: Place[];
-      longitudeSum: number;
-      latitudeSum: number;
-    }
-  >();
-
-  projectedPlaces.forEach(({ place }, index) => {
-    const root = findClusterRoot(parent, index);
-    const group = groups.get(root);
-    if (group) {
-      group.places.push(place);
-      group.longitudeSum += place.location.longitude;
-      group.latitudeSum += place.location.latitude;
-    } else {
-      groups.set(root, {
-        places: [place],
-        longitudeSum: place.location.longitude,
-        latitudeSum: place.location.latitude,
-      });
-    }
-  });
+  // Grid grouping takes linear time even when thousands of places overlap.
+  // Increase the cell size only when necessary to stay within the native
+  // custom-marker budget, keeping every visible place represented by a pin
+  // or cluster.
+  let radius = initialRadius;
+  let groups = groupProjectedPlaces(projectedPlaces, radius);
+  while (groups.size > MAX_RENDERED_PLACE_MARKERS) {
+    radius *= 1.5;
+    groups = groupProjectedPlaces(projectedPlaces, radius);
+  }
 
   return Array.from(groups.values()).flatMap<GeoJSON.Feature<GeoJSON.Point, PlaceFeatureProperties>>((group) => {
     if (group.places.length < 2) {
@@ -604,6 +695,27 @@ function buildClusteredPlaceFeatures(
   });
 }
 
+function groupProjectedPlaces(projectedPlaces: { place: Place; screen: { x: number; y: number } | undefined }[], radius: number) {
+  const groups = new Map<string, { places: Place[]; longitudeSum: number; latitudeSum: number }>();
+  for (const { place, screen } of projectedPlaces) {
+    if (!screen) continue;
+    const cell = `${Math.floor(screen.x / radius)}:${Math.floor(screen.y / radius)}`;
+    const group = groups.get(cell);
+    if (group) {
+      group.places.push(place);
+      group.longitudeSum += place.location.longitude;
+      group.latitudeSum += place.location.latitude;
+    } else {
+      groups.set(cell, {
+        places: [place],
+        longitudeSum: place.location.longitude,
+        latitudeSum: place.location.latitude,
+      });
+    }
+  }
+  return groups;
+}
+
 function placeToFeature(place: Place) {
   return {
     type: "Feature" as const,
@@ -612,6 +724,7 @@ function placeToFeature(place: Place) {
       kind: "place" as const,
       id: place.id,
       name: place.name ?? "",
+      category: place.categories[0],
     },
     geometry: {
       type: "Point" as const,
@@ -621,10 +734,8 @@ function placeToFeature(place: Place) {
 }
 
 function getClusterCollisionDistance(zoom: number) {
-  const zoomPercent = Math.max(0, Math.min(100, ((zoom - MAP_MIN_ZOOM) / (MAP_MAX_ZOOM - MAP_MIN_ZOOM)) * 100));
-  const zoomOutProgress = Math.max(0, Math.min(1, (PLACE_CLUSTER_START_PERCENT - zoomPercent) / PLACE_CLUSTER_START_PERCENT));
-  const drawnDiameter = PLACE_PIN_DIAMETER + (CLUSTER_MARKER_DIAMETER - PLACE_PIN_DIAMETER) * zoomOutProgress;
-  return Math.max(18, drawnDiameter * 0.82);
+  const zoomOutProgress = Math.max(0, Math.min(1, (PLACE_CLUSTER_MAX_ZOOM - zoom) / (PLACE_CLUSTER_MAX_ZOOM - MAP_MIN_ZOOM)));
+  return 32 + 24 * zoomOutProgress;
 }
 
 function projectToScreenPixels(
@@ -666,21 +777,6 @@ function latitudeToMercatorY(latitude: number) {
   return 0.5 - Math.log((1 + sinLatitude) / (1 - sinLatitude)) / (4 * Math.PI);
 }
 
-function findClusterRoot(parent: number[], index: number): number {
-  if (parent[index] !== index) {
-    parent[index] = findClusterRoot(parent, parent[index]);
-  }
-  return parent[index];
-}
-
-function unionCluster(parent: number[], first: number, second: number) {
-  const firstRoot = findClusterRoot(parent, first);
-  const secondRoot = findClusterRoot(parent, second);
-  if (firstRoot !== secondRoot) {
-    parent[secondRoot] = firstRoot;
-  }
-}
-
 function formatClusterCount(count: number) {
   if (count >= 1000) {
     return `${Math.floor(count / 100) / 10}k`;
@@ -698,20 +794,6 @@ function dedupePlacesById(places: Place[]) {
   return Array.from(byId.values());
 }
 
-function getClusterColor(count: number, colors: ReturnType<typeof useTheme>["colors"]) {
-  if (count >= 80) return colors.clusterHigh;
-  if (count >= 25) return colors.warning;
-  if (count >= 8) return colors.clusterMid;
-  return colors.clusterLow;
-}
-
-function getClusterSoftColor(count: number, colors: ReturnType<typeof useTheme>["colors"]) {
-  if (count >= 80) return colors.dangerSoft;
-  if (count >= 25) return colors.warningSoft;
-  if (count >= 8) return colors.warningSoft;
-  return colors.successSoft;
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -725,52 +807,5 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     alignItems: "center",
-  },
-  clusterMarker: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
-  },
-  clusterOrbit: {
-    position: "absolute",
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 2,
-    opacity: 0.55,
-  },
-  clusterCore: {
-    minWidth: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 7,
-  },
-  clusterSpark: {
-    position: "absolute",
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  clusterSparkTop: {
-    top: 7,
-    right: 13,
-  },
-  clusterSparkBottom: {
-    left: 11,
-    bottom: 9,
-  },
-  clusterText: {
-    fontSize: 13,
-    fontWeight: "800",
   },
 });

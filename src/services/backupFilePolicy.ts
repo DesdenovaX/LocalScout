@@ -1,4 +1,5 @@
 export type BackupKind = "automatic" | "manual";
+export const BACKUP_RETENTION = 1;
 
 export const BACKUP_FILE_PREFIX = "localscout-backup-";
 export const BACKUP_EXTENSION = ".localscoutbackup";

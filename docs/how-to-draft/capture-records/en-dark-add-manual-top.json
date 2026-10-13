@@ -1,0 +1,242 @@
+{
+  "name": "en-dark-add-manual-top",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Add place",
+      "text": "Add place",
+      "bounds": "[42,163][302,240]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pin, photos, details.",
+      "text": "Pin, photos, details.",
+      "bounds": "[42,245][338,293]",
+      "enabled": "true"
+    },
+    {
+      "label": "Location: complete. Place name: complete. Categories & Tags: incomplete.",
+      "text": "",
+      "bounds": "[639,178][923,278]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[944,181][1038,275]",
+      "enabled": "true"
+    },
+    {
+      "label": "Place & location",
+      "text": "Place & location",
+      "bounds": "[157,365][994,426]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee_Shop_Demo",
+      "text": "Coffee_Shop_Demo",
+      "bounds": "[127,449][953,566]",
+      "enabled": "true"
+    },
+    {
+      "label": "Enter a name and category. A photo is optional; you can verify this place with a live photo when nearby.",
+      "text": "Enter a name and category. A photo is optional; you can verify this place with a live photo when nearby.",
+      "bounds": "[86,593][994,679]",
+      "enabled": "true"
+    },
+    {
+      "label": "Showing a Map created with MapLibre. Scroll by dragging two fingers. Zoom by pinching two fingers.",
+      "text": "",
+      "bounds": "[90,704][992,1024]",
+      "enabled": "true"
+    },
+    {
+      "label": "Attribution icon. Activate to show attribution dialog.",
+      "text": "",
+      "bounds": "[926,958][981,1013]",
+      "enabled": "true"
+    },
+    {
+      "label": "Locate me",
+      "text": "",
+      "bounds": "[839,730][965,856]",
+      "enabled": "true"
+    },
+    {
+      "label": "Tap the mini-map to place the pin, or use locate me for your current position.",
+      "text": "Tap the mini-map to place the pin, or use locate me for your current position.",
+      "bounds": "[86,1047][994,1143]",
+      "enabled": "true"
+    },
+    {
+      "label": "Photo",
+      "text": "Photo",
+      "bounds": "[157,1278][647,1339]",
+      "enabled": "true"
+    },
+    {
+      "label": "Retry AI",
+      "text": "",
+      "bounds": "[668,1254][993,1364]",
+      "enabled": "false"
+    },
+    {
+      "label": "Retry AI",
+      "text": "Retry AI",
+      "bounds": "[793,1286][916,1333]",
+      "enabled": "true"
+    },
+    {
+      "label": "Place",
+      "text": "",
+      "bounds": "[87,1385][530,1495]",
+      "enabled": "true"
+    },
+    {
+      "label": "Place",
+      "text": "Place",
+      "bounds": "[295,1417][380,1464]",
+      "enabled": "true"
+    },
+    {
+      "label": "Menu",
+      "text": "",
+      "bounds": "[551,1385][993,1495]",
+      "enabled": "true"
+    },
+    {
+      "label": "Menu",
+      "text": "Menu",
+      "bounds": "[757,1417][845,1464]",
+      "enabled": "true"
+    },
+    {
+      "label": "Up to 5 for Place and 5 for Menu.",
+      "text": "Up to 5 for Place and 5 for Menu.",
+      "bounds": "[86,1516][994,1563]",
+      "enabled": "true"
+    },
+    {
+      "label": "Categories & Tags",
+      "text": "Categories & Tags",
+      "bounds": "[157,1674][950,1735]",
+      "enabled": "true"
+    },
+    {
+      "label": "Category is required",
+      "text": "*",
+      "bounds": "[970,1674][993,1735]",
+      "enabled": "true"
+    },
+    {
+      "label": "Type a keyword or category",
+      "text": "Type a keyword or category",
+      "bounds": "[131,1761][949,1877]",
+      "enabled": "true"
+    },
+    {
+      "label": "Contact & hours",
+      "text": "Contact & hours",
+      "bounds": "[158,1992][995,2053]",
+      "enabled": "true"
+    },
+    {
+      "label": "Optional details for calls and visits.",
+      "text": "Optional details for calls and visits.",
+      "bounds": "[158,2058][995,2105]",
+      "enabled": "true"
+    },
+    {
+      "label": "Phone number",
+      "text": "Phone number",
+      "bounds": "[131,2152][949,2268]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add phone number",
+      "text": "",
+      "bounds": "[87,2294][993,2361]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add phone number",
+      "text": "Add phone number",
+      "bounds": "[421,2326][717,2361]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Capture",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Capture",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Capture",
+      "text": "Capture",
+      "bounds": "[484,2284][599,2313]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

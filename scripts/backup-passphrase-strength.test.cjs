@@ -52,20 +52,20 @@ test("the guard measures the trimmed passphrase, not surrounding whitespace", ()
 });
 
 test("both encryption paths enforce the guard and the restore path does not", () => {
-  assert.match(bodyOf(BACKUP_SOURCE, "export async function createEncryptedPlacesBackup"), /assertBackupPassphraseStrength\(options\.passphrase\)/);
+  assert.match(
+    bodyOf(BACKUP_SOURCE, "export async function createEncryptedPlacesBackup"),
+    /assertBackupPassphraseStrength\(options\.passphrase\)/
+  );
   assert.match(bodyOf(BACKUP_SOURCE, "async function encryptBackupPayload"), /assertBackupPassphraseStrength\(passphrase\)/);
   // Backups made before the minimum existed must stay restorable.
   assert.doesNotMatch(bodyOf(BACKUP_SOURCE, "async function decryptBackupPayload"), /assertBackupPassphraseStrength/);
 });
 
-test("the refusal is surfaced to the user in both languages", () => {
+test("legacy passphrase validation stays in the service without a passphrase control in settings", () => {
   for (const locale of ["en", "ar"]) {
     const translations = JSON.parse(fs.readFileSync(`src/i18n/translations/${locale}.json`, "utf8"));
-    assert.equal(typeof translations["backup.passphraseTooShort"], "string");
-    assert.ok(translations["backup.passphraseTooShort"].length > 0, `${locale} must translate the refusal`);
-    // The passphrase hint must advertise the requirement it enforces.
-    assert.match(translations["backup.passphraseHint"], /12/);
+    assert.equal(translations["backup.passphrase"], undefined);
+    assert.equal(translations["backup.passphraseHint"], undefined);
   }
-  assert.match(PROFILE_SOURCE, /BACKUP_PASSPHRASE_TOO_SHORT/);
-  assert.match(PROFILE_SOURCE, /t\("backup\.passphraseTooShort"\)/);
+  assert.doesNotMatch(PROFILE_SOURCE, /backupPassphrase|BACKUP_PASSPHRASE_TOO_SHORT/);
 });

@@ -1,0 +1,200 @@
+{
+  "name": "en-dark-categories",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Back",
+      "text": "",
+      "bounds": "[42,184][158,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "Categories & Tags",
+      "text": "Categories & Tags",
+      "bounds": "[178,191][1038,292]",
+      "enabled": "true"
+    },
+    {
+      "label": "Categories describe the shop type. Tags describe services, products, and useful extras.",
+      "text": "Categories describe the shop type. Tags describe services, products, and useful extras.",
+      "bounds": "[60,366][1020,472]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shop Categories",
+      "text": "",
+      "bounds": "[50,493][535,630]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shop Categories",
+      "text": "Shop Categories",
+      "bounds": "[177,534][475,589]",
+      "enabled": "true"
+    },
+    {
+      "label": "Tags",
+      "text": "",
+      "bounds": "[545,493][1030,630]",
+      "enabled": "true"
+    },
+    {
+      "label": "Tags",
+      "text": "Tags",
+      "bounds": "[778,534][865,589]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add category",
+      "text": "",
+      "bounds": "[50,650][1030,760]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add category",
+      "text": "Add category",
+      "bounds": "[463,682][673,729]",
+      "enabled": "true"
+    },
+    {
+      "label": "ALL",
+      "text": "",
+      "bounds": "[57,789][120,841]",
+      "enabled": "true"
+    },
+    {
+      "label": "ALL",
+      "text": "ALL",
+      "bounds": "[68,799][108,831]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "",
+      "bounds": "[57,847][120,899]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "C",
+      "bounds": "[77,851][99,894]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "C",
+      "bounds": "[145,781][1030,853]",
+      "enabled": "true"
+    },
+    {
+      "label": "EN",
+      "text": "EN",
+      "bounds": "[182,902][235,943]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe",
+      "text": "Cafe",
+      "bounds": "[245,895][890,950]",
+      "enabled": "true"
+    },
+    {
+      "label": "Edit",
+      "text": "",
+      "bounds": "[926,865][1015,954]",
+      "enabled": "true"
+    },
+    {
+      "label": "AR",
+      "text": "AR",
+      "bounds": "[182,972][235,1013]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[245,961][890,1024]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "",
+      "bounds": "[926,965][1015,1054]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

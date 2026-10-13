@@ -1,0 +1,83 @@
+{
+  "name": "reference-identity-review",
+  "date": "2026-10-11",
+  "origin": "Earlier real emulator capture (1.0.4/code 6): gallery name review only; not live verification.",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Review photo details",
+      "text": "Review photo details",
+      "bounds": "[107,314][973,391]"
+    },
+    {
+      "label": "Saved name: Verification_QA&#10;Name visible in photo: STARBUCKS COFFEE&#10;Confirm which name represents this place, or enter it manually.",
+      "text": "Saved name: Verification_QA&#10;Name visible in photo: STARBUCKS COFFEE&#10;Confirm which name represents this place, or enter it manually.",
+      "bounds": "[107,801][973,989]"
+    },
+    {
+      "label": "Choose the saved pin or the GPS position recorded when taking this photo. Verification requires a live storefront photo taken within 100 m of the chosen pin.",
+      "text": "Choose the saved pin or the GPS position recorded when taking this photo. Verification requires a live storefront photo taken within 100 m of the chosen pin.",
+      "bounds": "[107,1010][973,1190]"
+    },
+    {
+      "label": "Keep saved pin (30.04468, 31.23597)",
+      "text": "",
+      "bounds": "[108,1211][972,1322]"
+    },
+    {
+      "label": "Keep saved pin (30.04468, 31.23597)",
+      "text": "Keep saved pin (30.04468, 31.23597)",
+      "bounds": "[249,1243][831,1290]"
+    },
+    {
+      "label": "A live storefront photo with capture GPS is needed to verify this place. This photo can provide suggestions only.",
+      "text": "A live storefront photo with capture GPS is needed to verify this place. This photo can provide suggestions only.",
+      "bounds": "[107,1342][973,1479]"
+    },
+    {
+      "label": "Keep saved name",
+      "text": "",
+      "bounds": "[108,1500][972,1636]"
+    },
+    {
+      "label": "Keep saved name",
+      "text": "Keep saved name",
+      "bounds": "[382,1541][699,1596]"
+    },
+    {
+      "label": "Use photo name",
+      "text": "",
+      "bounds": "[108,1658][972,1795]"
+    },
+    {
+      "label": "Use photo name",
+      "text": "Use photo name",
+      "bounds": "[395,1699][686,1754]"
+    },
+    {
+      "label": "Enter name manually",
+      "text": "",
+      "bounds": "[108,1815][972,1951]"
+    },
+    {
+      "label": "Enter name manually",
+      "text": "Enter name manually",
+      "bounds": "[353,1856][728,1911]"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[108,1973][972,2110]"
+    },
+    {
+      "label": "Cancel",
+      "text": "Cancel",
+      "bounds": "[478,2014][603,2069]"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "name": "en-dark-ai-setup",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Add your free AI key",
+      "text": "Add your free AI key",
+      "bounds": "[42,160][1038,261]",
+      "enabled": "true"
+    },
+    {
+      "label": "Choose an AI provider and paste its API key so Local Scout can read place photos and understand your voice. Each provider key is stored separately in encrypted storage on this device.",
+      "text": "Choose an AI provider and paste its API key so Local Scout can read place photos and understand your voice. Each provider key is stored separately in encrypted storage on this device.",
+      "bounds": "[42,303][1038,618]",
+      "enabled": "true"
+    },
+    {
+      "label": "API provider",
+      "text": "API provider",
+      "bounds": "[87,706][995,767]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google AI Studio",
+      "text": "",
+      "bounds": "[87,788][993,925]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google AI Studio",
+      "text": "Google AI Studio",
+      "bounds": "[126,825][876,886]",
+      "enabled": "true"
+    },
+    {
+      "label": "AI Provider API Key",
+      "text": "AI Provider API Key",
+      "bounds": "[87,945][995,1006]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google AI Studio API key",
+      "text": "Google AI Studio API key",
+      "bounds": "[131,1033][623,1176]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show",
+      "text": "",
+      "bounds": "[645,1049][950,1159]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show",
+      "text": "Show",
+      "bounds": "[783,1081][870,1128]",
+      "enabled": "true"
+    },
+    {
+      "label": "Paste key",
+      "text": "",
+      "bounds": "[87,1201][530,1337]",
+      "enabled": "true"
+    },
+    {
+      "label": "Paste key",
+      "text": "Paste key",
+      "bounds": "[256,1242][429,1297]",
+      "enabled": "true"
+    },
+    {
+      "label": "Get API Key",
+      "text": "",
+      "bounds": "[551,1201][993,1337]",
+      "enabled": "true"
+    },
+    {
+      "label": "Get API Key",
+      "text": "Get API Key",
+      "bounds": "[701,1242][911,1297]",
+      "enabled": "true"
+    },
+    {
+      "label": "Each provider key is stored separately in encrypted device storage.",
+      "text": "Each provider key is stored separately in encrypted device storage.",
+      "bounds": "[87,1358][995,1458]",
+      "enabled": "true"
+    },
+    {
+      "label": "Choose a provider, open its key page, create a key, then copy and paste it here. Switching providers keeps the other provider keys securely saved.",
+      "text": "Choose a provider, open its key page, create a key, then copy and paste it here. Switching providers keeps the other provider keys securely saved.",
+      "bounds": "[87,1479][995,1638]",
+      "enabled": "true"
+    },
+    {
+      "label": "Automatic model routing: Gemma 4 26B is used first. If it is unavailable, Local Scout automatically retries with Gemma 4 31B.",
+      "text": "Automatic model routing: Gemma 4 26B is used first. If it is unavailable, Local Scout automatically retries with Gemma 4 31B.",
+      "bounds": "[121,1693][961,1852]",
+      "enabled": "true"
+    },
+    {
+      "label": "Continue",
+      "text": "",
+      "bounds": "[42,1972][1038,2109]",
+      "enabled": "true"
+    },
+    {
+      "label": "Continue",
+      "text": "Continue",
+      "bounds": "[458,2013][621,2068]",
+      "enabled": "true"
+    },
+    {
+      "label": "Skip for now",
+      "text": "",
+      "bounds": "[42,2151][1038,2287]",
+      "enabled": "true"
+    },
+    {
+      "label": "Skip for now",
+      "text": "Skip for now",
+      "bounds": "[428,2192][651,2247]",
+      "enabled": "true"
+    }
+  ]
+}

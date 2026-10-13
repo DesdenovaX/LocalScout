@@ -8,7 +8,8 @@ const root = path.resolve(__dirname, "..");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 test("image-size advisory is resolved by a fixed version within Expo SDK 57", () => {
   assert.equal(packageJson.overrides["image-size"], "^2.0.4");
-  assert.equal(packageJson.dependencies.expo, "~57.0.24");
+  assert.match(packageJson.dependencies.expo, /^~57\.0\.\d+$/);
+  assert.ok(Number(packageJson.dependencies.expo.split(".")[2]) >= 24);
   assert.equal(packageJson.dependencies["react-native"], "0.86.3");
 });
 

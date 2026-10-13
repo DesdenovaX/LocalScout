@@ -17,12 +17,23 @@ import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { bytesToHex, bytesToUtf8, hexToBytes, randomBytes, utf8ToBytes } from "@noble/ciphers/utils.js";
 import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { Share } from "react-native";
+import { Platform, Share } from "react-native";
 import { v4 as uuid } from "uuid";
 import { Place } from "../types/place";
-import { downloadPrivateGoogleDriveBackup, uploadPrivateGoogleDriveBackup } from "./googleDriveBackup";
-import { BACKUP_EXTENSION, BACKUP_FILE_PREFIX, BackupKind, backupsToPrune, makeBackupFileName } from "./backupFilePolicy";
+import {
+  downloadPrivateGoogleDriveBackup,
+  downloadPrivateGoogleDriveRecoveryKey,
+  getOrCreatePrivateGoogleDriveRecoveryKey,
+  uploadPrivateGoogleDriveBackup,
+} from "./googleDriveBackup";
+import { BACKUP_EXTENSION, BACKUP_FILE_PREFIX, BACKUP_RETENTION, BackupKind, backupsToPrune, isBackupFileName, makeBackupFileName } from "./backupFilePolicy";
+import {
+  ensureLocalBackupFolder, withLocalBackupStorage,
+  getOrCreateLocalFolderRecoveryKey, readLocalFolderRecoveryKey, listLocalFolderFiles,
+  writeLocalFolderFile, readLatestLocalFolderBackup, requestLocalBackupRestoreAccess, pruneLocalFolderBackups, LocalFolderRecoveryKey,
+} from "./localBackupStorage";
 import { sanitizeCountryCode } from "./location";
+import { storage } from "./storage";
 
 import {
   exportPlaceDatabaseSnapshot,
@@ -42,6 +53,8 @@ const ENCRYPTED_BACKUP_VERSION = 1;
 const SHARED_PLACES_VERSION = 1;
 const ENCRYPTION_ITERATIONS = 1;
 const LOCAL_BACKUP_KDF_NAME = "SHA256-DEVICE-KEY";
+const LOCAL_FOLDER_BACKUP_KDF_NAME = "SHA256-LOCAL-FOLDER-KEY";
+const DRIVE_BACKUP_KDF_NAME = "SHA256-GOOGLE-DRIVE-KEY";
 const LEGACY_BACKUP_KDF_NAME = "PBKDF2-HMAC-SHA256";
 const BACKUP_KEY_MATERIAL = "localscout_backup_key_material";
 const MAX_PHOTO_BYTES = 700 * 1024;
@@ -95,11 +108,13 @@ export type BackupTarget = "local" | "googleDrive";
 
 export type BackupCreationOptions = {
   interactive?: boolean;
-  retention?: number;
+  retention?: 1;
   kind?: BackupKind;
-  /** Optional recovery passphrase for either target. Never persisted. Without it, recovery requires this device key. */
+  /** Optional recovery passphrase. Otherwise Android local backups use the chosen folder's recovery key and Drive backups use the same Google account. */
   passphrase?: string;
 };
+
+export type BackupCreationResult = { uri: string; cleanupWarning: boolean };
 
 type BackupPhoto = {
   filename: string;
@@ -148,9 +163,10 @@ type EncryptedBackupEnvelope = {
   version: number;
   createdAt: string;
   kdf: {
-    name: typeof LOCAL_BACKUP_KDF_NAME | typeof LEGACY_BACKUP_KDF_NAME | typeof PASSPHRASE_BACKUP_KDF_NAME;
+    name: typeof LOCAL_BACKUP_KDF_NAME | typeof LOCAL_FOLDER_BACKUP_KDF_NAME | typeof DRIVE_BACKUP_KDF_NAME | typeof LEGACY_BACKUP_KDF_NAME | typeof PASSPHRASE_BACKUP_KDF_NAME;
     iterations: number;
     salt: string;
+    keyFileId?: string;
   };
   cipher: {
     name: "XChaCha20-Poly1305";
@@ -198,7 +214,11 @@ async function createPortableEntriesPayload(): Promise<LocalScoutBackup> {
   };
 }
 
-export async function createEncryptedPlacesBackup(_places: Place[], target: BackupTarget, options: BackupCreationOptions = {}) {
+export async function createEncryptedPlacesBackup(
+  _places: Place[],
+  target: BackupTarget,
+  options: BackupCreationOptions = {}
+): Promise<BackupCreationResult> {
   assertBackupPassphraseStrength(options.passphrase);
   // Never write the caller's (possibly stale) in-memory snapshot back into
   // SQLite. Instead wait for the serialized write queue to settle, then read
@@ -214,17 +234,33 @@ export async function createEncryptedPlacesBackup(_places: Place[], target: Back
     return createPortableEntriesPayload();
   });
   const kind = options.kind ?? "manual";
-  const retention = Math.max(1, options.retention ?? (kind === "automatic" ? 4 : 1));
+  const retention = BACKUP_RETENTION;
 
-  // Both targets use the existing authenticated envelope; readers retain legacy JSON support.
-  const envelope = await encryptBackupPayload(backup, options.passphrase);
+  if (target === "local" && Platform.OS === "android") {
+    return withLocalBackupStorage(async () => {
+      const folder = await ensureLocalBackupFolder(options.interactive ?? true);
+      const folderKey = await getOrCreateLocalFolderRecoveryKey(folder);
+      await migrateLegacyLocalBackups(folder, folderKey);
+      const encryptedBackup = JSON.stringify(await encryptBackupPayload(backup, options.passphrase, undefined, folderKey));
+      assertBackupSize(encryptedBackup);
+      const uri = await writeLocalFolderFile(folder, makeBackupFileName(safeTimestamp(), kind), encryptedBackup);
+      const cleanupWarning = await pruneLocalFolderBackups(folder, kind, retention).catch(() => true);
+      return { uri, cleanupWarning };
+    });
+  }
+  // Drive keeps its recovery key in the same private Drive app folder.
+  const driveKey =
+    target === "googleDrive" && !options.passphrase
+      ? await getOrCreatePrivateGoogleDriveRecoveryKey(options.interactive ?? true)
+      : undefined;
+  const envelope = await encryptBackupPayload(backup, options.passphrase, driveKey);
   const encryptedBackup = JSON.stringify(envelope);
   assertBackupSize(encryptedBackup);
   if (target === "googleDrive") {
-    await uploadPrivateGoogleDriveBackup(encryptedBackup, { interactive: options.interactive ?? true, retention, kind });
-    return "";
+    const result = await uploadPrivateGoogleDriveBackup(encryptedBackup, { interactive: options.interactive ?? true, retention, kind });
+    return { uri: "", cleanupWarning: result.cleanupWarning };
   }
-  return writeLocalBackupFile(encryptedBackup, retention, kind);
+  return { uri: await writeLocalBackupFile(encryptedBackup, retention, kind), cleanupWarning: false };
 }
 
 async function createDatabaseBackupPayload(): Promise<LocalScoutDatabaseBackup> {
@@ -306,11 +342,59 @@ export async function pickAndImportSharedPlacesFile() {
   }
   return runDataMaintenance(awaitPendingPlaceWrites, async () => {
     const shared = parseSharedPlaces(raw);
-    const places = await importBackupPlaces(shared.places, { regenerateId: true, clearPrivateFields: true }, (converted) =>
+    if (!shared.places.every(isValidBackupPlace)) throw new Error("BACKUP_IMPORT_UNSUPPORTED");
+    assertPhotoBudget(shared.places);
+    const existing = await loadAllPlacesFromDatabase();
+    const newPlaces = selectNewSharedPlaces(shared.places, existing);
+    const skippedCount = shared.places.length - newPlaces.length;
+    if (!newPlaces.length) {
+      return { canceled: false as const, places: [], skippedCount };
+    }
+    // Retain source IDs so another import is a no-op, including after local edits.
+    const places = await importBackupPlaces(newPlaces, { clearPrivateFields: true }, (converted) =>
       upsertPlacesInDatabase(converted)
     );
-    return { canceled: false as const, places };
+    return { canceled: false as const, places, skippedCount };
   });
+}
+
+function selectNewSharedPlaces(incoming: BackupPlace[], existing: Place[]): BackupPlace[] {
+  const ids = new Set(existing.map((place) => place.id));
+  const identities = new Set(existing.map(sharedPlaceIdentity).filter((key): key is string => key !== undefined));
+  return incoming.filter((place) => {
+    const id = cleanOptionalText(place.id, 80);
+    if (!id) throw new Error("BACKUP_IMPORT_UNSUPPORTED");
+    const identity = sharedPlaceIdentity(place);
+    const alreadySaved = ids.has(id) || (identity !== undefined && identities.has(identity));
+    ids.add(id);
+    if (identity !== undefined) identities.add(identity);
+    return !alreadySaved;
+  });
+}
+
+function sharedPlaceIdentity(place: Place | BackupPlace): string | undefined {
+  const name = cleanOptionalText(place.name, 90);
+  const address = cleanOptionalText(place.location.address, 240);
+  const categories = cleanStringArray(place.categories, 20, 60).sort();
+  const keywords = cleanStringArray(place.keywords, 20, 60).sort();
+  const phones = normalizePhoneNumbers([...(Array.isArray(place.phoneNumbers) ? place.phoneNumbers : []), place.phoneNumber]).slice(0, 8).sort();
+  const publicNote = cleanOptionalText(place.publicNote, 1200);
+  // Old shared imports used random IDs. Match their public details, excluding
+  // device-local photo paths, private notes/ratings and import timestamps.
+  // An anonymous pin alone is insufficient to merge different source IDs.
+  if (!name && !address && !categories.length && !keywords.length && !phones.length && !publicNote) return undefined;
+  return JSON.stringify([
+    name,
+    clampNumber(place.location.latitude, -90, 90, 30.0444),
+    clampNumber(place.location.longitude, -180, 180, 31.2357),
+    address,
+    sanitizeCountryCode(place.location.countryCode),
+    categories,
+    keywords,
+    phones,
+    sanitizeWorkingHours(place.workingHours),
+    publicNote,
+  ]);
 }
 
 export async function sharePlace(place: Place) {
@@ -492,6 +576,8 @@ async function backupPlaceToPlace(
   return {
     id: options.regenerateId ? uuid() : (cleanOptionalText(place.id, 80) ?? uuid()),
     name: cleanOptionalText(place.name, 90),
+    addedManually: place.addedManually === true,
+    needsPhotoVerification: place.needsPhotoVerification === true,
     photos,
     menuPhotos,
     location: {
@@ -558,6 +644,44 @@ async function writeLocalBackupFile(text: string, retention: number, kind: Backu
   file.write(text, { encoding: EncodingType.UTF8 });
   pruneLocalBackupFiles(directory, kind, retention);
   return file.uri;
+}
+
+export async function migrateLocalBackupsToPublicStorage() {
+  if (Platform.OS !== "android") return;
+  const directory = await ensureLocalBackupDirectory();
+  if (!readDirectoryFiles(directory).some(isBackupFileName)) return;
+  return withLocalBackupStorage(async () => {
+    const folder = await ensureLocalBackupFolder(false);
+    const folderKey = await getOrCreateLocalFolderRecoveryKey(folder);
+    await migrateLegacyLocalBackups(folder, folderKey);
+  });
+}
+
+async function migrateLegacyLocalBackups(folder: string, folderKey: LocalFolderRecoveryKey) {
+  const directory = await ensureLocalBackupDirectory();
+  const savedNames = new Set((await listLocalFolderFiles(folder)).map((file) => file.name));
+  const migrationKey = `local_backup_migrated_v1:${folder}`;
+  const migratedNames = new Set<string>(JSON.parse(storage.getString(migrationKey) ?? "[]"));
+  for (const name of readDirectoryFiles(directory).filter(isBackupFileName)) {
+    if (savedNames.has(name) || migratedNames.has(name)) continue;
+    const file = new File(directory, name);
+    if (file.size > MAX_BACKUP_BYTES) throw new Error("BACKUP_IMPORT_TOO_LARGE");
+    let raw = await file.text();
+    assertBackupSize(raw);
+    const envelope = JSON.parse(raw);
+    // Passphrase backups already survive key loss; device-key backups must be
+    // re-encrypted without exporting this installation's private device key.
+    if (envelope.type !== "encrypted-backup" || envelope.kdf?.name === LOCAL_BACKUP_KDF_NAME || envelope.kdf?.name === LEGACY_BACKUP_KDF_NAME) {
+      const payload = await parseBackupPayload(raw);
+      raw = JSON.stringify(await encryptBackupPayload(payload, undefined, undefined, folderKey));
+      assertBackupSize(raw);
+    }
+    await writeLocalFolderFile(folder, name, raw);
+    savedNames.add(name);
+    migratedNames.add(name);
+    storage.set(migrationKey, JSON.stringify([...migratedNames]));
+    // Retain the original until uninstall; migration never deletes old copies.
+  }
 }
 
 function pruneLocalBackupFiles(directory: Directory, kind: BackupKind, retention: number) {
@@ -660,7 +784,9 @@ function assertBackupPassphraseStrength(passphrase?: string) {
 
 async function encryptBackupPayload(
   backup: LocalScoutBackup | LocalScoutDatabaseBackup,
-  passphrase?: string
+  passphrase?: string,
+  driveKey?: { keyMaterial: string; fileId: string },
+  folderKey?: LocalFolderRecoveryKey
 ): Promise<EncryptedBackupEnvelope> {
   const plaintext = JSON.stringify(backup);
   assertTextBudget(plaintext, MAX_BACKUP_PAYLOAD_BYTES);
@@ -668,12 +794,9 @@ async function encryptBackupPayload(
   const nonce = randomBytes(24);
   const usePassphrase = Boolean(passphrase && passphrase.length > 0);
   assertBackupPassphraseStrength(passphrase);
-  // Passphrase-encrypted backups derive their key from the user secret so
-  // they can be restored on any device (audit LS-01/LS-09). Device-key
-  // backups require the original device key, for either storage target.
-  const kdfName = usePassphrase ? PASSPHRASE_BACKUP_KDF_NAME : LOCAL_BACKUP_KDF_NAME;
+  const kdfName = usePassphrase ? PASSPHRASE_BACKUP_KDF_NAME : driveKey ? DRIVE_BACKUP_KDF_NAME : folderKey ? LOCAL_FOLDER_BACKUP_KDF_NAME : LOCAL_BACKUP_KDF_NAME;
   const iterations = usePassphrase ? PASSPHRASE_KDF_ITERATIONS : ENCRYPTION_ITERATIONS;
-  const keyMaterial = usePassphrase ? passphrase! : await getBackupKeyMaterial();
+  const keyMaterial = usePassphrase ? passphrase! : (driveKey?.keyMaterial ?? folderKey?.keyMaterial ?? (await getBackupKeyMaterial()));
   const key = await deriveBackupKey(keyMaterial, salt, kdfName, iterations);
   const payload = xchacha20poly1305(key, nonce).encrypt(utf8ToBytes(plaintext));
 
@@ -686,6 +809,7 @@ async function encryptBackupPayload(
       name: kdfName,
       iterations,
       salt: bytesToHex(salt),
+      ...((driveKey || folderKey) && !usePassphrase ? { keyFileId: (driveKey ?? folderKey)!.fileId } : {}),
     },
     cipher: {
       name: "XChaCha20-Poly1305",
@@ -699,6 +823,8 @@ async function decryptBackupPayload(envelope: EncryptedBackupEnvelope, passphras
   if (
     envelope.version !== ENCRYPTED_BACKUP_VERSION ||
     (envelope.kdf?.name !== LOCAL_BACKUP_KDF_NAME &&
+      envelope.kdf?.name !== LOCAL_FOLDER_BACKUP_KDF_NAME &&
+      envelope.kdf?.name !== DRIVE_BACKUP_KDF_NAME &&
       envelope.kdf?.name !== LEGACY_BACKUP_KDF_NAME &&
       envelope.kdf?.name !== PASSPHRASE_BACKUP_KDF_NAME) ||
     envelope.cipher?.name !== "XChaCha20-Poly1305"
@@ -712,7 +838,18 @@ async function decryptBackupPayload(envelope: EncryptedBackupEnvelope, passphras
     throw new Error("BACKUP_TOO_LARGE");
   const payload = safeHexToBytes(envelope.payload, undefined, "BACKUP_IMPORT_UNSUPPORTED");
   const iterations = clampNumber(envelope.kdf.iterations, 50_000, 600_000, ENCRYPTION_ITERATIONS);
-  const keyMaterial = envelope.kdf.name === PASSPHRASE_BACKUP_KDF_NAME ? (passphrase ?? "") : await getBackupKeyMaterial();
+  let keyMaterial: string;
+  if (envelope.kdf.name === PASSPHRASE_BACKUP_KDF_NAME) {
+    keyMaterial = passphrase ?? "";
+  } else if (envelope.kdf.name === DRIVE_BACKUP_KDF_NAME) {
+    const keyFileId = envelope.kdf.keyFileId;
+    if (!keyFileId || !/^[A-Za-z0-9_-]{1,256}$/.test(keyFileId)) throw new Error("BACKUP_IMPORT_UNSUPPORTED");
+    keyMaterial = await downloadPrivateGoogleDriveRecoveryKey(keyFileId);
+  } else if (envelope.kdf.name === LOCAL_FOLDER_BACKUP_KDF_NAME) {
+    keyMaterial = await readLocalFolderRecoveryKey(envelope.kdf.keyFileId ?? "");
+  } else {
+    keyMaterial = await getBackupKeyMaterial();
+  }
   const key = await deriveBackupKey(keyMaterial, salt, envelope.kdf.name, iterations);
 
   try {
@@ -744,7 +881,7 @@ async function loadOrCreateBackupKey() {
 }
 
 async function deriveBackupKey(keyMaterial: string, salt: Uint8Array, kdfName: string, iterations: number) {
-  if (kdfName === LOCAL_BACKUP_KDF_NAME) {
+  if (kdfName === LOCAL_BACKUP_KDF_NAME || kdfName === DRIVE_BACKUP_KDF_NAME || kdfName === LOCAL_FOLDER_BACKUP_KDF_NAME) {
     const material = utf8ToBytes(`${keyMaterial}:${bytesToHex(salt)}`);
     return sha256(material);
   }
@@ -772,6 +909,17 @@ async function readBackupSource(source: BackupTarget) {
     return { empty: false, contents: result.contents };
   }
 
+  if (Platform.OS === "android") {
+    const raw = await withLocalBackupStorage(async () => {
+      const folder = await ensureLocalBackupFolder(true);
+      const available = (await readLatestLocalFolderBackup(folder)) ?? await readLatestLocalBackupFile();
+      if (available) return available;
+      await requestLocalBackupRestoreAccess();
+      return readLatestLocalFolderBackup(folder);
+    });
+    if (raw) return { empty: false, contents: raw };
+    return { empty: true, contents: "" };
+  }
   const raw = await readLatestLocalBackupFile();
   return { empty: !raw, contents: raw ?? "" };
 }

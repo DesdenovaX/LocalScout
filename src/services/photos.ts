@@ -49,12 +49,18 @@ export async function compressAndStorePhoto(uri: string, crop?: PhotoCrop, optio
 
   let file = new File(result.uri);
 
-  // Iterative compression if too large
-  while (file.exists && file.size && file.size > maxBytes && quality > 0.66) {
-    quality -= 0.06;
-    if (resizeWidth > 900) {
-      resizeWidth = Math.max(900, Math.round(resizeWidth * 0.9));
-    }
+  // Keep the captured resolution for as long as possible. Reduce JPEG quality
+  // first, then reduce dimensions only if the file still exceeds its size cap.
+  while (file.exists && file.size && file.size > maxBytes && quality > 0.7) {
+    quality = Math.max(0.7, quality - 0.06);
+    result = await buildContext(resizeWidth)
+      .renderAsync()
+      .then((ref) => ref.saveAsync({ compress: quality, format: SaveFormat.JPEG }));
+    file = new File(result.uri);
+  }
+
+  while (file.exists && file.size && file.size > maxBytes && resizeWidth > 900) {
+    resizeWidth = Math.max(900, Math.round(resizeWidth * 0.9));
     result = await buildContext(resizeWidth)
       .renderAsync()
       .then((ref) => ref.saveAsync({ compress: quality, format: SaveFormat.JPEG }));

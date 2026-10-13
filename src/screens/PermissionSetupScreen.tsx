@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { I18nManager, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { Bell, Camera, Image, LocateFixed, MapPinned } from "lucide-react-native";
+import { Bell, Camera, LocateFixed } from "lucide-react-native";
 import { Button } from "../components/ui/Button";
 import { useTheme } from "../theme";
 
@@ -37,19 +37,9 @@ export function PermissionSetupScreen({ loading, onContinue }: PermissionSetupSc
       body: t("permissions.locationBody"),
     },
     {
-      icon: <MapPinned size={22} color={colors.primary} />,
-      title: t("permissions.backgroundLocationTitle"),
-      body: t("permissions.backgroundLocationBody"),
-    },
-    {
       icon: <Bell size={22} color={colors.primary} />,
       title: t("permissions.notificationsTitle"),
       body: t("permissions.notificationsBody"),
-    },
-    {
-      icon: <Image size={22} color={colors.primary} />,
-      title: t("permissions.photoLibraryTitle"),
-      body: t("permissions.photoLibraryBody"),
     },
   ];
 

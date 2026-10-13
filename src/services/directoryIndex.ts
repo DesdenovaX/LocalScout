@@ -10,7 +10,6 @@ export type DirectoryEntry = {
   type: DirectoryEntryType;
   label: string;
   searchTerms: string[];
-  placeIds: string[];
   count: number;
   latestUpdatedAt: string;
 };
@@ -129,7 +128,6 @@ function addDirectoryTerm(
     type,
     label,
     searchTerms,
-    placeIds: [],
     placeIdSet: new Set<string>(),
     searchTermSet: new Set(searchTerms),
     count: 0,
@@ -137,8 +135,7 @@ function addDirectoryTerm(
   };
   if (!entry.placeIdSet.has(place.id)) {
     entry.placeIdSet.add(place.id);
-    entry.placeIds.push(place.id);
-    entry.count = entry.placeIds.length;
+    entry.count = entry.placeIdSet.size;
   }
   if (!entry.latestUpdatedAt || place.updatedAt > entry.latestUpdatedAt) {
     entry.latestUpdatedAt = place.updatedAt;

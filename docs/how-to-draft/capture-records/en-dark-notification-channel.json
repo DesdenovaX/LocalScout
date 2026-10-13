@@ -1,0 +1,80 @@
+{
+  "name": "en-dark-notification-channel",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Choose alert sound",
+      "text": "",
+      "bounds": "[0,0][1080,612]",
+      "enabled": "true"
+    },
+    {
+      "label": "Navigate up",
+      "text": "",
+      "bounds": "[0,142][147,289]",
+      "enabled": "true"
+    },
+    {
+      "label": "More options",
+      "text": "",
+      "bounds": "[975,152][1080,278]",
+      "enabled": "true"
+    },
+    {
+      "label": "None",
+      "text": "None",
+      "bounds": "[529,953][975,1032]",
+      "enabled": "true"
+    },
+    {
+      "label": "Currently set",
+      "text": "Currently set",
+      "bounds": "[529,1043][975,1099]",
+      "enabled": "true"
+    },
+    {
+      "label": "My Sounds",
+      "text": "My Sounds",
+      "bounds": "[357,1268][975,1347]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 Sound",
+      "text": "1 Sound",
+      "bounds": "[357,1358][975,1414]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pixel Sounds",
+      "text": "Pixel Sounds",
+      "bounds": "[357,1542][975,1621]",
+      "enabled": "true"
+    },
+    {
+      "label": "Gems",
+      "text": "Gems",
+      "bounds": "[357,1816][975,1895]",
+      "enabled": "true"
+    },
+    {
+      "label": "Natural Elements",
+      "text": "Natural Elements",
+      "bounds": "[357,2090][975,2169]",
+      "enabled": "true"
+    },
+    {
+      "label": "Material Adventures",
+      "text": "Material Adventures",
+      "bounds": "[357,2364][975,2424]",
+      "enabled": "true"
+    }
+  ]
+}

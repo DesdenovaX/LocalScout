@@ -12,6 +12,8 @@ test("backup encryption round trips with a passphrase on another device and auth
     [
       "ENCRYPTED_BACKUP_VERSION",
       "LOCAL_BACKUP_KDF_NAME",
+      "LOCAL_FOLDER_BACKUP_KDF_NAME",
+      "DRIVE_BACKUP_KDF_NAME",
       "LEGACY_BACKUP_KDF_NAME",
       "PASSPHRASE_BACKUP_KDF_NAME",
       "PASSPHRASE_KDF_ITERATIONS",
@@ -27,9 +29,14 @@ test("backup encryption round trips with a passphrase on another device and auth
     {
       xchacha20poly1305,
       ...utils,
-      pbkdf2Async,
+      // Noble validates object prototypes; VM fragments have a different realm.
+      pbkdf2Async: (hash, password, salt, options) => pbkdf2Async(hash, password, salt, { ...options }),
       sha256,
       getBackupKeyMaterial: async () => deviceKey,
+      downloadPrivateGoogleDriveRecoveryKey: async (fileId) => {
+        assert.equal(fileId, "drive-key-file");
+        return "cloud-key-material";
+      },
       assertTextBudget: () => {},
       MAX_BACKUP_PAYLOAD_BYTES: 12 * 1024 * 1024,
     }
@@ -45,4 +52,12 @@ test("backup encryption round trips with a passphrase on another device and auth
   assert.equal(JSON.stringify(await api.decryptBackupPayload(local)), JSON.stringify(payload));
   deviceKey = "third-device";
   await assert.rejects(api.decryptBackupPayload(local), /DECRYPT_FAILED/);
+  const cloud = await api.encryptBackupPayload(payload, undefined, {
+    fileId: "drive-key-file",
+    keyMaterial: "cloud-key-material",
+  });
+  assert.equal(cloud.kdf.name, "SHA256-GOOGLE-DRIVE-KEY");
+  assert.equal(cloud.kdf.keyFileId, "drive-key-file");
+  deviceKey = "another-device";
+  assert.equal(JSON.stringify(await api.decryptBackupPayload(cloud)), JSON.stringify(payload));
 });

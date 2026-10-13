@@ -7,6 +7,7 @@ const { stripTypeScriptTypes } = require("node:module");
 const root = process.cwd();
 const pipelineSource = fs.readFileSync(path.join(root, "src/services/shoppingItemPipeline.ts"), "utf8");
 const textSource = fs.readFileSync(path.join(root, "src/services/shoppingText.ts"), "utf8");
+const prioritySource = fs.readFileSync(path.join(root, "src/services/shoppingPriority.ts"), "utf8");
 
 async function loadPipeline() {
   const text = stripTypeScriptTypes(textSource, { mode: "transform" });
@@ -14,8 +15,8 @@ async function loadPipeline() {
   const pipeline = pipelineSource.replace(
     'import { cleanShoppingQuantity, formatShoppingItemName, localizeShoppingQuantity, splitShoppingQuantity } from "./shoppingText";',
     ""
-  );
-  const transformed = `${text}\n${stripTypeScriptTypes(pipeline, { mode: "transform" })}`;
+  ).replace('import { parseVoicePriority } from "./shoppingPriority";', "");
+  const transformed = `${text}\n${stripTypeScriptTypes(prioritySource, { mode: "transform" })}\n${stripTypeScriptTypes(pipeline, { mode: "transform" })}`;
   const url = `data:text/javascript;base64,${Buffer.from(transformed).toString("base64")}`;
   const module = await import(url);
   return { ...textModule, ...module };
@@ -24,7 +25,7 @@ async function loadPipeline() {
 test("voice draft saves a canonical quantity and reload preserves it", async () => {
   const { normalizeVoiceShoppingDraft, normalizeShoppingItemFields } = await loadPipeline();
   const voiceDraft = normalizeVoiceShoppingDraft({ serviceName: "تلاتة كيلو ونص سكر" });
-  assert.deepEqual(voiceDraft, { serviceName: "سكر", quantity: "3.5 KG", linkedKeyword: undefined });
+  assert.deepEqual(voiceDraft, { serviceName: "سكر", quantity: "3.5 KG", linkedKeyword: undefined, priority: "normal" });
 
   const stored = {
     ...normalizeShoppingItemFields(voiceDraft.serviceName, voiceDraft.quantity),
@@ -42,5 +43,6 @@ test("voice draft with a standalone English fraction saves the fractional amount
     serviceName: "Rice",
     quantity: "0.5 KG",
     linkedKeyword: undefined,
+    priority: "normal",
   });
 });

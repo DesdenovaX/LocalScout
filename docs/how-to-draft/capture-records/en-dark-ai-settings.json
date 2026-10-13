@@ -1,0 +1,176 @@
+{
+  "name": "en-dark-ai-settings",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Back",
+      "text": "",
+      "bounds": "[42,184][158,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "AI & Voice",
+      "text": "AI & Voice",
+      "bounds": "[178,191][1038,292]",
+      "enabled": "true"
+    },
+    {
+      "label": "API provider",
+      "text": "API provider",
+      "bounds": "[87,387][995,448]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google AI Studio",
+      "text": "",
+      "bounds": "[87,469][993,606]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google AI Studio",
+      "text": "Google AI Studio",
+      "bounds": "[126,506][876,567]",
+      "enabled": "true"
+    },
+    {
+      "label": "AI Provider API Key",
+      "text": "AI Provider API Key",
+      "bounds": "[87,626][995,687]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google AI Studio API key",
+      "text": "Google AI Studio API key",
+      "bounds": "[131,714][623,857]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show",
+      "text": "",
+      "bounds": "[645,730][950,840]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show",
+      "text": "Show",
+      "bounds": "[783,762][870,809]",
+      "enabled": "true"
+    },
+    {
+      "label": "Paste key",
+      "text": "",
+      "bounds": "[87,882][530,1018]",
+      "enabled": "true"
+    },
+    {
+      "label": "Paste key",
+      "text": "Paste key",
+      "bounds": "[256,923][429,978]",
+      "enabled": "true"
+    },
+    {
+      "label": "Get API Key",
+      "text": "",
+      "bounds": "[551,882][993,1018]",
+      "enabled": "true"
+    },
+    {
+      "label": "Get API Key",
+      "text": "Get API Key",
+      "bounds": "[701,923][911,978]",
+      "enabled": "true"
+    },
+    {
+      "label": "Each provider key is stored separately in encrypted device storage.",
+      "text": "Each provider key is stored separately in encrypted device storage.",
+      "bounds": "[87,1039][995,1139]",
+      "enabled": "true"
+    },
+    {
+      "label": "Choose a provider, open its key page, create a key, then copy and paste it here. Switching providers keeps the other provider keys securely saved.",
+      "text": "Choose a provider, open its key page, create a key, then copy and paste it here. Switching providers keeps the other provider keys securely saved.",
+      "bounds": "[87,1160][995,1319]",
+      "enabled": "true"
+    },
+    {
+      "label": "Automatic model routing: Gemma 4 26B is used first. If it is unavailable, Local Scout automatically retries with Gemma 4 31B.",
+      "text": "Automatic model routing: Gemma 4 26B is used first. If it is unavailable, Local Scout automatically retries with Gemma 4 31B.",
+      "bounds": "[121,1374][961,1533]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

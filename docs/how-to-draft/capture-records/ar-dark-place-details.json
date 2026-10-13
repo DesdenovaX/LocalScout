@@ -1,0 +1,122 @@
+{
+  "name": "ar-dark-place-details",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "رجوع",
+      "text": "",
+      "bounds": "[42,232][189,379]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee_Shop_Demo",
+      "text": "Coffee_Shop_Demo",
+      "bounds": "[231,184][849,369]",
+      "enabled": "true"
+    },
+    {
+      "label": "(إضافة يدوية)",
+      "text": "(إضافة يدوية)",
+      "bounds": "[231,374][849,427]",
+      "enabled": "true"
+    },
+    {
+      "label": "تفاصيل",
+      "text": "",
+      "bounds": "[891,232][1038,379]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[123,1030][303,1072]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[432,1030][612,1072]",
+      "enabled": "true"
+    },
+    {
+      "label": "+1 202 555 0147",
+      "text": "+1 202 555 0147",
+      "bounds": "[128,1180][889,1231]",
+      "enabled": "true"
+    },
+    {
+      "label": "اتصال +1 202 555 0147",
+      "text": "",
+      "bounds": "[909,1148][1025,1264]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم الجودة",
+      "text": "تقييم الجودة",
+      "bounds": "[66,1343][434,1406]",
+      "enabled": "true"
+    },
+    {
+      "label": "مسح التقييم",
+      "text": "",
+      "bounds": "[449,1346][507,1404]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم الجودة",
+      "text": "",
+      "bounds": "[55,1424][517,1508]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم السعر",
+      "text": "تقييم السعر",
+      "bounds": "[575,1343][942,1406]",
+      "enabled": "true"
+    },
+    {
+      "label": "مسح التقييم",
+      "text": "",
+      "bounds": "[958,1346][1015,1404]",
+      "enabled": "true"
+    },
+    {
+      "label": "تقييم السعر",
+      "text": "",
+      "bounds": "[564,1424][1026,1508]",
+      "enabled": "true"
+    },
+    {
+      "label": "اعرض على الخريطة",
+      "text": "",
+      "bounds": "[42,1587][530,1727]",
+      "enabled": "true"
+    },
+    {
+      "label": "اعرض على الخريطة",
+      "text": "اعرض على الخريطة",
+      "bounds": "[168,1590][472,1725]",
+      "enabled": "true"
+    },
+    {
+      "label": "افتح في خرائط Google",
+      "text": "",
+      "bounds": "[551,1587][1038,1727]",
+      "enabled": "true"
+    },
+    {
+      "label": "افتح في خرائط Google",
+      "text": "افتح في خرائط Google",
+      "bounds": "[677,1590][981,1725]",
+      "enabled": "true"
+    }
+  ]
+}

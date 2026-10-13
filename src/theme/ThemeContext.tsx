@@ -1,9 +1,10 @@
-import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Appearance, ColorSchemeName } from "react-native";
 import { colors, ThemeMode } from "./colors";
 import { typography } from "./typography";
 import { elevation, elevation3d, radius, spacing } from "./spacing";
 import { storage } from "../services/storage";
+import { getTermTranslationVersion, subscribeTermTranslations } from "../services/termTranslations";
 
 export type ThemePreference = "system" | ThemeMode;
 
@@ -30,6 +31,7 @@ const resolveMode = (preference: ThemePreference, scheme: ColorSchemeName): Them
 };
 
 export function ThemeProvider({ children }: PropsWithChildren) {
+  const termTranslationVersion = useSyncExternalStore(subscribeTermTranslations, getTermTranslationVersion, getTermTranslationVersion);
   const [scheme, setScheme] = useState<ColorSchemeName>(Appearance.getColorScheme() ?? "light");
   const [preferenceState, setPreferenceState] = useState<ThemePreference>(
     (storage.getString(THEME_KEY) as ThemePreference | undefined) ?? "system"
@@ -46,8 +48,10 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   };
 
   const mode = resolveMode(preferenceState, scheme);
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    // Include termTranslationVersion so every useTheme consumer refreshes translated labels.
+    void termTranslationVersion;
+    return {
       mode,
       preference: preferenceState,
       setPreference,
@@ -57,9 +61,8 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       radius,
       elevation,
       elevation3d,
-    }),
-    [mode, preferenceState]
-  );
+    };
+  }, [mode, preferenceState, termTranslationVersion]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

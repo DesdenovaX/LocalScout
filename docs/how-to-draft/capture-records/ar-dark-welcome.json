@@ -1,0 +1,98 @@
+{
+  "name": "ar-dark-welcome",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "لوكال سكاوت",
+      "text": "لوكال سكاوت",
+      "bounds": "[87,798][995,888]",
+      "enabled": "true"
+    },
+    {
+      "label": "لوكال سكاوت بيساعدك تفتكر الأماكن المفيدة اللي بتقابلها في يومك: صورة، دبوس على الخريطة، وكلمتين يخلّوك ترجع لها بسرعة. محل، ورشة، صيدلية، أو أي مكان عايز ما يضيعش منك.",
+      "text": "لوكال سكاوت بيساعدك تفتكر الأماكن المفيدة اللي بتقابلها في يومك: صورة، دبوس على الخريطة، وكلمتين يخلّوك ترجع لها بسرعة. محل، ورشة، صيدلية، أو أي مكان عايز ما يضيعش منك.",
+      "bounds": "[87,909][995,1068]",
+      "enabled": "true"
+    },
+    {
+      "label": "Local Scout",
+      "text": "Local Scout",
+      "bounds": "[87,1153][995,1230]",
+      "enabled": "true"
+    },
+    {
+      "label": "Local Scout is your little map memory for real life: snap a place, drop a pin, add a few words, and find it again when you need it. Shops, workshops, pharmacies, and useful spots stay easy to remember.",
+      "text": "Local Scout is your little map memory for real life: snap a place, drop a pin, add a few words, and find it again when you need it. Shops, workshops, pharmacies, and useful spots stay easy to remember.",
+      "bounds": "[87,1251][995,1516]",
+      "enabled": "true"
+    },
+    {
+      "label": "العربية",
+      "text": "",
+      "bounds": "[45,1606][540,1743]",
+      "enabled": "true"
+    },
+    {
+      "label": "العربية",
+      "text": "العربية",
+      "bounds": "[257,1642][387,1707]",
+      "enabled": "true"
+    },
+    {
+      "label": "English",
+      "text": "",
+      "bounds": "[540,1606][1035,1743]",
+      "enabled": "true"
+    },
+    {
+      "label": "English",
+      "text": "English",
+      "bounds": "[763,1649][869,1700]",
+      "enabled": "true"
+    },
+    {
+      "label": "فاتح",
+      "text": "",
+      "bounds": "[45,1769][540,1906]",
+      "enabled": "true"
+    },
+    {
+      "label": "فاتح",
+      "text": "فاتح",
+      "bounds": "[275,1805][369,1870]",
+      "enabled": "true"
+    },
+    {
+      "label": "داكن",
+      "text": "",
+      "bounds": "[540,1769][1035,1906]",
+      "enabled": "true"
+    },
+    {
+      "label": "داكن",
+      "text": "داكن",
+      "bounds": "[768,1805][867,1870]",
+      "enabled": "true"
+    },
+    {
+      "label": "متابعة",
+      "text": "",
+      "bounds": "[42,1949][1038,2086]",
+      "enabled": "true"
+    },
+    {
+      "label": "متابعة",
+      "text": "متابعة",
+      "bounds": "[470,1981][610,2054]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "name": "en-light-settings",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "light",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[42,184][1038,285]",
+      "enabled": "true"
+    },
+    {
+      "label": "PREFERENCES",
+      "text": "PREFERENCES",
+      "bounds": "[42,348][1038,395]",
+      "enabled": "true"
+    },
+    {
+      "label": "Appearance, Light · EN",
+      "text": "",
+      "bounds": "[45,419][1035,644]",
+      "enabled": "true"
+    },
+    {
+      "label": "Appearance",
+      "text": "Appearance",
+      "bounds": "[260,469][899,530]",
+      "enabled": "true"
+    },
+    {
+      "label": "Light · EN",
+      "text": "Light · EN",
+      "bounds": "[260,540][899,593]",
+      "enabled": "true"
+    },
+    {
+      "label": "AI & Voice, Google AI Studio",
+      "text": "",
+      "bounds": "[45,644][1035,870]",
+      "enabled": "true"
+    },
+    {
+      "label": "AI & Voice",
+      "text": "AI & Voice",
+      "bounds": "[260,694][899,755]",
+      "enabled": "true"
+    },
+    {
+      "label": "Google AI Studio",
+      "text": "Google AI Studio",
+      "bounds": "[260,765][899,818]",
+      "enabled": "true"
+    },
+    {
+      "label": "Notifications, 300 m · Default",
+      "text": "",
+      "bounds": "[45,870][1035,1096]",
+      "enabled": "true"
+    },
+    {
+      "label": "Notifications",
+      "text": "Notifications",
+      "bounds": "[260,920][899,981]",
+      "enabled": "true"
+    },
+    {
+      "label": "300 m · Default",
+      "text": "300 m · Default",
+      "bounds": "[260,991][899,1044]",
+      "enabled": "true"
+    },
+    {
+      "label": "Manage Categories & Tags, 2 categories · 2 tags",
+      "text": "",
+      "bounds": "[45,1096][1035,1322]",
+      "enabled": "true"
+    },
+    {
+      "label": "Manage Categories & Tags",
+      "text": "Manage Categories & Tags",
+      "bounds": "[260,1147][899,1208]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 categories · 2 tags",
+      "text": "2 categories · 2 tags",
+      "bounds": "[260,1218][899,1271]",
+      "enabled": "true"
+    },
+    {
+      "label": "DATA & MAPS",
+      "text": "DATA & MAPS",
+      "bounds": "[42,1387][1038,1434]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup & Restore, 2 saved places on this device.",
+      "text": "",
+      "bounds": "[45,1458][1035,1684]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup & Restore",
+      "text": "Backup & Restore",
+      "bounds": "[260,1508][899,1569]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 saved places on this device.",
+      "text": "2 saved places on this device.",
+      "bounds": "[260,1579][899,1632]",
+      "enabled": "true"
+    },
+    {
+      "label": "Reset Data, Clear saved data or factory reset the app",
+      "text": "",
+      "bounds": "[45,1683][1035,1936]",
+      "enabled": "true"
+    },
+    {
+      "label": "Reset Data",
+      "text": "Reset Data",
+      "bounds": "[260,1725][899,1786]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear saved data or factory reset the app",
+      "text": "Clear saved data or factory reset the app",
+      "bounds": "[260,1796][899,1894]",
+      "enabled": "true"
+    },
+    {
+      "label": "SUPPORT",
+      "text": "SUPPORT",
+      "bounds": "[42,2003][1038,2050]",
+      "enabled": "true"
+    },
+    {
+      "label": "Privacy policy, View how LocalScout handles your information.",
+      "text": "",
+      "bounds": "[45,2074][1035,2328]",
+      "enabled": "true"
+    },
+    {
+      "label": "Privacy policy",
+      "text": "Privacy policy",
+      "bounds": "[260,2116][899,2177]",
+      "enabled": "true"
+    },
+    {
+      "label": "View how LocalScout handles your information.",
+      "text": "View how LocalScout handles your information.",
+      "bounds": "[260,2187][899,2285]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "en-dark-explorer-intro",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Explorer Mode",
+      "text": "Explorer Mode",
+      "bounds": "[133,947][947,1018]",
+      "enabled": "true"
+    },
+    {
+      "label": "When Explorer Mode is on, Local Scout accesses your location in the background, even when the app is closed, and compares it on this device with saved places and shopping items to send nearby reminders. Android shows a persistent notification while it is on. You can turn it off here anytime.",
+      "text": "When Explorer Mode is on, Local Scout accesses your location in the background, even when the app is closed, and compares it on this device with saved places and shopping items to send nearby reminders. Android shows a persistent notification while it is on. You can turn it off here anytime.",
+      "bounds": "[70,1039][1010,1439]",
+      "enabled": "true"
+    },
+    {
+      "label": "CANCEL",
+      "text": "CANCEL",
+      "bounds": "[558,1450][760,1592]",
+      "enabled": "true"
+    },
+    {
+      "label": "TURN ON",
+      "text": "TURN ON",
+      "bounds": "[760,1450][978,1592]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "en-dark-voice-permission",
+  "date": "2026-10-12",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "Allow LocalScout to record audio?",
+      "text": "Allow LocalScout to record audio?",
+      "bounds": "[152,1166][1128,1359]",
+      "enabled": "true"
+    },
+    {
+      "label": "While using the app",
+      "text": "While using the app",
+      "bounds": "[152,1443][1128,1563]",
+      "enabled": "true"
+    },
+    {
+      "label": "Only this time",
+      "text": "Only this time",
+      "bounds": "[152,1611][1128,1731]",
+      "enabled": "true"
+    },
+    {
+      "label": "Don’t allow",
+      "text": "Don’t allow",
+      "bounds": "[152,1779][1128,1899]",
+      "enabled": "true"
+    }
+  ]
+}

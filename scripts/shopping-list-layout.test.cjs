@@ -59,14 +59,16 @@ test("uses a themed due-date action instead of the cyan secondary palette", () =
   assert.doesNotMatch(section, /variant="secondary"/);
 });
 
-test("priority controls are equal-sized color-coded icon-free buttons", () => {
+test("priority controls offer localized Normal and High with green and red bells", () => {
   const section = prioritySection();
   assert.doesNotMatch(section, /<KeywordChip/);
   assert.match(section, /styles\.priorityChip/);
   assert.match(section, /colors\.danger/);
-  assert.match(section, /colors\.warning/);
+  assert.doesNotMatch(section, /colors\.warning|\"medium\"|\"low\"/);
   assert.match(section, /colors\.success/);
-  assert.match(shoppingSource, /priorityChip:\s*\{[\s\S]*?width:\s*44[\s\S]*?height:\s*40/);
+  assert.match(section, /\["normal", "high"\]/);
+  assert.match(section, /<BellRing/);
+  assert.match(shoppingSource, /priorityChip:\s*\{[\s\S]*?minWidth:\s*72[\s\S]*?height:\s*40/);
 });
 
 test("common shopping items do not remain on the translation-pending placeholder", () => {
@@ -89,7 +91,7 @@ test("notification bell color does not depend on place linkage", () => {
   const bellEnd = shoppingSource.indexOf("</Pressable>", bellStart);
   const bell = shoppingSource.slice(bellStart, bellEnd);
   assert.doesNotMatch(bell, /item\.isLinked\s*\?/);
-  assert.match(bell, /BellRing size=\{18\} color=\{colors\.success\}/);
+  assert.match(bell, /BellRing size=\{18\} color=\{getPriorityColor\(item\.priority\)\}/);
 });
 
 test("shopping screen refreshes saved-place links when it gains focus", () => {

@@ -11,7 +11,7 @@ type WelcomeSetupScreenProps = {
   onContinue: () => void;
 };
 
-const logo = { uri: "asset:/localscouticon.png" };
+const logo = require("../../assets/brand/localscouticon.png");
 
 function textAlignFor(direction: "ltr" | "rtl") {
   if (I18nManager.isRTL) {
@@ -109,7 +109,7 @@ export function WelcomeSetupScreen({ onContinue }: WelcomeSetupScreenProps) {
               <SetupToggle
                 key={language}
                 icon={<Languages size={18} color={i18n.language === language ? colors.textInverse : colors.primary} />}
-                label={language.toUpperCase()}
+                label={language === "ar" ? "العربية" : "English"}
                 selected={i18n.language === language}
                 onPress={() => setAppLanguage(language)}
               />
@@ -142,14 +142,16 @@ export function WelcomeSetupScreen({ onContinue }: WelcomeSetupScreenProps) {
             />
           </View>
         </View>
-        <Button title={t("onboarding.continue")} onPress={onContinue} />
+        <Button style={styles.continueButton} title={t("onboarding.continue")} onPress={onContinue} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 function SetupToggle({ icon, label, onPress, selected }: { icon: ReactNode; label: string; onPress: () => void; selected: boolean }) {
-  return <Button compact icon={icon} onPress={onPress} style={styles.toggle} title={label} variant={selected ? "primary" : "ghost"} />;
+  return (
+    <Button compact icon={icon} onPress={onPress} style={styles.toggle} title={label} variant={selected ? "primary" : "quiet"} />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -160,6 +162,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     paddingBottom: 28,
+  },
+  continueButton: {
+    width: "100%",
   },
   logoShell: {
     width: 124,
@@ -198,10 +203,9 @@ const styles = StyleSheet.create({
     writingDirection: "ltr",
   },
   controls: {
-    flexDirection: "row",
+    flexDirection: "column",
   },
   toggleGroup: {
-    flex: 1,
     minHeight: 52,
     borderWidth: 1,
     overflow: "hidden",

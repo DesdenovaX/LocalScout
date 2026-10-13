@@ -1,0 +1,50 @@
+{
+  "name": "ar-dark-place-delete-confirm",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "تأكيد الحذف",
+      "text": "تأكيد الحذف",
+      "bounds": "[129,1065][873,1155]",
+      "enabled": "true"
+    },
+    {
+      "label": "هل تريد حذف Coffee_Shop_Demo؟",
+      "text": "هل تريد حذف Coffee_Shop_Demo؟",
+      "bounds": "[129,1197][951,1260]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[129,1302][530,1439]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "حذف",
+      "bounds": "[272,1334][386,1407]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[551,1302][951,1439]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "إلغاء",
+      "bounds": "[700,1334][804,1407]",
+      "enabled": "true"
+    }
+  ]
+}

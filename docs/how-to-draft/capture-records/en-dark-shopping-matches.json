@@ -1,0 +1,374 @@
+{
+  "name": "en-dark-shopping-matches",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[42,163][1038,258]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 categories · 1 tags from 2 saved places",
+      "text": "2 categories · 1 tags from 2 saved places",
+      "bounds": "[42,258][1038,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "Search",
+      "text": "Search",
+      "bounds": "[141,328][868,440]",
+      "enabled": "true"
+    },
+    {
+      "label": "Filter",
+      "text": "",
+      "bounds": "[923,326][1038,442]",
+      "enabled": "true"
+    },
+    {
+      "label": "1",
+      "text": "1",
+      "bounds": "[997,340][1009,381]",
+      "enabled": "true"
+    },
+    {
+      "label": "Most used shop types",
+      "text": "Most used shop types",
+      "bounds": "[0,483][1080,531]",
+      "enabled": "true"
+    },
+    {
+      "label": "All, 2 places",
+      "text": "",
+      "bounds": "[42,560][483,843]",
+      "enabled": "true"
+    },
+    {
+      "label": "All",
+      "text": "All",
+      "bounds": "[173,610][457,658]",
+      "enabled": "true"
+    },
+    {
+      "label": "الكل",
+      "text": "الكل",
+      "bounds": "[173,660][457,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 places",
+      "text": "2 places",
+      "bounds": "[197,782][328,824]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe, 1 places",
+      "text": "",
+      "bounds": "[494,560][935,843]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe",
+      "text": "Cafe",
+      "bounds": "[625,610][910,658]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[625,660][910,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 place",
+      "text": "1 place",
+      "bounds": "[661,782][768,824]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pharmacy, 1 places",
+      "text": "",
+      "bounds": "[945,560][1080,843]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pharmacy",
+      "text": "Pharmacy",
+      "bounds": "[1076,610][1080,658]",
+      "enabled": "true"
+    },
+    {
+      "label": "صيدلية",
+      "text": "صيدلية",
+      "bounds": "[1076,660][1080,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "Most used tags",
+      "text": "Most used tags",
+      "bounds": "[0,888][1080,936]",
+      "enabled": "true"
+    },
+    {
+      "label": "Medicine",
+      "text": "",
+      "bounds": "[42,965][294,1070]",
+      "enabled": "true"
+    },
+    {
+      "label": "Medicine",
+      "text": "Medicine",
+      "bounds": "[121,998][268,1038]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 matches",
+      "text": "1 matches",
+      "bounds": "[42,1135][236,1188]",
+      "enabled": "true"
+    },
+    {
+      "label": "All",
+      "text": "All",
+      "bounds": "[42,1190][236,1230]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear All",
+      "text": "",
+      "bounds": "[268,1120][1080,1230]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear All",
+      "text": "Clear All",
+      "bounds": "[700,1152][831,1199]",
+      "enabled": "true"
+    },
+    {
+      "label": "All",
+      "text": "",
+      "bounds": "[42,1249][138,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "All",
+      "text": "All",
+      "bounds": "[70,1272][108,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "A",
+      "text": "",
+      "bounds": "[154,1249][248,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "A",
+      "text": "A",
+      "bounds": "[189,1270][212,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "B",
+      "text": "",
+      "bounds": "[264,1249][358,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "B",
+      "text": "B",
+      "bounds": "[300,1270][322,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "",
+      "bounds": "[374,1249][469,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "C",
+      "bounds": "[409,1270][433,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "D",
+      "text": "",
+      "bounds": "[484,1249][579,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "D",
+      "text": "D",
+      "bounds": "[519,1270][543,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "E",
+      "text": "",
+      "bounds": "[595,1249][689,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "E",
+      "text": "E",
+      "bounds": "[632,1270][652,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "F",
+      "text": "",
+      "bounds": "[705,1249][799,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "F",
+      "text": "F",
+      "bounds": "[742,1270][761,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "G",
+      "text": "",
+      "bounds": "[815,1249][910,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "G",
+      "text": "G",
+      "bounds": "[850,1270][874,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "H",
+      "text": "",
+      "bounds": "[925,1249][1020,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "H",
+      "text": "H",
+      "bounds": "[960,1270][984,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "I",
+      "text": "",
+      "bounds": "[1036,1249][1080,1338]",
+      "enabled": "true"
+    },
+    {
+      "label": "I",
+      "text": "I",
+      "bounds": "[1078,1270][1080,1317]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "C",
+      "bounds": "[70,1398][98,1446]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee_Shop_Demo",
+      "text": "",
+      "bounds": "[42,1477][1038,1680]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee_Shop_Demo",
+      "text": "Coffee_Shop_Demo",
+      "bounds": "[236,1501][923,1554]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[236,1559][923,1601]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[254,1616][381,1648]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

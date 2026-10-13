@@ -13,6 +13,8 @@ export type WorkingHours = {
 export type Place = {
   id: string;
   name?: string;
+  addedManually?: boolean;
+  needsPhotoVerification?: boolean;
   photos: string[];
   menuPhotos?: string[];
   location: PlaceLocation;

@@ -6,8 +6,10 @@ import i18n from "../i18n";
 import { Place } from "../types/place";
 import { ShoppingItem } from "../types/shoppingItem";
 import { requestNotificationPermissionOnce } from "./permissions";
-import { getPlaceDisplayName } from "./placeLabels";
+import { getPlaceDisplayCategoryLabels, getPlaceDisplayName } from "./placeLabels";
 import { isExplorerModeEnabled } from "./explorerMode";
+import { getPlaceFromDatabase } from "./placeDatabase";
+import { shouldOfferManualVerification } from "./manualPlaces";
 import {
   getProximityNotificationChannelId,
   getProximityNotificationSettings,
@@ -114,7 +116,21 @@ function markNotified(key: string) {
 // either reached markNotified() and schedule duplicate alerts (audit P1).
 const inFlightProximityNotifications = new Set<string>();
 
-export async function notifyNearPlace(place: Place, item: ShoppingItem) {
+function formatProximityDistance(distance: number) {
+  const useKilometers = distance >= 1000;
+  const value = new Intl.NumberFormat(i18n.language === "ar" ? "ar-EG" : "en", {
+    maximumFractionDigits: useKilometers ? 1 : 0,
+  }).format(useKilometers ? distance / 1000 : distance);
+  return i18n.t(useKilometers ? "notifications.distanceKilometers" : "notifications.distanceMeters", { distance: value });
+}
+
+function getProximityPlaceLabel(place: Place) {
+  const category = getPlaceDisplayCategoryLabels(place, i18n.language, 1)[0];
+  const name = getPlaceDisplayName(category ? { ...place, keywords: [], categories: [] } : place, category ?? i18n.t("common.nearby"));
+  return category && category.toLocaleLowerCase() !== name.toLocaleLowerCase() ? `${category} ${name}` : name;
+}
+
+export async function notifyNearPlace(place: Place, item: ShoppingItem, distance: number) {
   if (!isExplorerModeEnabled()) {
     await cancelScheduledProximityNotifications();
     return;
@@ -137,10 +153,10 @@ export async function notifyNearPlace(place: Place, item: ShoppingItem) {
     await ensureProximityNotificationChannel(settings.sound);
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: i18n.t("appName"),
+        title: i18n.t("notifications.nearPlaceTitle", { service: item.serviceName }),
         body: i18n.t("notifications.nearPlace", {
-          place: getPlaceDisplayName(place, i18n.t("common.nearby")),
-          service: item.serviceName,
+          place: getProximityPlaceLabel(place),
+          distance: formatProximityDistance(distance),
         }),
         sound: soundFile ?? true,
         data: { placeId: place.id, itemId: item.id, type: "proximity" },
@@ -164,6 +180,47 @@ export async function cancelScheduledProximityNotifications() {
       })
       .map((notification) => Notifications.cancelScheduledNotificationAsync(notification.identifier))
   );
+}
+
+export async function notifyManualPlaceVerification(place: Place, distance: number) {
+  if (!shouldOfferManualVerification(place, distance)) return;
+  const key = `manual-verification:${place.id}`;
+  if (inFlightProximityNotifications.has(key) || !canNotify(key)) return;
+  inFlightProximityNotifications.add(key);
+  const generation = getDataGeneration();
+  try {
+    const permission = await requestNotificationPermission();
+    if (!permission.granted || !isDataGenerationCurrent(generation)) return;
+    await ensureAlertChannel();
+    const currentPlace = await getPlaceFromDatabase(place.id);
+    if (!currentPlace || !shouldOfferManualVerification(currentPlace, distance) || !isDataGenerationCurrent(generation)) return;
+    const identifier = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: i18n.t("notifications.manualPlaceTitle", { place: getPlaceDisplayName(currentPlace, i18n.t("directory.unnamedPlace")) }),
+        body: i18n.t("notifications.manualPlaceVerify"),
+        sound: true,
+        data: { type: "manual-place-verification", placeId: place.id },
+        priority: Notifications.AndroidNotificationPriority.HIGH,
+      },
+      trigger: Platform.OS === "android" ? { channelId: ALERT_CHANNEL_ID } : null,
+    });
+    const latest = await getPlaceFromDatabase(place.id);
+    if (!isDataGenerationCurrent(generation) || !latest?.needsPhotoVerification) {
+      await Notifications.dismissNotificationAsync(identifier);
+      await Notifications.cancelScheduledNotificationAsync(identifier);
+      return;
+    }
+    markNotified(key);
+  } finally {
+    inFlightProximityNotifications.delete(key);
+  }
+}
+
+export async function dismissManualPlaceVerification(placeId: string) {
+  const presented = await Notifications.getPresentedNotificationsAsync();
+  await Promise.all(presented.filter((notification) =>
+    notification.request.content.data?.type === "manual-place-verification" && notification.request.content.data?.placeId === placeId
+  ).map((notification) => Notifications.dismissNotificationAsync(notification.request.identifier)));
 }
 
 let reminderEpoch = 0;

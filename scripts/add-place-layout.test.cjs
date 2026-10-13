@@ -18,7 +18,7 @@ const photoCard = source.slice(photoCardStart, categorySectionStart);
 
 test("keeps the final Add Place controls above the floating dock without a large dead band", () => {
   assert.doesNotMatch(source, /style=\{styles\.formScroll\}/);
-  assert.match(source, /form:\s*\{\s*paddingBottom:\s*32/);
+  assert.match(source, /form:\s*\{\s*paddingBottom:\s*BOTTOM_TAB_HEIGHT\s*\+\s*BOTTOM_DOCK_BOTTOM_GAP\s*\+\s*8/);
 });
 
 test("uses one compact header row without the duplicate Add eyebrow", () => {
@@ -58,7 +58,7 @@ test("collapses empty category chip groups instead of reserving blank rows", () 
 test("opens a capture-or-gallery popup for the chosen photo target", () => {
   assert.match(source, /photoSourceTarget/);
   assert.match(source, /setPhotoSourceTarget/);
-  const popupStart = source.indexOf("styles.photoSourceSheet");
+  const popupStart = source.indexOf("styles.photoSourceSheet", source.indexOf("<Modal visible={Boolean(photoSourceTarget)}"));
   const popupEnd = source.indexOf("</Modal>", popupStart);
   assert.ok(popupStart >= 0 && popupEnd > popupStart);
   const popup = source.slice(popupStart, popupEnd);

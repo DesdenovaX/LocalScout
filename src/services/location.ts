@@ -17,6 +17,7 @@ type CurrentLocationOptions = {
   preferFresh?: boolean;
   maxCacheAgeMs?: number;
   requiredAccuracy?: number;
+  requireAccurate?: boolean;
   timeoutMs?: number;
   accuracy?: Location.Accuracy;
 };
@@ -45,10 +46,11 @@ export async function getCurrentLocation(options: CurrentLocationOptions = {}): 
   if (!location) {
     const fallback = await Location.getLastKnownPositionAsync({
       maxAge: options.preferFresh ? 30_000 : 5 * 60_000,
-      requiredAccuracy: options.preferFresh ? 100 : undefined,
+      requiredAccuracy: options.requireAccurate ? requiredAccuracy : options.preferFresh ? 100 : undefined,
     });
     return fallback ? toPlaceLocation(fallback) : undefined;
   }
+  if (options.requireAccurate && (location.coords.accuracy === null || !Number.isFinite(location.coords.accuracy) || location.coords.accuracy > requiredAccuracy)) return undefined;
   return toPlaceLocation(location);
 }
 

@@ -1,0 +1,62 @@
+{
+  "name": "en-dark-entries-share",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Sharing 1 file",
+      "text": "Sharing 1 file",
+      "bounds": "[42,1486][313,1549]",
+      "enabled": "true"
+    },
+    {
+      "label": "localscout-backup-shared-2026-10-12T13-19-51-710Z.localscoutshare",
+      "text": "localscout-backup-shared-2026-10-12T13-19-51-710Z.localscoutshare",
+      "bounds": "[189,1643][996,1686]",
+      "enabled": "true"
+    },
+    {
+      "label": "No recommended people to share with",
+      "text": "No recommended people to share with",
+      "bounds": "[0,1921][1080,1972]",
+      "enabled": "true"
+    },
+    {
+      "label": "Quick Share",
+      "text": "Quick Share",
+      "bounds": "[11,2272][205,2315]",
+      "enabled": "true"
+    },
+    {
+      "label": "Gmail",
+      "text": "Gmail",
+      "bounds": "[227,2272][421,2315]",
+      "enabled": "true"
+    },
+    {
+      "label": "Drive",
+      "text": "Drive",
+      "bounds": "[443,2272][637,2315]",
+      "enabled": "true"
+    },
+    {
+      "label": "Gmail",
+      "text": "Gmail",
+      "bounds": "[659,2272][853,2315]",
+      "enabled": "true"
+    },
+    {
+      "label": "Chat",
+      "text": "Chat",
+      "bounds": "[659,2315][853,2358]",
+      "enabled": "true"
+    }
+  ]
+}

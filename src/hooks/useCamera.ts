@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, CameraView } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
-import { requestCameraPermission, requestMediaLibraryPermission } from "../services/permissions";
+import { requestCameraPermission } from "../services/permissions";
 
 type CameraPermission = Awaited<ReturnType<typeof Camera.getCameraPermissionsAsync>>;
 
@@ -45,10 +45,6 @@ export function useCamera() {
   }, [captureRaw]);
 
   const pickFromGallery = useCallback(async () => {
-    const mediaPermission = await requestMediaLibraryPermission();
-    if (!mediaPermission.granted) {
-      return undefined;
-    }
     const result = await ImagePicker.launchImageLibraryAsync({
       allowsMultipleSelection: false,
       mediaTypes: ImagePicker.MediaTypeOptions.Images,

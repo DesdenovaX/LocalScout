@@ -1,0 +1,86 @@
+{
+  "name": "en-dark-directory-filter",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Filter",
+      "text": "Filter",
+      "bounds": "[45,1656][178,1733]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[936,1645][1035,1745]",
+      "enabled": "true"
+    },
+    {
+      "label": "Select Category",
+      "text": "Select Category",
+      "bounds": "[45,1829][1037,1890]",
+      "enabled": "true"
+    },
+    {
+      "label": "All",
+      "text": "",
+      "bounds": "[45,1916][158,2029]",
+      "enabled": "true"
+    },
+    {
+      "label": "All",
+      "text": "All",
+      "bounds": "[79,1939][124,1994]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "",
+      "bounds": "[179,1916][434,2029]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[213,1939][400,2004]",
+      "enabled": "true"
+    },
+    {
+      "label": "Select Tags",
+      "text": "Select Tags",
+      "bounds": "[45,2071][1037,2132]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear All",
+      "text": "",
+      "bounds": "[45,2243][530,2379]",
+      "enabled": "true"
+    },
+    {
+      "label": "Clear All",
+      "text": "Clear All",
+      "bounds": "[212,2284][363,2339]",
+      "enabled": "true"
+    },
+    {
+      "label": "Apply",
+      "text": "",
+      "bounds": "[551,2243][1035,2379]",
+      "enabled": "true"
+    },
+    {
+      "label": "Apply",
+      "text": "Apply",
+      "bounds": "[741,2284][846,2339]",
+      "enabled": "true"
+    }
+  ]
+}

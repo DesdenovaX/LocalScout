@@ -1,0 +1,254 @@
+{
+  "name": "ar-dark-categories",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "رجوع",
+      "text": "",
+      "bounds": "[42,185][158,301]",
+      "enabled": "true"
+    },
+    {
+      "label": "التصنيفات والعلامات",
+      "text": "التصنيفات والعلامات",
+      "bounds": "[178,184][1038,302]",
+      "enabled": "true"
+    },
+    {
+      "label": "التصنيفات هي نوع المحل. العلامات هي الخدمات والمنتجات وأي تفاصيل مفيدة.",
+      "text": "التصنيفات هي نوع المحل. العلامات هي الخدمات والمنتجات وأي تفاصيل مفيدة.",
+      "bounds": "[60,368][1020,474]",
+      "enabled": "true"
+    },
+    {
+      "label": "تصنيفات المحلات",
+      "text": "",
+      "bounds": "[50,495][535,634]",
+      "enabled": "true"
+    },
+    {
+      "label": "تصنيفات المحلات",
+      "text": "تصنيفات المحلات",
+      "bounds": "[176,498][477,633]",
+      "enabled": "true"
+    },
+    {
+      "label": "العلامات",
+      "text": "",
+      "bounds": "[545,497][1030,634]",
+      "enabled": "true"
+    },
+    {
+      "label": "العلامات",
+      "text": "العلامات",
+      "bounds": "[740,529][904,602]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة تصنيف",
+      "text": "",
+      "bounds": "[50,655][1030,766]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة تصنيف",
+      "text": "إضافة تصنيف",
+      "bounds": "[460,678][678,743]",
+      "enabled": "true"
+    },
+    {
+      "label": "ALL",
+      "text": "",
+      "bounds": "[57,794][120,846]",
+      "enabled": "true"
+    },
+    {
+      "label": "ALL",
+      "text": "ALL",
+      "bounds": "[70,803][107,837]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "",
+      "bounds": "[57,852][120,905]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "C",
+      "bounds": "[79,858][98,897]",
+      "enabled": "true"
+    },
+    {
+      "label": "P",
+      "text": "",
+      "bounds": "[57,909][120,962]",
+      "enabled": "true"
+    },
+    {
+      "label": "P",
+      "text": "P",
+      "bounds": "[79,915][98,954]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "C",
+      "bounds": "[145,786][1030,863]",
+      "enabled": "true"
+    },
+    {
+      "label": "EN",
+      "text": "EN",
+      "bounds": "[182,912][235,953]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe",
+      "text": "Cafe",
+      "bounds": "[245,905][890,960]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل",
+      "text": "",
+      "bounds": "[926,875][1015,964]",
+      "enabled": "true"
+    },
+    {
+      "label": "AR",
+      "text": "AR",
+      "bounds": "[182,982][235,1023]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[245,971][890,1034]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[926,975][1015,1065]",
+      "enabled": "true"
+    },
+    {
+      "label": "P",
+      "text": "P",
+      "bounds": "[145,1088][1030,1164]",
+      "enabled": "true"
+    },
+    {
+      "label": "EN",
+      "text": "EN",
+      "bounds": "[182,1213][235,1254]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pharmacy",
+      "text": "Pharmacy",
+      "bounds": "[245,1206][890,1261]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل",
+      "text": "",
+      "bounds": "[926,1176][1015,1265]",
+      "enabled": "true"
+    },
+    {
+      "label": "AR",
+      "text": "AR",
+      "bounds": "[182,1283][235,1324]",
+      "enabled": "true"
+    },
+    {
+      "label": "صيدلية",
+      "text": "صيدلية",
+      "bounds": "[245,1272][890,1335]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[926,1276][1015,1365]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "إضافة",
+      "bounds": "[501,2289][582,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

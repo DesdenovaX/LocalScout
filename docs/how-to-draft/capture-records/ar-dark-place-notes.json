@@ -1,0 +1,50 @@
+{
+  "name": "ar-dark-place-notes",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "الملاحظات",
+      "text": "الملاحظات",
+      "bounds": "[86,798][323,888]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[893,794][992,894]",
+      "enabled": "true"
+    },
+    {
+      "label": "خاص",
+      "text": "خاص",
+      "bounds": "[130,944][948,1087]",
+      "enabled": "true"
+    },
+    {
+      "label": "عام",
+      "text": "عام",
+      "bounds": "[130,1227][948,1369]",
+      "enabled": "true"
+    },
+    {
+      "label": "حفظ",
+      "text": "",
+      "bounds": "[86,1493][992,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "حفظ",
+      "text": "حفظ",
+      "bounds": "[482,1525][596,1598]",
+      "enabled": "true"
+    }
+  ]
+}

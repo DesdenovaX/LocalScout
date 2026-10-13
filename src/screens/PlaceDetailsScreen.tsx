@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { confirmDelete } from "../services/confirmDelete";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,9 +21,11 @@ import {
   X,
 } from "lucide-react-native";
 import { Button } from "../components/ui/Button";
+import { ConfirmationDialog } from "../components/ui/ConfirmationDialog";
 import { IconButton } from "../components/ui/IconButton";
 import { InputField } from "../components/ui/InputField";
 import { RatingStars } from "../components/ui/RatingStars";
+import { ZoomablePhotoModal } from "../components/ui/ZoomablePhotoModal";
 import { WhatsAppIcon } from "../components/ui/WhatsAppIcon";
 import { MixedLanguageText } from "../components/ui/MixedLanguageText";
 import { getCategoryBilingualLabel, getCategoryDisplayLabel } from "../services/categoryLabels";
@@ -41,6 +44,7 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, typography, spacing, radius, elevation } = useTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
   const contentWidth = Math.max(0, width - spacing.md * 2);
   const heroHeight = Math.min(238, Math.max(184, contentWidth * 0.5));
@@ -103,8 +107,8 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
   }
 
   const persistPrivateFields = async (
-    nextQuality = ratingQuality,
-    nextPrice = ratingPrice,
+    nextQuality: number | undefined,
+    nextPrice: number | undefined,
     nextNote = note,
     nextPublicNote = publicNote
   ): Promise<boolean> => {
@@ -112,6 +116,9 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
     // instead of pretending the rating/note was saved.
     try {
       await updatePlacePrivateFields(place.id, {
+        // Migrate the legacy combined rating into the two explicit fields so
+        // a cleared field cannot reappear through the personalRating fallback.
+        personalRating: undefined,
         ratingQuality: normalizeRating(nextQuality),
         ratingPrice: normalizeRating(nextPrice),
         personalNote: nextNote,
@@ -124,15 +131,17 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
       return false;
     }
   };
-  const savePrivateFields = (nextQuality = ratingQuality, nextPrice = ratingPrice, nextNote = note, nextPublicNote = publicNote) => {
+  const savePrivateFields = (nextQuality: number | undefined, nextPrice: number | undefined) => {
     if (privateSaveTimeout.current) {
       clearTimeout(privateSaveTimeout.current);
     }
     privateSaveTimeout.current = setTimeout(() => {
-      void persistPrivateFields(nextQuality, nextPrice, nextNote, nextPublicNote);
+      void persistPrivateFields(nextQuality, nextPrice, place.personalNote ?? "", place.publicNote ?? "");
     }, 220);
   };
   const saveNotes = async () => {
+    if (((place.personalNote?.trim() && !note.trim()) || (place.publicNote?.trim() && !publicNote.trim())) &&
+      !await confirmDelete(t, t("details.notes"))) return;
     if (privateSaveTimeout.current) {
       clearTimeout(privateSaveTimeout.current);
     }
@@ -175,6 +184,7 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
       screen: "MapTab",
       params: {
         focusPlaceId: place.id,
+        focusLocation: place.location,
         focusRequest: Date.now(),
       },
     });
@@ -191,13 +201,18 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
             size={56}
             radius={22}
           />
+          <View style={{ flex: 1, gap: 2 }}>
           <MixedLanguageText
             numberOfLines={2}
             weight="bold"
-            style={{ color: colors.text, fontSize: typography.size.xl, flex: 1, textAlign: "center" }}
+            style={{ color: colors.text, fontSize: typography.size.xl, textAlign: "center" }}
           >
             {title}
           </MixedLanguageText>
+          {place.needsPhotoVerification ? (
+            <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs, textAlign: "center" }}>{t("add.manualLabel")}</Text>
+          ) : null}
+          </View>
           <IconButton
             accessibilityLabel={t("common.details")}
             icon={<MoreVertical size={24} />}
@@ -384,9 +399,10 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
                   accessibilityLabel={t("details.clearRating")}
                   hitSlop={8}
                   icon={<X size={13} />}
-                  onPress={() => {
+                  onPress={async () => {
+                    if (!await confirmDelete(t, t("details.ratingQuality"))) return;
                     setRatingQuality(undefined);
-                    savePrivateFields(undefined, ratingPrice, note);
+                    savePrivateFields(undefined, ratingPrice);
                   }}
                   size={22}
                   radius={radius.pill}
@@ -399,10 +415,10 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
               size={19}
               touchSize={32}
               value={ratingQuality}
-              onChange={(value) => {
+              onChange={async (value) => {
                 const nextValue = normalizeRating(value);
                 setRatingQuality(nextValue);
-                savePrivateFields(nextValue, ratingPrice, note);
+                savePrivateFields(nextValue, ratingPrice);
               }}
             />
           </View>
@@ -428,9 +444,10 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
                   accessibilityLabel={t("details.clearRating")}
                   hitSlop={8}
                   icon={<X size={13} />}
-                  onPress={() => {
+                  onPress={async () => {
+                    if (!await confirmDelete(t, t("details.ratingPrice"))) return;
                     setRatingPrice(undefined);
-                    savePrivateFields(ratingQuality, undefined, note);
+                    savePrivateFields(ratingQuality, undefined);
                   }}
                   size={22}
                   radius={radius.pill}
@@ -443,10 +460,10 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
               size={19}
               touchSize={32}
               value={ratingPrice}
-              onChange={(value) => {
+              onChange={async (value) => {
                 const nextValue = normalizeRating(value);
                 setRatingPrice(nextValue);
-                savePrivateFields(ratingQuality, nextValue, note);
+                savePrivateFields(ratingQuality, nextValue);
               }}
             />
           </View>
@@ -468,13 +485,13 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
         </View>
       </ScrollView>
       <Modal visible={isMenuOpen} transparent animationType="fade" onRequestClose={() => setIsMenuOpen(false)}>
-        <View style={styles.menuOverlay}>
+        <View style={[styles.menuOverlay, { paddingTop: insets.top + 96 }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsMenuOpen(false)} />
           <View
             style={[
               styles.overflowMenu,
               {
-                backgroundColor: colors.surfaceGlassStrong,
+                backgroundColor: colors.backgroundAlt,
                 borderColor: colors.glassBorder,
                 borderRadius: radius.lg,
                 shadowColor: colors.shadow,
@@ -482,37 +499,33 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
               elevation.raised,
             ]}
           >
-            <Button
+            <MenuItem
               title={t("details.notes")}
               onPress={() => {
                 setIsMenuOpen(false);
                 setIsNotesOpen(true);
               }}
-              variant="ghost"
-              icon={<NotebookPen size={18} color={colors.primary} />}
-              style={styles.menuActionButton}
+              icon={<NotebookPen size={17} color={colors.primary} />}
             />
-            <Button
+            <MenuItem
               title={t("details.shareWhatsApp")}
               onPress={share}
-              variant="secondary"
               loading={sharing}
-              icon={<Send size={18} color={colors.secondary} />}
-              style={styles.menuActionButton}
+              icon={<Send size={17} color={colors.secondary} />}
             />
-            <Button
+            <MenuItem
               title={t("common.edit")}
               onPress={() => {
                 setIsMenuOpen(false);
                 navigation.navigate("Tabs", { screen: "AddPlace", params: { placeId: place.id, returnTo: route.params.returnTo } });
               }}
-              variant="ghost"
-              icon={<Edit3 size={18} color={colors.primary} />}
-              style={styles.menuActionButton}
+              icon={<Edit3 size={17} color={colors.primary} />}
             />
-            <Button
+            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.glassBorder, marginVertical: 3 }} />
+            <MenuItem
               title={t("common.delete")}
               onPress={async () => {
+                if (!await confirmDelete(t, place.name || t("appName"))) return;
                 setIsMenuOpen(false);
                 try {
                   await deletePlace(place.id);
@@ -522,12 +535,12 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
                 }
                 navigation.goBack();
               }}
-              variant="danger"
-              icon={<Trash size={18} color={colors.danger} />}
-              style={styles.menuActionButton}
+              destructive
+              icon={<Trash size={17} color={colors.danger} />}
             />
           </View>
         </View>
+        <ConfirmationDialog active={isMenuOpen} />
       </Modal>
       <Modal visible={isNotesOpen} transparent animationType="fade" onRequestClose={() => setIsNotesOpen(false)}>
         <View style={[styles.notesOverlay, { backgroundColor: colors.overlayStrong }]}>
@@ -573,23 +586,30 @@ export function PlaceDetailsScreen({ route, navigation }: Props) {
             <Button title={t("common.save")} onPress={saveNotes} style={styles.menuActionButton} />
           </View>
         </View>
+        <ConfirmationDialog active={isNotesOpen} />
       </Modal>
-      <Modal visible={Boolean(previewPhotoUri)} transparent animationType="fade" onRequestClose={() => setPreviewPhotoUri(undefined)}>
-        <View style={[styles.previewOverlay, { backgroundColor: colors.overlayStrong }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewPhotoUri(undefined)} />
-          {previewPhotoUri ? <Image source={{ uri: previewPhotoUri }} resizeMode="contain" style={styles.previewImage} /> : null}
-          <IconButton
-            accessibilityLabel={t("common.cancel")}
-            icon={<X size={24} />}
-            onPress={() => setPreviewPhotoUri(undefined)}
-            size={48}
-            radius={24}
-            style={styles.previewCloseButton}
-            tone="ghost"
-          />
-        </View>
-      </Modal>
+      <ZoomablePhotoModal uri={previewPhotoUri} onClose={() => setPreviewPhotoUri(undefined)} />
     </SafeAreaView>
+  );
+}
+
+function MenuItem({ title, icon, onPress, loading = false, destructive = false }: {
+  title: string; icon: ReactNode; onPress: () => void; loading?: boolean; destructive?: boolean;
+}) {
+  const { colors, typography, radius } = useTheme();
+  const { i18n } = useTranslation();
+  const rtl = i18n.language === "ar";
+  const font = rtl ? typography.fonts.ar : typography.fonts.en;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: loading, busy: loading }}
+      disabled={loading} onPress={onPress} style={({ pressed }) => [styles.menuItem, {
+        flexDirection: rtl ? "row-reverse" : "row", borderRadius: radius.xs,
+        backgroundColor: pressed ? colors.surface : "transparent", opacity: loading ? 0.6 : 1,
+      }]}>
+      {loading ? <ActivityIndicator size="small" color={colors.secondary} /> : icon}
+      <Text style={{ flex: 1, color: destructive ? colors.danger : colors.text, fontFamily: font.semiBold,
+        fontSize: typography.size.sm, textAlign: rtl ? "right" : "left" }}>{title}</Text>
+    </Pressable>
   );
 }
 
@@ -739,32 +759,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  previewOverlay: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  previewImage: {
-    width: "96%",
-    height: "82%",
-  },
-  previewCloseButton: {
-    position: "absolute",
-    top: 48,
-    right: 18,
-  },
   menuOverlay: {
     flex: 1,
-    paddingTop: 98,
     paddingHorizontal: 18,
     alignItems: "flex-end",
   },
   overflowMenu: {
-    width: 292,
+    width: 240,
+    maxWidth: "100%",
     borderWidth: 1,
-    padding: 12,
-    gap: 10,
+    padding: 6,
+    gap: 2,
   },
+  menuItem: { minHeight: 46, paddingHorizontal: 12, paddingVertical: 10, alignItems: "center", gap: 10 },
   menuActionButton: {
     width: "100%",
   },

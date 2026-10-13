@@ -1,11 +1,13 @@
 import { memo, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Animated, BackHandler, Modal, Pressable, ScrollView, SectionList, StyleSheet, Switch, Text, View } from "react-native";
+import { confirmAction, confirmDelete } from "../services/confirmDelete";
+import { Alert, Animated, BackHandler, Linking, Modal, Platform, Pressable, ScrollView, SectionList, StyleSheet, Switch, Text, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
 import {
+  BookOpen,
   BrainCircuit,
   BellRing,
   ChevronLeft,
@@ -21,6 +23,7 @@ import {
   Palette,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Store,
   Tag,
   Tags,
@@ -29,6 +32,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react-native";
+import { HowToGuides } from "../components/HowToGuides";
 import { AiSettingsForm } from "../components/ui/AiSettingsForm";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
@@ -42,9 +46,12 @@ import {
   AutoBackupSettings,
   getAutoBackupSettings,
   getAutoBackupStatus,
+  clearGoogleDriveAutomaticBackupStatus,
+  disableGoogleDriveAutomaticBackups,
   recordAutomaticBackupSuccess,
   saveAutoBackupSettings,
 } from "../services/autoBackup";
+import { deleteAllPrivateGoogleDriveBackupData } from "../services/googleDriveBackup";
 import {
   BackupTarget,
   createEncryptedPlacesBackup,
@@ -54,7 +61,13 @@ import {
   getLastBackupSkippedPhotos,
   getLastBackupWasEntriesOnly,
 } from "../services/backup";
-import { reloadTermTranslationCache, saveTermTranslationPair, translateTermAndCache } from "../services/termTranslations";
+import { LOCAL_BACKUP_FOLDER } from "../services/localBackupStorage";
+import {
+  reloadTermTranslationCache,
+  saveTermTranslationPair,
+  translateTermAndCache,
+  translateTermsAndCache,
+} from "../services/termTranslations";
 import { reloadShoppingItemTranslationCache } from "../services/shoppingItemTranslations";
 import { getCategoryBilingualParts } from "../services/categoryLabels";
 import { clearPlaceCategoriesData, clearPlacesData, clearPlaceTagsData, factoryResetAppData } from "../services/dataReset";
@@ -82,12 +95,14 @@ import { useTagsStore } from "../store/tagsStore";
 import { getTermIdentityKey } from "../services/termFormatting";
 import { ThemePreference, useTheme } from "../theme";
 import type { TabsParamList } from "../navigation/AppNavigator";
+import { BOTTOM_DOCK_BOTTOM_GAP, BOTTOM_TAB_HEIGHT } from "../navigation/bottomDock";
 
 type BackupMode = "backup" | "restore";
-type SettingsPage = "home" | "appearance" | "ai" | "notifications" | "categories" | "backup" | "reset" | "featureRequests";
+type SettingsPage = "home" | "appearance" | "ai" | "notifications" | "categories" | "backup" | "reset" | "featureRequests" | "howTo";
 type ResetAction = "places" | "categories" | "tags" | "shopping" | "factory";
 type Props = BottomTabScreenProps<TabsParamList, "Profile">;
 const SHOW_FEATURE_REQUESTS = false;
+const PRIVACY_POLICY_URL = "https://desdenovax.github.io/localscout-privacy/";
 
 export function ProfileScreen({ route }: Props) {
   const { t, i18n } = useTranslation();
@@ -118,10 +133,13 @@ export function ProfileScreen({ route }: Props) {
   const addFeatureRequest = useFeatureRequestStore((state) => state.addRequest);
   const voteFeatureRequest = useFeatureRequestStore((state) => state.voteRequest);
   const [page, setPage] = useState<SettingsPage>("home");
+  const [howToEntry, setHowToEntry] = useState<string>();
+  const [howToReturnPage, setHowToReturnPage] = useState<"home" | "ai">("home");
   const [apiKey, setApiKey] = useState("");
   const [provider, setProvider] = useState<AiProvider>(getAiProvider);
   const [autoBackupSettings, setAutoBackupSettings] = useState<AutoBackupSettings>(getAutoBackupSettings);
   const [proximityRangeMeters, setProximityRangeMeters] = useState(() => getProximityNotificationSettings().rangeMeters);
+  const [proximityRangeIsCustom, setProximityRangeIsCustom] = useState(() => getProximityNotificationSettings().rangeIsCustom);
   const [proximityRangeDraft, setProximityRangeDraft] = useState(() => String(getProximityNotificationSettings().rangeMeters));
   const [proximitySound, setProximitySound] = useState<ProximityNotificationSound>(() => getProximityNotificationSettings().sound);
   const [proximityCustomSoundName, setProximityCustomSoundName] = useState(() => getProximityNotificationSettings().customSoundName ?? "");
@@ -140,8 +158,7 @@ export function ProfileScreen({ route }: Props) {
   const [tagSelectedLetter, setTagSelectedLetter] = useState("All");
   const [termAddModalType, setTermAddModalType] = useState<"category" | "tag" | undefined>();
   const [backupBusy, setBackupBusy] = useState(false);
-  // CR-06: passphrase for manual encrypted backups (never persisted).
-  const [backupPassphrase, setBackupPassphrase] = useState("");
+  const [backupActionTarget, setBackupActionTarget] = useState<BackupTarget | undefined>();
   const [backupStatus, setBackupStatus] = useState("");
   const [backupStatusTone, setBackupStatusTone] = useState<"info" | "success" | "error">("info");
   const [backupToastOpacity] = useState(() => new Animated.Value(0));
@@ -174,6 +191,10 @@ export function ProfileScreen({ route }: Props) {
   }, [backupToastOpacity, showBackupToast, backupStatus]);
   const knownCategories = useMemo(() => uniqueTerms([...categories, ...places.flatMap((place) => place.categories)]), [categories, places]);
   const knownTags = useMemo(() => uniqueTerms([...managedTags, ...places.flatMap((place) => place.keywords)]), [managedTags, places]);
+  useEffect(() => {
+    if (page !== "categories") return;
+    void translateTermsAndCache([...knownCategories, ...knownTags]);
+  }, [knownCategories, knownTags, page]);
   const selectedProximitySoundName =
     proximitySound === "custom" ? proximityCustomSoundName || t("notifications.customSoundFallback") : t("notifications.soundDefault");
   useDevRenderTimer("settings categories/tags data", [page, managedTermTab, knownCategories.length, knownTags.length]);
@@ -235,6 +256,7 @@ export function ProfileScreen({ route }: Props) {
           setFeatureModalOpen(false);
           return true;
         }
+        if (page === "howTo") return false; // The guide reader owns topic and screenshot navigation.
         if (page !== "home") {
           setPage("home");
           return true;
@@ -274,10 +296,11 @@ export function ProfileScreen({ route }: Props) {
     [apiKey, provider]
   );
 
-  const updateProximityRange = (rangeMeters: number) => {
-    saveProximityNotificationRange(rangeMeters);
+  const updateProximityRange = (rangeMeters: number, isCustom = false) => {
+    saveProximityNotificationRange(rangeMeters, isCustom);
     const savedRange = getProximityNotificationSettings().rangeMeters;
     setProximityRangeMeters(savedRange);
+    setProximityRangeIsCustom(isCustom);
     setProximityRangeDraft(String(savedRange));
   };
 
@@ -464,13 +487,15 @@ export function ProfileScreen({ route }: Props) {
     closeModalEdit();
   };
 
-  const removeCategory = (category: string) => {
+  const removeCategory = async (category: string) => {
+    if (!await confirmDelete(t, category)) return;
     deleteCategory(category);
     updatePlacesForTerm("category", category);
     setCategoryStatus(t("categories.removed"));
   };
 
-  const removeTag = (tag: string) => {
+  const removeTag = async (tag: string) => {
+    if (!await confirmDelete(t, tag)) return;
     deleteTag(tag);
     updatePlacesForTerm("tag", tag);
     setCategoryStatus(t("tags.removed"));
@@ -507,13 +532,12 @@ export function ProfileScreen({ route }: Props) {
       setBackupStatus(getBackupErrorMessage(error));
     } finally {
       setBackupBusy(false);
+      setBackupActionTarget(undefined);
     }
   };
 
   const closeBackupModal = () => {
     setBackupMode(undefined);
-    // CR-06: the passphrase draft lives only while the modal is open.
-    setBackupPassphrase("");
   };
 
   const openBackupModal = (mode: BackupMode) => {
@@ -524,9 +548,10 @@ export function ProfileScreen({ route }: Props) {
 
   const getBackupErrorMessage = (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("BACKUP_PASSPHRASE_TOO_SHORT")) {
-      return t("backup.passphraseTooShort");
-    }
+    if (message.includes("LOCAL_BACKUP_WRONG_FOLDER")) return t("backup.localWrongFolder");
+    if (message.includes("LOCAL_BACKUP_RESTORE_ACCESS_REQUIRED")) return t("backup.localRestoreAccess");
+    if (message.includes("LOCAL_BACKUP_STORAGE_PERMISSION_REQUIRED")) return t("backup.localStoragePermission");
+    if (message.includes("LOCAL_BACKUP_KEY_")) return t("backup.localKeyError");
     if (message.includes("GOOGLE_SIGN_IN_CANCELLED")) {
       return t("backup.googleDriveSignInCanceled");
     }
@@ -544,6 +569,9 @@ export function ProfileScreen({ route }: Props) {
     }
     if (message.includes("GOOGLE_DRIVE_401") || message.includes("GOOGLE_DRIVE_403")) {
       return t("backup.googleDrivePermissionDenied");
+    }
+    if (message.includes("GOOGLE_DRIVE_KEY_MISSING") || message.includes("GOOGLE_DRIVE_KEY_INVALID")) {
+      return t("backup.googleDriveKeyError");
     }
     if (message.includes("GOOGLE_DRIVE_") || message.includes("Network request failed")) {
       return t("backup.googleDriveNetworkError");
@@ -569,19 +597,23 @@ export function ProfileScreen({ route }: Props) {
 
     const pendingStatus = target === "googleDrive" ? t(mode === "backup" ? "backup.googleDriveSaving" : "backup.googleDriveRestoring") : "";
 
+    setBackupActionTarget(target);
     void runBackupAction(async () => {
       if (mode === "backup") {
-        await createEncryptedPlacesBackup(places, target, { passphrase: backupPassphrase.trim() || undefined });
+        const result = await createEncryptedPlacesBackup(places, target);
         closeBackupModal();
         const skipped = getLastBackupSkippedPhotos();
         let base = target === "googleDrive" ? t("backup.googleDriveBackupReady") : t("backup.localBackupReady");
         if (getLastBackupWasEntriesOnly()) {
           base = `${base} ${t("backup.entriesOnly")}`;
         }
+        if (result.cleanupWarning) {
+          base = `${base} ${t("backup.cleanupWarning")}`;
+        }
         return skipped > 0 ? `${base} ${t("backup.photosSkipped", { count: skipped })}` : base;
       }
 
-      const result = await pickAndRestoreEncryptedPlacesBackup(target, { passphrase: backupPassphrase.trim() || undefined });
+      const result = await pickAndRestoreEncryptedPlacesBackup(target);
       if (result.canceled) {
         if ("empty" in result && result.empty) {
           closeBackupModal();
@@ -632,30 +664,46 @@ export function ProfileScreen({ route }: Props) {
 
     void runBackupAction(
       async () => {
-        await createEncryptedPlacesBackup(places, target, { interactive: true, retention: 4, kind: "automatic" });
+        const result = await createEncryptedPlacesBackup(places, target, { interactive: true, retention: 1, kind: "automatic" });
         const skippedPhotos = getLastBackupSkippedPhotos();
         if (skippedPhotos > 0) {
           void skippedPhotos; // surfaced on next manual backup status; auto flow keeps terse success
         }
-        recordAutomaticBackupSuccess(target);
+        recordAutomaticBackupSuccess(target, Date.now(), result.cleanupWarning);
         const next = { ...autoBackupSettings, [settingKey]: true };
         saveAutoBackupSettings(next);
         setAutoBackupSettings(next);
-        return t("backup.autoEnabled", { target: t(target === "local" ? "backup.local" : "backup.googleDrive") });
+        const message = t("backup.autoEnabled", { target: t(target === "local" ? "backup.local" : "backup.googleDrive") });
+        return result.cleanupWarning ? `${message} ${t("backup.cleanupWarning")}` : message;
       },
       target === "googleDrive" ? t("backup.googleDriveSaving") : t("backup.autoPreparing")
     );
   };
 
+  const deleteGoogleDriveBackups = async () => {
+    if (!await confirmAction({ title: t("backup.deleteDriveTitle"), message: t("backup.deleteDriveConfirm"),
+      cancelLabel: t("common.cancel"), confirmLabel: t("backup.deleteDriveAction") })) return;
+    void runBackupAction(async () => {
+      await disableGoogleDriveAutomaticBackups();
+      setAutoBackupSettings(getAutoBackupSettings());
+      const result = await deleteAllPrivateGoogleDriveBackupData();
+      clearGoogleDriveAutomaticBackupStatus();
+      return result.disconnected ? t("backup.deleteDriveSuccess") : t("backup.deleteDriveDisconnectWarning");
+    }, t("backup.deleteDrivePending"));
+  };
+
   const formatAutomaticBackupTime = (target: BackupTarget) => {
     const targetStatus = getAutoBackupStatus()[target];
     if (targetStatus.lastError) {
+      if (targetStatus.lastError.includes("LOCAL_BACKUP_RESTORE_ACCESS_REQUIRED")) return t("backup.localRestoreAccess");
+      if (targetStatus.lastError.includes("LOCAL_BACKUP_STORAGE_PERMISSION_REQUIRED")) return t("backup.localStoragePermission");
       return targetStatus.lastError.includes("GOOGLE_DRIVE_AUTO_SIGN_IN_REQUIRED")
         ? t("backup.autoGoogleSignInRequired")
         : t("backup.autoFailed");
     }
     if (!targetStatus.lastSuccessAt) return t("backup.autoNever");
-    return t("backup.autoLastSuccess", { date: new Date(targetStatus.lastSuccessAt).toLocaleString() });
+    const lastSuccess = t("backup.autoLastSuccess", { date: new Date(targetStatus.lastSuccessAt).toLocaleString() });
+    return targetStatus.cleanupWarning ? `${lastSuccess} · ${t("backup.cleanupWarning")}` : lastSuccess;
   };
 
   const shareEntries = () => {
@@ -673,26 +721,20 @@ export function ProfileScreen({ route }: Props) {
       }
       await hydratePlaces();
       refreshShoppingLinks();
-      return t("backup.sharedImported", { count: result.places.length });
+      const imported = t("backup.sharedImported", { count: result.places.length });
+      return result.skippedCount ? `${imported} ${t("backup.sharedImportSkipped", { count: result.skippedCount })}` : imported;
     });
   };
 
-  const runResetAction = (action: ResetAction, titleKey: string, bodyKey: string, successKey: string, task: () => Promise<void>) => {
-    Alert.alert(t(titleKey), t(bodyKey), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("reset.confirmButton"),
-        style: "destructive",
-        onPress: () => {
-          setResetBusy(action);
-          setResetStatus("");
-          void task()
-            .then(() => setResetStatus(t(successKey)))
-            .catch(() => setResetStatus(t("reset.error")))
-            .finally(() => setResetBusy(undefined));
-        },
-      },
-    ]);
+  const runResetAction = async (action: ResetAction, titleKey: string, bodyKey: string, successKey: string, task: () => Promise<void>) => {
+    if (!await confirmAction({ title: t(titleKey), message: t(bodyKey),
+      cancelLabel: t("common.cancel"), confirmLabel: t("reset.confirmButton") })) return;
+    setResetBusy(action);
+    setResetStatus("");
+    void task()
+      .then(() => setResetStatus(t(successKey)))
+      .catch(() => setResetStatus(t("reset.error")))
+      .finally(() => setResetBusy(undefined));
   };
 
   const resetPlacesData = () =>
@@ -796,8 +838,27 @@ export function ProfileScreen({ route }: Props) {
             last
           />
         </SettingsSection>
-        {SHOW_FEATURE_REQUESTS ? (
-          <SettingsSection title={t("settings.section.support")}>
+        <SettingsSection title={t("settings.section.support")}>
+          <SettingsRow
+            color={colors.primarySoft}
+            icon={<BookOpen size={24} color={colors.primary} />}
+            title={t("howTo.title")}
+            subtitle={t("howTo.subtitle")}
+            onPress={() => { setHowToEntry(undefined); setHowToReturnPage("home"); setPage("howTo"); }}
+          />
+          <SettingsRow
+            color={colors.primaryGlass}
+            icon={<ShieldCheck size={24} color={colors.primary} />}
+            title={t("settings.privacyPolicy.title")}
+            subtitle={t("settings.privacyPolicy.subtitle")}
+            onPress={() => {
+              void Linking.openURL(PRIVACY_POLICY_URL).catch(() =>
+                Alert.alert(t("settings.privacyPolicy.title"), t("settings.privacyPolicy.openFailed")),
+              );
+            }}
+            last={!SHOW_FEATURE_REQUESTS}
+          />
+          {SHOW_FEATURE_REQUESTS ? (
             <SettingsRow
               color={colors.warningSoft}
               icon={<Lightbulb size={24} color={colors.warning} />}
@@ -806,8 +867,8 @@ export function ProfileScreen({ route }: Props) {
               onPress={() => setPage("featureRequests")}
               last
             />
-          </SettingsSection>
-        ) : null}
+          ) : null}
+        </SettingsSection>
       </ScrollView>
     </>
   );
@@ -825,9 +886,6 @@ export function ProfileScreen({ route }: Props) {
           />
         ))}
       </View>
-      <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm }}>
-        {t("profile.languageRestartHint")}
-      </Text>
       <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md }}>{t("profile.theme")}</Text>
       <View style={[styles.chips, { gap: spacing.sm }]}>
         {(["system", "light", "dark"] as ThemePreference[]).map((value) => (
@@ -844,6 +902,8 @@ export function ProfileScreen({ route }: Props) {
 
   const renderAi = () => (
     <SettingsDetail title={t("settings.ai.title")} onBack={goHome}>
+      <Button title={t("howTo.googleKeyHelp")} variant="quiet" wrapText icon={<BookOpen size={18} />}
+        onPress={() => { setHowToEntry("google-ai-key"); setHowToReturnPage("ai"); setPage("howTo"); }} />
       <AiSettingsForm
         apiKey={apiKey}
         provider={provider}
@@ -875,24 +935,37 @@ export function ProfileScreen({ route }: Props) {
             <KeywordChip
               key={range}
               label={t("notifications.rangeMeters", { range })}
-              selected={proximityRangeMeters === range}
+              selected={!proximityRangeIsCustom && proximityRangeMeters === range}
               onPress={() => updateProximityRange(range)}
             />
           ))}
-        </View>
-        <View style={[styles.row, { gap: spacing.sm }]}>
-          <InputField
-            value={proximityRangeDraft}
-            onChangeText={(value) => setProximityRangeDraft(value.replace(/[^\d]/g, ""))}
-            keyboardType="number-pad"
-            placeholder={t("notifications.customRangePlaceholder")}
-            wrapperStyle={{ flex: 1 }}
+          <KeywordChip
+            label={t("notifications.rangeCustom")}
+            selected={proximityRangeIsCustom}
+            onPress={() => setProximityRangeIsCustom(true)}
           />
-          <Button title={t("common.save")} onPress={() => updateProximityRange(Number(proximityRangeDraft))} variant="secondary" />
         </View>
-        <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs }}>
-          {t("notifications.rangeLimit")}
-        </Text>
+        {proximityRangeIsCustom ? (
+          <>
+            <View style={[styles.row, { gap: spacing.sm }]}>
+              <InputField
+                value={proximityRangeDraft}
+                onChangeText={(value) => setProximityRangeDraft(value.replace(/[^\d]/g, ""))}
+                keyboardType="number-pad"
+                placeholder={t("notifications.customRangePlaceholder")}
+                outerStyle={{ flex: 1, minWidth: 0 }}
+              />
+              <Button
+                title={t("common.save")}
+                onPress={() => updateProximityRange(Number(proximityRangeDraft), true)}
+                variant="secondary"
+              />
+            </View>
+            <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs }}>
+              {t("notifications.rangeLimit")}
+            </Text>
+          </>
+        ) : null}
       </View>
       <View style={{ gap: spacing.sm }}>
         <View style={[styles.row, { alignItems: "center", gap: spacing.sm }]}>
@@ -945,7 +1018,7 @@ export function ProfileScreen({ route }: Props) {
       title={t("categories.title")}
       onBack={goHome}
       scrollable={false}
-      contentStyle={styles.categoriesDetailContent}
+      contentStyle={[styles.categoriesDetailContent, { paddingBottom: BOTTOM_TAB_HEIGHT + BOTTOM_DOCK_BOTTOM_GAP + spacing.sm }]}
       sectionStyle={[styles.categoriesDetailSection, { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, gap: spacing.sm }]}
     >
       <View style={[styles.categoriesIntro, { gap: spacing.xs, paddingHorizontal: spacing.xs }]}>
@@ -986,9 +1059,7 @@ export function ProfileScreen({ route }: Props) {
         <TermManagerBlock
           addLabel={t("categories.addCategory")}
           deleteLabel={t("common.delete")}
-          description={t("categories.categoryBody")}
           editLabel={t("common.edit")}
-          icon={<Store size={20} color={colors.primary} />}
           onDelete={removeCategory}
           onEdit={startCategoryEdit}
           onOpenAdd={() => {
@@ -999,16 +1070,13 @@ export function ProfileScreen({ route }: Props) {
           onSelectedLetterChange={setCategorySelectedLetter}
           selectedLetter={categorySelectedLetter}
           terms={knownCategories}
-          title={t("categories.shopTypes")}
           tone="category"
         />
       ) : (
         <TermManagerBlock
           addLabel={t("tags.addTag")}
           deleteLabel={t("common.delete")}
-          description={t("tags.body")}
           editLabel={t("common.edit")}
-          icon={<Tag size={20} color={colors.secondary} />}
           onDelete={removeTag}
           onEdit={startTagEdit}
           onOpenAdd={() => {
@@ -1019,7 +1087,6 @@ export function ProfileScreen({ route }: Props) {
           onSelectedLetterChange={setTagSelectedLetter}
           selectedLetter={tagSelectedLetter}
           terms={knownTags}
-          title={t("tags.title")}
           tone="tag"
         />
       )}
@@ -1028,6 +1095,14 @@ export function ProfileScreen({ route }: Props) {
 
   const renderBackup = () => (
     <SettingsDetail title={t("backup.title")} onBack={goHome}>
+      {Platform.OS === "android" ? (
+        <View style={[styles.backupFormat, { backgroundColor: colors.surfaceGlass, borderColor: colors.glassBorder, padding: spacing.md, gap: spacing.sm, flexDirection: "column", alignItems: "stretch" }]}>
+          <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md }}>{t("backup.localFolderTitle")}</Text>
+          <Text style={{ color: colors.text, fontFamily: font.medium, fontSize: typography.size.sm }}>{LOCAL_BACKUP_FOLDER}</Text>
+          <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm }}>{t("backup.localFolderHint")}</Text>
+          <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs }}>{t("backup.localFolderPrivacy")}</Text>
+        </View>
+      ) : null}
       <View
         style={[
           styles.autoBackupCard,
@@ -1139,6 +1214,19 @@ export function ProfileScreen({ route }: Props) {
           {t("backup.security")}
         </Text>
       </View>
+      <Text
+        style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs, lineHeight: typography.lineHeight.xs }}
+      >
+        {t("backup.deleteDriveDescription")}
+      </Text>
+      <Button
+        title={t("backup.deleteDriveAction")}
+        onPress={deleteGoogleDriveBackups}
+        disabled={backupBusy}
+        loading={backupBusy && backupStatus === t("backup.deleteDrivePending")}
+        variant="danger"
+        icon={<Trash2 size={18} color={colors.surface} />}
+      />
     </SettingsDetail>
   );
 
@@ -1269,6 +1357,7 @@ export function ProfileScreen({ route }: Props) {
   );
 
   const renderPage = () => {
+    if (page === "howTo") return <HowToGuides initialGuideId={howToEntry} onClose={() => setPage(howToReturnPage)} />;
     if (page === "appearance") return renderAppearance();
     if (page === "ai") return renderAi();
     if (page === "notifications") return renderNotifications();
@@ -1330,22 +1419,14 @@ export function ProfileScreen({ route }: Props) {
                 {backupStatus}
               </Text>
             ) : null}
-            <InputField value={backupPassphrase} onChangeText={setBackupPassphrase} placeholder={t("backup.passphrase")} secureTextEntry />
-            <Text
-              style={{
-                color: colors.textMuted,
-                fontFamily: font.regular,
-                fontSize: typography.size.sm,
-                lineHeight: typography.lineHeight.sm,
-              }}
-            >
-              {t("backup.passphraseHint")}
-            </Text>
+            {backupMode === "restore" && Platform.OS === "android" ? (
+              <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm }}>{t("backup.localRestoreHelp")}</Text>
+            ) : null}
             <Button
               title={backupMode === "backup" ? t("backup.localBackup") : t("backup.localRestore")}
               onPress={() => runBackupChoice("local")}
               disabled={backupBusy || (backupMode === "backup" && placeCount === 0)}
-              loading={backupBusy}
+              loading={backupBusy && backupActionTarget === "local"}
               variant="secondary"
               icon={
                 backupMode === "backup" ? <Download size={18} color={colors.secondary} /> : <Upload size={18} color={colors.secondary} />
@@ -1355,6 +1436,7 @@ export function ProfileScreen({ route }: Props) {
               title={t("backup.googleDrive")}
               onPress={() => runBackupChoice("googleDrive")}
               disabled={backupBusy || (backupMode === "backup" && placeCount === 0)}
+              loading={backupBusy && backupActionTarget === "googleDrive"}
               variant="ghost"
               icon={backupMode === "backup" ? <Download size={18} color={colors.primary} /> : <Upload size={18} color={colors.primary} />}
             />
@@ -1649,44 +1731,33 @@ function SettingsDetail({
 function TermManagerBlock({
   addLabel,
   deleteLabel,
-  description,
   editLabel,
-  icon,
   onDelete,
   onEdit,
   onOpenAdd,
   onSelectedLetterChange,
   selectedLetter,
   terms,
-  title,
   tone,
 }: {
   addLabel: string;
   deleteLabel: string;
-  description: string;
   editLabel: string;
-  icon: ReactNode;
   onDelete: (term: string) => void;
   onEdit: (term: string) => void;
   onOpenAdd: () => void;
   onSelectedLetterChange: (letter: string) => void;
   selectedLetter: string;
   terms: string[];
-  title: string;
   tone: "category" | "tag";
 }) {
   const { colors, typography, spacing, radius, elevation } = useTheme();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
   const accentColor = tone === "category" ? colors.category : colors.tag;
-  const softColor = tone === "category" ? colors.categoryGlass : colors.tagGlass;
-  const borderColor = tone === "category" ? colors.categoryBorder : colors.tagBorder;
-  const termSections = useMemo(() => groupManagedTermsByLetter(terms), [terms]);
-  const alphabet = useMemo(() => ["All", ...termSections.map((section) => section.title)], [termSections]);
-  const visibleSections = useMemo(
-    () => (selectedLetter === "All" ? termSections : termSections.filter((section) => section.title === selectedLetter)),
-    [selectedLetter, termSections]
-  );
+  const termSections = groupManagedTermsByLetter(terms);
+  const alphabet = ["All", ...termSections.map((section) => section.title)];
+  const visibleSections = selectedLetter === "All" ? termSections : termSections.filter((section) => section.title === selectedLetter);
 
   useEffect(() => {
     if (selectedLetter === "All" || termSections.some((section) => section.title === selectedLetter)) {
@@ -1697,26 +1768,7 @@ function TermManagerBlock({
 
   return (
     <View style={[styles.termBlock, styles.termBlockOpen, { gap: spacing.sm }]}>
-      <View style={[styles.termToolbar, { gap: spacing.sm }]}>
-        <View style={[styles.termHeader, styles.termHeaderCompact, { gap: spacing.sm }]}>
-          <View style={[styles.termIcon, { backgroundColor: softColor, borderColor }]}>{icon}</View>
-          <View style={styles.flexText}>
-            <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md }}>{title}</Text>
-            <Text
-              numberOfLines={2}
-              style={{
-                color: colors.textMuted,
-                fontFamily: font.regular,
-                fontSize: typography.size.xs,
-                lineHeight: typography.lineHeight.xs,
-              }}
-            >
-              {description}
-            </Text>
-          </View>
-        </View>
-        <Button title={addLabel} onPress={onOpenAdd} icon={<Plus size={18} color={colors.surface} />} style={styles.termAddButton} />
-      </View>
+      <Button compact title={addLabel} onPress={onOpenAdd} icon={<Plus size={18} color={colors.surface} />} style={styles.termAddButton} />
       <View style={styles.termListShell}>
         <View style={[styles.termAlphabetStrip, { borderColor: colors.border }]}>
           {alphabet.map((letter) => {
@@ -1753,6 +1805,21 @@ function TermManagerBlock({
         <SectionList
           sections={visibleSections}
           keyExtractor={(item) => `${tone}-${item}`}
+          ListEmptyComponent={
+            <Text
+              style={{
+                color: colors.textMuted,
+                fontFamily: font.regular,
+                fontSize: typography.size.sm,
+                lineHeight: typography.lineHeight.sm,
+                paddingHorizontal: spacing.sm,
+                paddingTop: spacing.lg,
+                textAlign: i18n.language === "ar" ? "right" : "left",
+              }}
+            >
+              {t(tone === "category" ? "categories.empty" : "tags.empty")}
+            </Text>
+          }
           renderSectionHeader={({ section }) => (
             <Text style={[styles.termSectionHeader, { color: accentColor, fontFamily: font.bold, fontSize: typography.size.sm }]}>
               {section.title}
@@ -2170,26 +2237,6 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     borderRadius: 0,
   },
-  termToolbar: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  termHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  termHeaderCompact: {
-    flex: 1,
-    minWidth: 0,
-  },
-  termIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   termAddButton: {
     minHeight: 42,
     paddingHorizontal: 12,
@@ -2222,7 +2269,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   termListContentContainer: {
-    paddingBottom: 18,
+    paddingBottom: 48,
   },
   termSectionHeader: {
     paddingBottom: 5,

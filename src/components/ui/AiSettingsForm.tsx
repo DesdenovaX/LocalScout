@@ -8,7 +8,8 @@ import { Button, getButtonPalette } from "./Button";
 import { InputField } from "./InputField";
 import { useTheme } from "../../theme";
 import { openExternalHttpsUrl } from "../../services/linking";
-import { AI_PROVIDER_KEY_URLS, AiProvider, SUPPORTED_AI_PROVIDERS } from "../../services/aiSettings";
+import { AI_PROVIDER_KEY_URLS, AiProvider, getAiApiKey, SUPPORTED_AI_PROVIDERS } from "../../services/aiSettings";
+import { confirmDelete } from "../../services/confirmDelete";
 
 type AiSettingsFormProps = {
   apiKey: string;
@@ -32,10 +33,17 @@ export function AiSettingsForm({ apiKey, provider, onApiKeyChange, onProviderCha
 
   const commit = useCallback(
     async (nextKey: string, nextProvider: AiProvider, nextStatus: Exclude<Status, "clipboardEmpty"> = "saved") => {
+      if (!nextKey.trim()) {
+        const savedKey = await getAiApiKey(nextProvider);
+        if (savedKey && !await confirmDelete(t, t("profile.apiKey"))) {
+          onApiKeyChange(savedKey);
+          return;
+        }
+      }
       await onCommit(nextKey.trim(), nextProvider);
       setStatus(nextStatus);
     },
-    [onCommit]
+    [onCommit, onApiKeyChange, t]
   );
 
   const handlePaste = useCallback(async () => {
@@ -52,9 +60,10 @@ export function AiSettingsForm({ apiKey, provider, onApiKeyChange, onProviderCha
     async (nextProvider: AiProvider) => {
       setProviderMenuOpen(false);
       setStatus(undefined);
+      if (nextProvider === provider) return;
       await onProviderChange(nextProvider);
     },
-    [onProviderChange]
+    [onProviderChange, provider]
   );
 
   const statusText = status ? t(`aiSetup.${status}`) : undefined;

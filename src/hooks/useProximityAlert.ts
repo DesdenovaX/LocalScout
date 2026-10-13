@@ -1,9 +1,9 @@
 import { createTrackingController } from "../services/trackingController";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
-import { cancelScheduledProximityNotifications, notifyNearPlace } from "../services/notifications";
+import { cancelScheduledProximityNotifications, notifyNearPlace, notifyManualPlaceVerification } from "../services/notifications";
 import { distanceMeters, getCurrentLocation, requestBackgroundLocation } from "../services/location";
 import { usePlacesStore } from "../store/placesStore";
 import { useShoppingListStore } from "../store/shoppingListStore";
@@ -11,7 +11,8 @@ import { matchesKeyword } from "../services/fuzzyMatch";
 import { getPlaceSearchTerms } from "../services/placeLabels";
 import { getBestShoppingCategory } from "../services/shoppingIntent";
 import { getProximityNotificationRange } from "../services/notificationSettings";
-import { loadNearbyPlacesFromDatabase } from "../services/placeDatabase";
+import { hasUnverifiedManualPlacesInDatabase, loadNearbyPlacesFromDatabase } from "../services/placeDatabase";
+import { MANUAL_PLACE_VERIFICATION_RADIUS_METERS, shouldOfferManualVerification } from "../services/manualPlaces";
 import { isExplorerModeEnabled } from "../services/explorerMode";
 import { useExplorerModeEnabled } from "./useExplorerMode";
 import type { Place } from "../types/place";
@@ -58,16 +59,40 @@ const trackingController = createTrackingController({
 export function useProximityAlert() {
   const itemCount = useShoppingListStore((state) => state.getNotificationItems().length);
   const explorerModeEnabled = useExplorerModeEnabled();
+  const places = usePlacesStore((state) => state.places);
+  const [hasManualPlaces, setHasManualPlaces] = useState(false);
 
   useEffect(() => {
-    void trackingController.setDesired(explorerModeEnabled && itemCount > 0).catch(() => undefined);
+    let canceled = false;
+    const refresh = () => void hasUnverifiedManualPlacesInDatabase().then((pending) => {
+      if (!canceled) setHasManualPlaces(pending);
+    }).catch(() => undefined);
+    refresh();
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") refresh(); });
+    return () => { canceled = true; subscription.remove(); };
+  }, [places]);
+
+  useEffect(() => {
+    let canceled = false;
+    // Manual verification also works without Explorer. Background checks use
+    // existing permission; adding a pin never opens an Android settings prompt.
+    const reconcile = async () => {
+      const manualBackground = hasManualPlaces && (await Location.getBackgroundPermissionsAsync()).granted;
+      if (!canceled) await trackingController.setDesired((explorerModeEnabled && itemCount > 0) || manualBackground);
+    };
+    void reconcile().catch(() => undefined);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void reconcile().catch(() => undefined);
+    });
     return () => {
+      canceled = true;
+      subscription.remove();
       void trackingController.setDesired(false).catch(() => undefined);
     };
-  }, [explorerModeEnabled, itemCount]);
+  }, [explorerModeEnabled, hasManualPlaces, itemCount]);
 
   useEffect(() => {
-    if (!explorerModeEnabled || itemCount === 0) {
+    if ((!explorerModeEnabled || itemCount === 0) && !hasManualPlaces) {
       return undefined;
     }
     let canceled = false;
@@ -76,7 +101,7 @@ export function useProximityAlert() {
       if (appState !== "active") {
         return;
       }
-      if (!isExplorerModeEnabled()) {
+      if (!isExplorerModeEnabled() && !hasManualPlaces) {
         await cancelScheduledProximityNotifications();
         return;
       }
@@ -84,19 +109,20 @@ export function useProximityAlert() {
         preferFast: true,
         preferFresh: true,
         maxCacheAgeMs: 30_000,
-        requiredAccuracy: 120,
+        requiredAccuracy: hasManualPlaces ? 50 : 120,
+        accuracy: hasManualPlaces ? Location.Accuracy.High : Location.Accuracy.Balanced,
         timeoutMs: 8_000,
       });
       if (!canceled && currentLocation) {
         await checkProximityAtLocation(currentLocation);
       }
     };
-    void checkNow();
-    const interval = setInterval(() => void checkNow(), FOREGROUND_CHECK_MS);
+    void checkNow().catch(() => undefined);
+    const interval = setInterval(() => void checkNow().catch(() => undefined), FOREGROUND_CHECK_MS);
     const subscription = AppState.addEventListener("change", (nextState) => {
       appState = nextState;
       if (nextState === "active") {
-        void checkNow();
+        void checkNow().catch(() => undefined);
       }
     });
     return () => {
@@ -104,20 +130,16 @@ export function useProximityAlert() {
       subscription.remove();
       clearInterval(interval);
     };
-  }, [explorerModeEnabled, itemCount]);
+  }, [explorerModeEnabled, hasManualPlaces, itemCount]);
 }
 
-async function checkProximityAtLocation(currentLocation: { latitude: number; longitude: number }) {
-  if (!isExplorerModeEnabled()) {
-    await cancelScheduledProximityNotifications();
-    return;
-  }
+export async function checkProximityAtLocation(currentLocation: { latitude: number; longitude: number }) {
   const items = useShoppingListStore.getState().getNotificationItems();
   const radiusMeters = getProximityNotificationRange();
   const memoryPlaces = usePlacesStore.getState().places;
   let places = memoryPlaces;
   try {
-    const nearbyPlaces = await loadNearbyPlacesFromDatabase(currentLocation, radiusMeters, 1000);
+    const nearbyPlaces = await loadNearbyPlacesFromDatabase(currentLocation, Math.max(radiusMeters, MANUAL_PLACE_VERIFICATION_RADIUS_METERS), 1000);
     if (nearbyPlaces.length > 0) {
       places = mergePlacesById(nearbyPlaces, memoryPlaces);
     }
@@ -125,13 +147,22 @@ async function checkProximityAtLocation(currentLocation: { latitude: number; lon
     places = memoryPlaces;
   }
 
+  const distances = places.map((place) => ({ place, distance: distanceMeters(currentLocation, place.location) }));
+  for (const { place, distance } of distances) {
+    if (shouldOfferManualVerification(place, distance)) await notifyManualPlaceVerification(place, distance);
+  }
+  if (!isExplorerModeEnabled()) {
+    await cancelScheduledProximityNotifications();
+    return;
+  }
+
   // Pre-filter by distance ONCE per run and precompute each candidate's
   // search terms once (audit P2): previously every item re-computed
   // distanceMeters and getPlaceSearchTerms for every place —
   // O(items x places) fuzzy work every 20 seconds.
-  const candidates = places
-    .filter((candidate) => distanceMeters(currentLocation, candidate.location) <= radiusMeters)
-    .map((candidate) => ({ place: candidate, terms: getPlaceSearchTerms(candidate) }));
+  const candidates = distances
+    .filter((candidate) => candidate.distance <= radiusMeters)
+    .map((candidate) => ({ ...candidate, terms: getPlaceSearchTerms(candidate.place) }));
 
   if (candidates.length === 0 || items.length === 0) {
     return;
@@ -144,7 +175,7 @@ async function checkProximityAtLocation(currentLocation: { latitude: number; lon
     }
     const match = candidates.find((candidate) => itemTerms.some((term) => matchesKeyword(term, candidate.terms)));
     if (match) {
-      await notifyNearPlace(match.place, item);
+      await notifyNearPlace(match.place, item, match.distance);
     }
   }
 }

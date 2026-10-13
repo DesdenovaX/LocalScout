@@ -1,0 +1,81 @@
+{
+  "name": "ar-dark-gallery-photo-review",
+  "date": "2026-10-12",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "مراجعة الصورة",
+      "text": "مراجعة الصورة",
+      "bounds": "[48,193][1076,275]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[1100,168][1232,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف الصورة",
+      "text": "",
+      "bounds": "[144,2193][216,2265]",
+      "enabled": "true"
+    },
+    {
+      "label": "الصورة كاملة",
+      "text": "",
+      "bounds": "[48,2400][628,2556]",
+      "enabled": "true"
+    },
+    {
+      "label": "الصورة كاملة",
+      "text": "الصورة كاملة",
+      "bounds": "[209,2437][466,2520]",
+      "enabled": "true"
+    },
+    {
+      "label": "قص",
+      "text": "",
+      "bounds": "[652,2400][1232,2556]",
+      "enabled": "true"
+    },
+    {
+      "label": "قص",
+      "text": "قص",
+      "bounds": "[887,2437][996,2520]",
+      "enabled": "true"
+    },
+    {
+      "label": "إعادة",
+      "text": "",
+      "bounds": "[48,2580][628,2736]",
+      "enabled": "true"
+    },
+    {
+      "label": "إعادة",
+      "text": "إعادة",
+      "bounds": "[275,2617][401,2700]",
+      "enabled": "true"
+    },
+    {
+      "label": "استخدم الصورة",
+      "text": "",
+      "bounds": "[652,2580][1232,2736]",
+      "enabled": "true"
+    },
+    {
+      "label": "استخدم الصورة",
+      "text": "استخدم الصورة",
+      "bounds": "[791,2617][1093,2700]",
+      "enabled": "true"
+    }
+  ],
+  "inputKind": "gallery-fixture"
+}

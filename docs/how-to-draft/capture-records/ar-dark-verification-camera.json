@@ -1,0 +1,100 @@
+{
+  "name": "ar-dark-verification-camera",
+  "date": "2026-10-12",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[48,156][180,288]",
+      "enabled": "true"
+    },
+    {
+      "label": "الفلاش تلقائي",
+      "text": "",
+      "bounds": "[877,156][1232,288]",
+      "enabled": "true"
+    },
+    {
+      "label": "الفلاش تلقائي",
+      "text": "الفلاش تلقائي",
+      "bounds": "[994,188][1193,255]",
+      "enabled": "true"
+    },
+    {
+      "label": "0%",
+      "text": "0%",
+      "bounds": "[614,2287][666,2340]",
+      "enabled": "true"
+    },
+    {
+      "label": "0%",
+      "text": "",
+      "bounds": "[364,2361][490,2445]",
+      "enabled": "true"
+    },
+    {
+      "label": "0%",
+      "text": "0%",
+      "bounds": "[401,2372][452,2434]",
+      "enabled": "true"
+    },
+    {
+      "label": "20%",
+      "text": "",
+      "bounds": "[502,2361][633,2445]",
+      "enabled": "true"
+    },
+    {
+      "label": "20%",
+      "text": "20%",
+      "bounds": "[535,2373][600,2433]",
+      "enabled": "true"
+    },
+    {
+      "label": "35%",
+      "text": "",
+      "bounds": "[645,2361][773,2445]",
+      "enabled": "true"
+    },
+    {
+      "label": "35%",
+      "text": "35%",
+      "bounds": "[678,2373][740,2433]",
+      "enabled": "true"
+    },
+    {
+      "label": "50%",
+      "text": "",
+      "bounds": "[785,2361][916,2445]",
+      "enabled": "true"
+    },
+    {
+      "label": "50%",
+      "text": "50%",
+      "bounds": "[818,2373][883,2433]",
+      "enabled": "true"
+    },
+    {
+      "label": "التقاط",
+      "text": "",
+      "bounds": "[523,2496][757,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "تم",
+      "text": "",
+      "bounds": "[811,2529][979,2697]",
+      "enabled": "false"
+    }
+  ],
+  "inputNote": "Emulator demonstration: licensed storefront camera input and simulated GPS; real app and AI responses.",
+  "inputKind": "camera-fixture"
+}

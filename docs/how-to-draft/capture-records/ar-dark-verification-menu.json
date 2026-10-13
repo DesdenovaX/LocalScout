@@ -1,0 +1,62 @@
+{
+  "name": "ar-dark-verification-menu",
+  "date": "2026-10-12",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "الملاحظات",
+      "text": "",
+      "bounds": "[527,465][1205,603]",
+      "enabled": "true"
+    },
+    {
+      "label": "الملاحظات",
+      "text": "الملاحظات",
+      "bounds": "[563,498][1088,569]",
+      "enabled": "true"
+    },
+    {
+      "label": "مشاركة على واتساب",
+      "text": "",
+      "bounds": "[527,609][1205,747]",
+      "enabled": "true"
+    },
+    {
+      "label": "مشاركة على واتساب",
+      "text": "مشاركة على واتساب",
+      "bounds": "[563,642][1088,713]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل",
+      "text": "",
+      "bounds": "[527,753][1205,891]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل",
+      "text": "تعديل",
+      "bounds": "[563,786][1088,857]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[527,922][1205,1060]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "حذف",
+      "bounds": "[563,955][1088,1026]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -533,19 +533,22 @@ Backup and sharing are separate concepts.
 
 ### Local Backup
 
-- One-click backup to device storage.
+- One-click backup automatically creates Downloads/LocalScout on Android 10+, without a folder picker. Older devices authorize this folder through SAF.
 - Uses a Local Scout backup file.
 - Includes serialized SQLite database snapshot for places, indexed terms, managed categories/tags, lists/items, and durable JSON state.
 - Includes compressed photos/menu photos where possible.
 - Uses encrypted backup envelope for local backup.
-- No user passphrase.
+- Local backup files and their folder recovery key survive uninstall. Legacy app-private backups are copied and device-key backups are re-encrypted on startup.
+- Local Restore finds the latest backup and its key automatically. After reinstall, Android's Storage Access Framework asks the user to authorize Downloads/LocalScout once, with the picker initially showing that folder. The grant persists until uninstall or revocation. No All files access or legacy storage permission is requested.
+- Keep the public folder private: anyone with the backup and recovery key can restore it. All SAF reads, writes and retention are restricted to the authorized LocalScout folder and recognized backup/key names.
+- Local and cloud each retain one manual and one automatic backup; replacements are saved before older backups of the same type are pruned.
 
 ### Google Drive Backup
 
 - User signs in with Google.
 - Backup is stored in Google Drive `appDataFolder`.
 - It is treated as private cloud backup protected by Google sign-in.
-- No manual file sharing and no passphrase.
+- No manual file sharing. A recovery key in the same private app folder allows restore with the same Google account.
 - Uses the same database-backup payload shape.
 
 ### Local Restore / Google Drive Restore

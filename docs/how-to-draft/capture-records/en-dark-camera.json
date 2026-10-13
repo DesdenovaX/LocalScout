@@ -1,0 +1,98 @@
+{
+  "name": "en-dark-camera",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[42,142][158,258]",
+      "enabled": "true"
+    },
+    {
+      "label": "Flash auto",
+      "text": "",
+      "bounds": "[739,142][1038,258]",
+      "enabled": "true"
+    },
+    {
+      "label": "Flash auto",
+      "text": "Flash auto",
+      "bounds": "[841,176][1004,223]",
+      "enabled": "true"
+    },
+    {
+      "label": "0%",
+      "text": "0%",
+      "bounds": "[517,1926][563,1973]",
+      "enabled": "true"
+    },
+    {
+      "label": "0%",
+      "text": "",
+      "bounds": "[270,1992][388,2065]",
+      "enabled": "true"
+    },
+    {
+      "label": "0%",
+      "text": "0%",
+      "bounds": "[301,2005][356,2052]",
+      "enabled": "true"
+    },
+    {
+      "label": "20%",
+      "text": "",
+      "bounds": "[399,1992][529,2065]",
+      "enabled": "true"
+    },
+    {
+      "label": "20%",
+      "text": "20%",
+      "bounds": "[427,2005][500,2052]",
+      "enabled": "true"
+    },
+    {
+      "label": "35%",
+      "text": "",
+      "bounds": "[540,1992][670,2065]",
+      "enabled": "true"
+    },
+    {
+      "label": "35%",
+      "text": "35%",
+      "bounds": "[568,2005][640,2052]",
+      "enabled": "true"
+    },
+    {
+      "label": "50%",
+      "text": "",
+      "bounds": "[680,1992][810,2065]",
+      "enabled": "true"
+    },
+    {
+      "label": "50%",
+      "text": "50%",
+      "bounds": "[708,2005][780,2052]",
+      "enabled": "true"
+    },
+    {
+      "label": "Capture",
+      "text": "",
+      "bounds": "[438,2109][642,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Done",
+      "text": "",
+      "bounds": "[689,2138][836,2285]",
+      "enabled": "false"
+    }
+  ]
+}

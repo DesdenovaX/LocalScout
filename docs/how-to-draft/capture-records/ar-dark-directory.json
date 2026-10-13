@@ -1,0 +1,380 @@
+{
+  "name": "ar-dark-directory",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[42,163][1038,258]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 تصنيف · 1 علامة من 2 مكان محفوظ",
+      "text": "2 تصنيف · 1 علامة من 2 مكان محفوظ",
+      "bounds": "[42,258][1038,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "تصفية",
+      "text": "",
+      "bounds": "[42,326][158,442]",
+      "enabled": "true"
+    },
+    {
+      "label": "بحث",
+      "text": "بحث",
+      "bounds": "[278,328][1004,440]",
+      "enabled": "true"
+    },
+    {
+      "label": "أكثر أنواع المحلات استخدامًا",
+      "text": "أكثر أنواع المحلات استخدامًا",
+      "bounds": "[0,483][1080,531]",
+      "enabled": "true"
+    },
+    {
+      "label": "الكل, 2 أماكن",
+      "text": "",
+      "bounds": "[42,560][483,843]",
+      "enabled": "true"
+    },
+    {
+      "label": "All",
+      "text": "All",
+      "bounds": "[173,610][457,658]",
+      "enabled": "true"
+    },
+    {
+      "label": "الكل",
+      "text": "الكل",
+      "bounds": "[173,660][457,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 أماكن",
+      "text": "2 أماكن",
+      "bounds": "[215,782][310,824]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pharmacy, 1 أماكن",
+      "text": "",
+      "bounds": "[494,560][935,843]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pharmacy",
+      "text": "Pharmacy",
+      "bounds": "[625,610][909,658]",
+      "enabled": "true"
+    },
+    {
+      "label": "صيدلية",
+      "text": "صيدلية",
+      "bounds": "[625,660][909,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 مكان",
+      "text": "1 مكان",
+      "bounds": "[674,782][754,824]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe, 1 أماكن",
+      "text": "",
+      "bounds": "[945,560][1080,843]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe",
+      "text": "Cafe",
+      "bounds": "[1076,610][1080,658]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[1076,660][1080,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "أكثر العلامات استخدامًا",
+      "text": "أكثر العلامات استخدامًا",
+      "bounds": "[0,888][1080,936]",
+      "enabled": "true"
+    },
+    {
+      "label": "Medicine",
+      "text": "",
+      "bounds": "[42,965][284,1070]",
+      "enabled": "true"
+    },
+    {
+      "label": "Medicine",
+      "text": "Medicine",
+      "bounds": "[121,998][258,1038]",
+      "enabled": "true"
+    },
+    {
+      "label": "2 نتيجة مطابقة",
+      "text": "2 نتيجة مطابقة",
+      "bounds": "[763,1120][1038,1173]",
+      "enabled": "true"
+    },
+    {
+      "label": "الكل",
+      "text": "الكل",
+      "bounds": "[763,1175][1038,1215]",
+      "enabled": "true"
+    },
+    {
+      "label": "الكل",
+      "text": "",
+      "bounds": "[42,1234][154,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "الكل",
+      "text": "الكل",
+      "bounds": "[70,1254][124,1303]",
+      "enabled": "true"
+    },
+    {
+      "label": "ا",
+      "text": "",
+      "bounds": "[170,1234][264,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "ا",
+      "text": "ا",
+      "bounds": "[213,1251][221,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "ب",
+      "text": "",
+      "bounds": "[280,1234][374,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "ب",
+      "text": "ب",
+      "bounds": "[314,1251][339,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "ت",
+      "text": "",
+      "bounds": "[390,1234][485,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "ت",
+      "text": "ت",
+      "bounds": "[424,1251][449,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "ث",
+      "text": "",
+      "bounds": "[500,1234][595,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "ث",
+      "text": "ث",
+      "bounds": "[534,1251][559,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "ج",
+      "text": "",
+      "bounds": "[611,1234][705,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "ج",
+      "text": "ج",
+      "bounds": "[647,1251][668,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "ح",
+      "text": "",
+      "bounds": "[721,1234][815,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "ح",
+      "text": "ح",
+      "bounds": "[757,1251][778,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "خ",
+      "text": "",
+      "bounds": "[831,1234][926,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "خ",
+      "text": "خ",
+      "bounds": "[867,1251][888,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "د",
+      "text": "",
+      "bounds": "[941,1234][1036,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "د",
+      "text": "د",
+      "bounds": "[981,1251][995,1305]",
+      "enabled": "true"
+    },
+    {
+      "label": "ذ",
+      "text": "",
+      "bounds": "[1052,1234][1080,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "C",
+      "text": "C",
+      "bounds": "[71,1383][96,1431]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee_Shop_Demo",
+      "text": "",
+      "bounds": "[42,1463][1038,1666]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee_Shop_Demo",
+      "text": "Coffee_Shop_Demo",
+      "bounds": "[158,1487][845,1540]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[158,1545][845,1587]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe / كافيه",
+      "text": "Cafe / كافيه",
+      "bounds": "[704,1602][826,1634]",
+      "enabled": "true"
+    },
+    {
+      "label": "N",
+      "text": "N",
+      "bounds": "[70,1718][97,1766]",
+      "enabled": "true"
+    },
+    {
+      "label": "Neighborhood Pharmacy (Demo)",
+      "text": "",
+      "bounds": "[42,1797][1038,2000]",
+      "enabled": "true"
+    },
+    {
+      "label": "Neighborhood Pharmacy (Demo)",
+      "text": "Neighborhood Pharmacy (Demo)",
+      "bounds": "[158,1821][845,1874]",
+      "enabled": "true"
+    },
+    {
+      "label": "Pharmacy / صيدلية",
+      "text": "Pharmacy / صيدلية",
+      "bounds": "[158,1879][845,1921]",
+      "enabled": "true"
+    },
+    {
+      "label": "Medicine",
+      "text": "Medicine",
+      "bounds": "[724,1936][826,1968]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "إضافة",
+      "bounds": "[501,2289][582,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

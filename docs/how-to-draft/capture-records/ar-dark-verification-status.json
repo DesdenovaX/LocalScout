@@ -1,0 +1,262 @@
+{
+  "name": "ar-dark-verification-status",
+  "date": "2026-10-12",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[48,207][156,315]",
+      "enabled": "true"
+    },
+    {
+      "label": "الموقع: complete. اسم المكان: complete. التصنيفات والعلامات: complete.",
+      "text": "",
+      "bounds": "[180,204][504,318]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل المكان",
+      "text": "تعديل المكان",
+      "bounds": "[892,180][1232,282]",
+      "enabled": "true"
+    },
+    {
+      "label": "موقع، صور، تفاصيل.",
+      "text": "موقع، صور، تفاصيل.",
+      "bounds": "[954,288][1232,342]",
+      "enabled": "true"
+    },
+    {
+      "label": "المكان",
+      "text": "المكان",
+      "bounds": "[99,348][1181,54]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف الصورة",
+      "text": "",
+      "bounds": "[291,348][393,198]",
+      "enabled": "true"
+    },
+    {
+      "label": "يتطلب تأكيد المكان صورة مباشرة لواجهته مع GPS الالتقاط. يمكن استخدام هذه الصورة للاقتراحات فقط.",
+      "text": "يتطلب تأكيد المكان صورة مباشرة لواجهته مع GPS الالتقاط. يمكن استخدام هذه الصورة للاقتراحات فقط.",
+      "bounds": "[99,414][1181,534]",
+      "enabled": "true"
+    },
+    {
+      "label": "التصنيفات والعلامات",
+      "text": "التصنيفات والعلامات",
+      "bounds": "[180,660][1146,742]",
+      "enabled": "true"
+    },
+    {
+      "label": "1",
+      "text": "1",
+      "bounds": "[1170,671][1181,731]",
+      "enabled": "true"
+    },
+    {
+      "label": "اكتب كلمة أو تصنيف",
+      "text": "اكتب كلمة أو تصنيف",
+      "bounds": "[150,769][1130,912]",
+      "enabled": "true"
+    },
+    {
+      "label": "اقتراحات من الصورة",
+      "text": "اقتراحات من الصورة",
+      "bounds": "[99,939][1181,999]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee Shop",
+      "text": "",
+      "bounds": "[99,1023][451,1138]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee Shop",
+      "text": "Coffee Shop",
+      "bounds": "[150,1050][400,1111]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "",
+      "bounds": "[475,1023][671,1147]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[526,1050][620,1120]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "",
+      "bounds": "[99,1171][295,1295]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[150,1198][244,1268]",
+      "enabled": "true"
+    },
+    {
+      "label": "التواصل والمواعيد",
+      "text": "التواصل والمواعيد",
+      "bounds": "[180,1421][1181,1503]",
+      "enabled": "true"
+    },
+    {
+      "label": "تفاصيل اختيارية للمكالمات والزيارات.",
+      "text": "تفاصيل اختيارية للمكالمات والزيارات.",
+      "bounds": "[180,1509][1181,1569]",
+      "enabled": "true"
+    },
+    {
+      "label": "رقم التليفون",
+      "text": "رقم التليفون",
+      "bounds": "[150,1620][1130,1763]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة رقم تليفون",
+      "text": "",
+      "bounds": "[99,1790][1181,1916]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة رقم تليفون",
+      "text": "إضافة رقم تليفون",
+      "bounds": "[518,1816][828,1890]",
+      "enabled": "true"
+    },
+    {
+      "label": "وقت الفتح",
+      "text": "",
+      "bounds": "[99,2013][628,2139]",
+      "enabled": "true"
+    },
+    {
+      "label": "وقت الفتح",
+      "text": "وقت الفتح",
+      "bounds": "[265,2039][462,2113]",
+      "enabled": "true"
+    },
+    {
+      "label": "وقت القفل",
+      "text": "",
+      "bounds": "[652,2013][1181,2139]",
+      "enabled": "true"
+    },
+    {
+      "label": "وقت القفل",
+      "text": "وقت القفل",
+      "bounds": "[815,2039][1018,2113]",
+      "enabled": "true"
+    },
+    {
+      "label": "حفظ",
+      "text": "",
+      "bounds": "[48,2214][1232,2370]",
+      "enabled": "true"
+    },
+    {
+      "label": "حفظ",
+      "text": "حفظ",
+      "bounds": "[614,2251][743,2334]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[48,2394][1232,2550]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "حذف",
+      "bounds": "[614,2431][743,2514]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[45,2592][283,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[56,2691][272,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[283,2592][521,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[294,2691][510,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "التقاط",
+      "text": "",
+      "bounds": "[521,2592][759,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "التقاط",
+      "text": "",
+      "bounds": "[556,2594][724,2762]",
+      "enabled": "true"
+    },
+    {
+      "label": "التقاط",
+      "text": "التقاط",
+      "bounds": "[590,2697][689,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[759,2592][997,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[770,2691][986,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[997,2592][1235,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[1008,2691][1224,2730]",
+      "enabled": "true"
+    }
+  ],
+  "inputNote": "Real AI suggestions from a gallery image; live verification is not granted.",
+  "inputKind": "gallery-fixture"
+}

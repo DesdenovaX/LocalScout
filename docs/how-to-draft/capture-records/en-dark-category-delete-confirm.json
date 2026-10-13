@@ -1,0 +1,50 @@
+{
+  "name": "en-dark-category-delete-confirm",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Confirm deletion",
+      "text": "Confirm deletion",
+      "bounds": "[207,1072][951,1149]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete كافيه?",
+      "text": "Delete كافيه?",
+      "bounds": "[129,1191][951,1254]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[129,1296][530,1432]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "Cancel",
+      "bounds": "[267,1337][392,1392]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "",
+      "bounds": "[551,1296][951,1432]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "Delete",
+      "bounds": "[694,1337][809,1392]",
+      "enabled": "true"
+    }
+  ]
+}

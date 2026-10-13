@@ -1,0 +1,110 @@
+{
+  "name": "en-dark-import-picker",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Downloads",
+      "text": "Downloads",
+      "bounds": "[0,268][288,394]",
+      "enabled": "true"
+    },
+    {
+      "label": "Images",
+      "text": "Images",
+      "bounds": "[64,394][319,520]",
+      "enabled": "true"
+    },
+    {
+      "label": "Audio",
+      "text": "Audio",
+      "bounds": "[341,394][571,520]",
+      "enabled": "true"
+    },
+    {
+      "label": "Videos",
+      "text": "Videos",
+      "bounds": "[593,394][840,520]",
+      "enabled": "true"
+    },
+    {
+      "label": "Documents",
+      "text": "Documents",
+      "bounds": "[862,394][1080,520]",
+      "enabled": "true"
+    },
+    {
+      "label": "Files in Downloads",
+      "text": "Files in Downloads",
+      "bounds": "[63,520][890,678]",
+      "enabled": "true"
+    },
+    {
+      "label": "List view",
+      "text": "",
+      "bounds": "[890,536][1017,662]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show roots",
+      "text": "",
+      "bounds": "[0,142][147,268]",
+      "enabled": "true"
+    },
+    {
+      "label": "Downloads",
+      "text": "Downloads",
+      "bounds": "[157,169][421,240]",
+      "enabled": "true"
+    },
+    {
+      "label": "Search",
+      "text": "",
+      "bounds": "[827,142][954,268]",
+      "enabled": "true"
+    },
+    {
+      "label": "More options",
+      "text": "",
+      "bounds": "[954,142][1080,268]",
+      "enabled": "true"
+    },
+    {
+      "label": "LocalScout",
+      "text": "LocalScout",
+      "bounds": "[188,738][371,789]",
+      "enabled": "true"
+    },
+    {
+      "label": "Preview the file demo-shared-places.localscoutshare",
+      "text": "",
+      "bounds": "[403,849][529,975]",
+      "enabled": "true"
+    },
+    {
+      "label": "demo-shared-places.localscoutshare",
+      "text": "demo-shared-places.localscoutshare",
+      "bounds": "[196,1335][497,1386]",
+      "enabled": "true"
+    },
+    {
+      "label": "654 B",
+      "text": "654 B",
+      "bounds": "[196,1386][278,1429]",
+      "enabled": "true"
+    },
+    {
+      "label": "4:22 PM",
+      "text": "4:22 PM",
+      "bounds": "[289,1386][407,1429]",
+      "enabled": "true"
+    }
+  ]
+}

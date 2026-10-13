@@ -1,0 +1,146 @@
+{
+  "name": "en-dark-restore-folder",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "sdk_gphone16k_x86_64",
+      "text": "sdk_gphone16k_x86_64",
+      "bounds": "[0,268][483,394]",
+      "enabled": "false"
+    },
+    {
+      "label": "Download",
+      "text": "Download",
+      "bounds": "[546,268][752,394]",
+      "enabled": "false"
+    },
+    {
+      "label": "LocalScout",
+      "text": "LocalScout",
+      "bounds": "[815,268][1062,394]",
+      "enabled": "true"
+    },
+    {
+      "label": "Files in LocalScout",
+      "text": "Files in LocalScout",
+      "bounds": "[63,394][890,552]",
+      "enabled": "true"
+    },
+    {
+      "label": "List view",
+      "text": "",
+      "bounds": "[890,410][1017,536]",
+      "enabled": "true"
+    },
+    {
+      "label": "LocalScout",
+      "text": "LocalScout",
+      "bounds": "[10,169][277,240]",
+      "enabled": "true"
+    },
+    {
+      "label": "New folder",
+      "text": "",
+      "bounds": "[700,142][827,268]",
+      "enabled": "true"
+    },
+    {
+      "label": "Sort by...",
+      "text": "",
+      "bounds": "[827,142][954,268]",
+      "enabled": "true"
+    },
+    {
+      "label": "More options",
+      "text": "",
+      "bounds": "[954,142][1080,268]",
+      "enabled": "true"
+    },
+    {
+      "label": "Preview the file localscout-backup-2026-10-12T13-27-22-189Z-automatic.localscoutbackup",
+      "text": "",
+      "bounds": "[403,574][529,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "localscout-backup-2026-10-12T13-27-22-189Z-automatic.localscoutbackup",
+      "text": "localscout-backup-2026-10-12T13-27-22-189Z-automatic.localscoutbackup",
+      "bounds": "[196,1060][497,1111]",
+      "enabled": "true"
+    },
+    {
+      "label": "460 kB",
+      "text": "460 kB",
+      "bounds": "[196,1111][294,1154]",
+      "enabled": "true"
+    },
+    {
+      "label": "4:27 PM",
+      "text": "4:27 PM",
+      "bounds": "[305,1111][423,1154]",
+      "enabled": "true"
+    },
+    {
+      "label": "Preview the file localscout-backup-2026-10-12T13-41-43-255Z-manual.localscoutbackup",
+      "text": "",
+      "bounds": "[890,574][1016,700]",
+      "enabled": "true"
+    },
+    {
+      "label": "localscout-backup-2026-10-12T13-41-43-255Z-manual.localscoutbackup",
+      "text": "localscout-backup-2026-10-12T13-41-43-255Z-manual.localscoutbackup",
+      "bounds": "[683,1060][984,1111]",
+      "enabled": "true"
+    },
+    {
+      "label": "460 kB",
+      "text": "460 kB",
+      "bounds": "[683,1111][781,1154]",
+      "enabled": "true"
+    },
+    {
+      "label": "4:41 PM",
+      "text": "4:41 PM",
+      "bounds": "[792,1111][910,1154]",
+      "enabled": "true"
+    },
+    {
+      "label": "Preview the file localscout-recovery-key-a19c5fa1-eef2-4896-86b9-8c5df54b69a0.json",
+      "text": "",
+      "bounds": "[403,1197][529,1323]",
+      "enabled": "true"
+    },
+    {
+      "label": "localscout-recovery-key-a19c5fa1-eef2-4896-86b9-8c5df54b69a0.json",
+      "text": "localscout-recovery-key-a19c5fa1-eef2-4896-86b9-8c5df54b69a0.json",
+      "bounds": "[196,1683][497,1734]",
+      "enabled": "true"
+    },
+    {
+      "label": "189 B",
+      "text": "189 B",
+      "bounds": "[196,1734][278,1777]",
+      "enabled": "true"
+    },
+    {
+      "label": "3:37 PM",
+      "text": "3:37 PM",
+      "bounds": "[289,1734][407,1777]",
+      "enabled": "true"
+    },
+    {
+      "label": "USE THIS FOLDER",
+      "text": "USE THIS FOLDER",
+      "bounds": "[37,2235][1043,2361]",
+      "enabled": "true"
+    }
+  ]
+}

@@ -1,17 +1,28 @@
 import { fetch } from "expo/fetch";
 import { MAX_BACKUP_BYTES, readBoundedResponse } from "./backupLimits";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
-import { BACKUP_FILE_PREFIX, LEGACY_BACKUP_FILE_NAME, BackupKind, backupsToPrune, makeBackupFileName } from "./backupFilePolicy";
+import { bytesToHex, randomBytes } from "@noble/ciphers/utils.js";
+import {
+  BACKUP_FILE_PREFIX,
+  LEGACY_BACKUP_FILE_NAME,
+  BackupKind,
+  getBackupFileKind,
+  isBackupFileName,
+  makeBackupFileName,
+} from "./backupFilePolicy";
 
 const DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3";
 const BACKUP_MIME_TYPE = "application/json";
+const RECOVERY_KEY_FILE_NAME = "localscout-recovery-key-v1.json";
 const SIGN_IN_TIMEOUT_MS = 30000;
 const TOKEN_TIMEOUT_MS = 15000;
 const DRIVE_TIMEOUT_MS = 20000;
 
 let configured = false;
+
+type DriveFile = { id?: string; name?: string; modifiedTime?: string };
 
 function configureGoogleSignIn() {
   if (configured) {
@@ -26,25 +37,174 @@ function configureGoogleSignIn() {
   configured = true;
 }
 
-export async function uploadPrivateGoogleDriveBackup(contents: string, options: { interactive?: boolean; retention?: number; kind?: BackupKind } = {}) {
+export async function uploadPrivateGoogleDriveBackup(
+  contents: string,
+  options: { interactive?: boolean; retention?: number; kind?: BackupKind } = {}
+) {
   const accessToken = await getGoogleDriveAccessToken(options.interactive ?? true);
-  const boundary = `localscout-${Date.now().toString(36)}`;
   const kind = options.kind ?? "manual";
   const backupName = makeBackupFileName(safeDriveTimestamp(), kind);
-  const metadata = {
-    name: backupName,
-    mimeType: BACKUP_MIME_TYPE,
-    parents: ["appDataFolder"],
-    appProperties: {
-      app: "LocalScout",
-      purpose: "private-cloud-backup",
+  const uploaded = await uploadPrivateDriveJson(accessToken, backupName, contents, "private-cloud-backup");
+  if (!uploaded.id) throw new Error("GOOGLE_DRIVE_UPLOAD_UNCONFIRMED");
+  try {
+    await pruneGoogleDriveBackups(accessToken, kind, 1);
+    return { cleanupWarning: false };
+  } catch (error) {
+    // The new backup is already durable. Retention can be retried on the next
+    // backup without telling the user that this upload failed.
+    console.error("[backup] Google Drive retention cleanup failed:", error);
+    return { cleanupWarning: true };
+  }
+}
+
+export async function getOrCreatePrivateGoogleDriveRecoveryKey(interactive = true) {
+  const accessToken = await getGoogleDriveAccessToken(interactive);
+  const query = encodeURIComponent(`name = '${RECOVERY_KEY_FILE_NAME}' and trashed = false`);
+  const fields = encodeURIComponent("files(id,createdTime)");
+  const parsed = await withTimeout(
+    async (signal) => {
+      const response = await driveFetch(
+        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${query}&fields=${fields}&orderBy=createdTime&pageSize=100`,
+        accessToken,
+        {},
+        signal
+      );
+      return JSON.parse(await readBoundedResponse(response, 16 * 1024)) as { files?: { id?: string }[] };
     },
-  };
+    "GOOGLE_DRIVE_KEY_LIST_TIMEOUT",
+    DRIVE_TIMEOUT_MS
+  );
+  if (!Array.isArray(parsed.files)) throw new Error("GOOGLE_DRIVE_KEY_LIST_INVALID");
+  const existingId = parsed.files.find((file) => file.id)?.id;
+  if (existingId) {
+    return { fileId: existingId, keyMaterial: await readPrivateGoogleDriveRecoveryKey(accessToken, existingId) };
+  }
+
+  const keyMaterial = bytesToHex(randomBytes(32));
+  const uploaded = await uploadPrivateDriveJson(
+    accessToken,
+    RECOVERY_KEY_FILE_NAME,
+    JSON.stringify({ app: "LocalScout", type: "drive-recovery-key", version: 1, keyMaterial }),
+    "drive-recovery-key"
+  );
+  if (!uploaded.id) throw new Error("GOOGLE_DRIVE_KEY_UPLOAD_FAILED");
+  return { fileId: uploaded.id, keyMaterial };
+}
+
+export async function downloadPrivateGoogleDriveRecoveryKey(fileId: string) {
+  const accessToken = await getGoogleDriveAccessToken();
+  return readPrivateGoogleDriveRecoveryKey(accessToken, fileId);
+}
+
+/** Delete only LocalScout-owned files in this app's private Drive data area,
+ * then disconnect the Google account from LocalScout. */
+export async function deleteAllPrivateGoogleDriveBackupData() {
+  const accessToken = await getGoogleDriveAccessToken();
+  const backupFiles = await listBackupFiles(accessToken);
+  const recoveryKeyIds = await listRecoveryKeyFileIds(accessToken);
+  const fileIds = [
+    ...new Set(
+      [...backupFiles.filter((file) => isBackupFileName(file.name ?? "")).map((file) => file.id), ...recoveryKeyIds].filter(
+        (id): id is string => Boolean(id)
+      )
+    ),
+  ];
+
+  for (const fileId of fileIds) {
+    await withTimeout(
+      (signal) => driveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}`, accessToken, { method: "DELETE" }, signal),
+      "GOOGLE_DRIVE_DELETE_TIMEOUT",
+      DRIVE_TIMEOUT_MS
+    );
+  }
+
+  let disconnected = true;
+  try {
+    await withNativeTimeout(GoogleSignin.revokeAccess(), "GOOGLE_DRIVE_REVOKE_TIMEOUT", TOKEN_TIMEOUT_MS);
+  } catch (error) {
+    disconnected = false;
+    console.error("[backup] Google Drive access revocation failed:", error);
+  }
+  try {
+    await withNativeTimeout(GoogleSignin.signOut(), "GOOGLE_DRIVE_SIGNOUT_TIMEOUT", TOKEN_TIMEOUT_MS);
+  } catch (error) {
+    disconnected = false;
+    console.error("[backup] Google Drive sign-out failed:", error);
+  }
+
+  return { deletedFiles: fileIds.length, disconnected };
+}
+
+async function readPrivateGoogleDriveRecoveryKey(accessToken: string, fileId: string) {
+  const raw = await withTimeout(
+    async (signal) => {
+      const response = await driveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media`, accessToken, {}, signal);
+      return readBoundedResponse(response, 4096);
+    },
+    "GOOGLE_DRIVE_KEY_DOWNLOAD_TIMEOUT",
+    DRIVE_TIMEOUT_MS
+  ).catch((error) => {
+    if (error instanceof Error && error.message === "GOOGLE_DRIVE_404") throw new Error("GOOGLE_DRIVE_KEY_MISSING");
+    throw error;
+  });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("GOOGLE_DRIVE_KEY_INVALID");
+  }
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    (parsed as Record<string, unknown>).app !== "LocalScout" ||
+    (parsed as Record<string, unknown>).type !== "drive-recovery-key" ||
+    (parsed as Record<string, unknown>).version !== 1 ||
+    typeof (parsed as Record<string, unknown>).keyMaterial !== "string" ||
+    !/^[a-f0-9]{64}$/i.test((parsed as Record<string, string>).keyMaterial)
+  ) {
+    throw new Error("GOOGLE_DRIVE_KEY_INVALID");
+  }
+  return (parsed as { keyMaterial: string }).keyMaterial;
+}
+
+async function listRecoveryKeyFileIds(accessToken: string) {
+  const query = encodeURIComponent(`name = '${RECOVERY_KEY_FILE_NAME}' and trashed = false`);
+  const fields = encodeURIComponent("nextPageToken,files(id)");
+  const fileIds: string[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 100; page += 1) {
+    const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
+    const parsed = await withTimeout(
+      async (signal) => {
+        const response = await driveFetch(
+          `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${query}&fields=${fields}&pageSize=100${pageParam}`,
+          accessToken,
+          {},
+          signal
+        );
+        return JSON.parse(await readBoundedResponse(response, 16 * 1024)) as {
+          files?: { id?: string }[];
+          nextPageToken?: string;
+        };
+      },
+      "GOOGLE_DRIVE_KEY_LIST_TIMEOUT",
+      DRIVE_TIMEOUT_MS
+    );
+    if (!Array.isArray(parsed.files)) throw new Error("GOOGLE_DRIVE_KEY_LIST_INVALID");
+    fileIds.push(...parsed.files.map((file) => file.id).filter((id): id is string => Boolean(id)));
+    pageToken = parsed.nextPageToken;
+    if (!pageToken) return fileIds;
+  }
+  throw new Error("GOOGLE_DRIVE_KEY_LIST_TOO_LARGE");
+}
+
+async function uploadPrivateDriveJson(accessToken: string, name: string, contents: string, purpose: string) {
+  const boundary = `localscout-${bytesToHex(randomBytes(8))}`;
   const body = [
     `--${boundary}`,
     "Content-Type: application/json; charset=UTF-8",
     "",
-    JSON.stringify(metadata),
+    JSON.stringify({ name, mimeType: BACKUP_MIME_TYPE, parents: ["appDataFolder"], appProperties: { app: "LocalScout", purpose } }),
     `--${boundary}`,
     `Content-Type: ${BACKUP_MIME_TYPE}`,
     "",
@@ -52,25 +212,19 @@ export async function uploadPrivateGoogleDriveBackup(contents: string, options: 
     `--${boundary}--`,
     "",
   ].join("\r\n");
-
-  await withTimeout(
-    (signal) =>
-      driveFetch(
+  return withTimeout(
+    async (signal) => {
+      const response = await driveFetch(
         `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id,name,modifiedTime`,
         accessToken,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": `multipart/related; boundary=${boundary}`,
-          },
-          body,
-        },
+        { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body },
         signal
-      ),
+      );
+      return JSON.parse(await readBoundedResponse(response, 4096)) as DriveFile;
+    },
     "GOOGLE_DRIVE_UPLOAD_TIMEOUT",
     DRIVE_TIMEOUT_MS
   );
-  await pruneGoogleDriveBackups(accessToken, kind, Math.max(1, options.retention ?? 4));
 }
 
 export async function downloadPrivateGoogleDriveBackup() {
@@ -164,36 +318,47 @@ async function getGoogleDriveAccessToken(interactive = true) {
 }
 
 async function findLatestBackupFile(accessToken: string): Promise<{ id?: string } | undefined> {
-  const files = await listBackupFiles(accessToken);
-  return files[0];
+  const files = await listBackupFiles(accessToken, false);
+  return files.find((file) => isBackupFileName(file.name ?? ""));
 }
 
-async function listBackupFiles(accessToken: string) {
+async function listBackupFiles(accessToken: string, allPages = true): Promise<DriveFile[]> {
   const query = encodeURIComponent(`(name contains '${BACKUP_FILE_PREFIX}' or name = '${LEGACY_BACKUP_FILE_NAME}') and trashed = false`);
-  const fields = encodeURIComponent("files(id,name,modifiedTime)");
+  const fields = encodeURIComponent("nextPageToken,files(id,name,modifiedTime)");
   const orderBy = encodeURIComponent("modifiedTime desc");
-  const parsed = await withTimeout(
-    async (signal) => {
-      const response = await driveFetch(
-        `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${query}&fields=${fields}&orderBy=${orderBy}&pageSize=100`,
-        accessToken,
-        {},
-        signal
-      );
-      return JSON.parse(await readBoundedResponse(response, 256 * 1024)) as {
-        files?: { id?: string; name?: string; modifiedTime?: string }[];
-      };
-    },
-    "GOOGLE_DRIVE_LIST_TIMEOUT",
-    DRIVE_TIMEOUT_MS
-  );
-  return parsed.files ?? [];
+  const files: DriveFile[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 100; page += 1) {
+    const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
+    const parsed = await withTimeout(
+      async (signal) => {
+        const response = await driveFetch(
+          `${DRIVE_API_BASE}/files?spaces=appDataFolder&q=${query}&fields=${fields}&orderBy=${orderBy}&pageSize=100${tokenParam}`,
+          accessToken,
+          {},
+          signal
+        );
+        return JSON.parse(await readBoundedResponse(response, 256 * 1024)) as {
+          files?: DriveFile[];
+          nextPageToken?: string;
+        };
+      },
+      "GOOGLE_DRIVE_LIST_TIMEOUT",
+      DRIVE_TIMEOUT_MS
+    );
+    if (!Array.isArray(parsed.files)) throw new Error("GOOGLE_DRIVE_LIST_INVALID");
+    files.push(...parsed.files);
+    pageToken = parsed.nextPageToken;
+    if (!allPages || !pageToken) return files;
+  }
+  throw new Error("GOOGLE_DRIVE_LIST_TOO_LARGE");
 }
 
 async function pruneGoogleDriveBackups(accessToken: string, kind: BackupKind, retention: number) {
-  const files = await listBackupFiles(accessToken);
-  const namesToPrune = backupsToPrune(files.map((file) => file.name ?? ""), kind, retention);
-  for (const file of files.filter((entry) => namesToPrune.includes(entry.name ?? ""))) {
+  const files = (await listBackupFiles(accessToken)).filter(
+    (file) => isBackupFileName(file.name ?? "") && getBackupFileKind(file.name ?? "") === kind
+  );
+  for (const file of files.slice(retention)) {
     const fileId = file.id;
     if (!fileId) continue;
     await withTimeout(

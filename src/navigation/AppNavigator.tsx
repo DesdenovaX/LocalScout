@@ -4,11 +4,14 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useTranslation } from "react-i18next";
 import { Camera, ClipboardList, ListChecks, Map, Mic, Plus, Settings } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../theme";
 import { getButtonPalette } from "../components/ui/Button";
+import { getBottomDockStyle } from "./bottomDock";
 import { useCenterActionStore } from "../store/centerActionStore";
 import type { DirectoryEntryType } from "../services/directoryIndex";
+import type { PlaceLocation } from "../types/place";
 import { AddPlaceScreen } from "../screens/AddPlaceScreen";
 import { CategoryResultsScreen } from "../screens/CategoryResultsScreen";
 import { DirectoryScreen } from "../screens/DirectoryScreen";
@@ -19,9 +22,15 @@ import { SearchResultsScreen } from "../screens/SearchResultsScreen";
 import { ShoppingListScreen } from "../screens/ShoppingListScreen";
 
 export type TabsParamList = {
-  MapTab: { focusPlaceId?: string; focusRequest?: number } | undefined;
+  MapTab: { focusPlaceId?: string; focusLocation?: PlaceLocation; focusRequest?: number } | undefined;
   ShoppingList: undefined;
-  AddPlace: { placeId?: string; returnTo?: "MapTab" | "ShoppingList" | "Directory" | "Profile" } | undefined;
+  AddPlace: {
+    placeId?: string;
+    pinnedLocation?: PlaceLocation;
+    manualRequest?: number;
+    verificationRequest?: string;
+    returnTo?: "MapTab" | "ShoppingList" | "Directory" | "Profile";
+  } | undefined;
   Directory: { categoryFilter?: string } | undefined;
   Profile: { resetPage?: number } | undefined;
 };
@@ -37,43 +46,23 @@ const Tab = createBottomTabNavigator<TabsParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function TabNavigator() {
+  const insets = useSafeAreaInsets();
   const { colors, mode, typography, elevation } = useTheme();
   const { t, i18n } = useTranslation();
   const font = i18n.language === "ar" ? typography.fonts.ar.medium : typography.fonts.en.medium;
-  const tabInset = 14;
 
   return (
     <Tab.Navigator
       backBehavior="history"
+      safeAreaInsets={{ bottom: 0 }}
       screenOptions={({ route }) => {
         const title = getTabTitle(route.name, t);
         return {
           headerShown: false,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarBackground: () => <TabBarBackground mode={mode} />,
-          tabBarStyle: {
-            position: "absolute",
-            left: tabInset,
-            right: tabInset,
-            bottom: 10,
-            backgroundColor: "transparent",
-            borderTopColor: "transparent",
-            borderWidth: 1,
-            borderColor: mode === "dark" ? "rgba(216, 184, 255, 0.22)" : "rgba(124, 58, 237, 0.14)",
-            borderRadius: 24,
-            height: 68,
-            paddingBottom: 4,
-            paddingTop: 4,
-            overflow: "visible",
-            ...elevation.raised,
-            shadowColor: colors.glow,
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: mode === "dark" ? 0.34 : 0.2,
-            shadowRadius: 24,
-            zIndex: 120,
-            elevation: 24,
-          },
+          tabBarBackground: () => <TabBarBackground mode={mode} joined={route.name === "MapTab"} />,
+          tabBarStyle: getBottomDockStyle({ bottomInset: insets.bottom, mode, glow: colors.glow, raised: elevation.raised, joined: route.name === "MapTab" }),
           tabBarItemStyle: {
             paddingTop: 1,
             paddingHorizontal: 0,
@@ -131,13 +120,17 @@ function getTabTitle(routeName: keyof TabsParamList, t: (key: string) => string)
   return t("tabs.profile");
 }
 
-function TabBarBackground({ mode }: { mode: ReturnType<typeof useTheme>["mode"] }) {
+function TabBarBackground({ mode, joined }: { mode: ReturnType<typeof useTheme>["mode"]; joined: boolean }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={styles.tabBarBackgroundClip}>
+      <View style={[styles.tabBarBackgroundClip, joined && { borderTopLeftRadius: 0, borderTopRightRadius: 0 }]}>
         <LinearGradient
           colors={
-            mode === "dark"
+            joined
+              ? mode === "dark"
+                ? ["rgba(16, 11, 35, 0.96)", "rgba(16, 11, 34, 0.96)"]
+                : ["rgba(246, 240, 255, 0.94)", "rgba(247, 242, 255, 0.94)"]
+              : mode === "dark"
               ? ["rgba(37, 28, 67, 0.9)", "rgba(16, 11, 34, 0.94)"]
               : ["rgba(255, 255, 255, 0.88)", "rgba(247, 242, 255, 0.93)"]
           }
@@ -148,7 +141,11 @@ function TabBarBackground({ mode }: { mode: ReturnType<typeof useTheme>["mode"] 
         <View
           style={[
             styles.tabBarTopHighlight,
-            { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(255, 255, 255, 0.9)" },
+            {
+              backgroundColor: joined
+                ? mode === "dark" ? "rgba(216, 184, 255, 0.12)" : "rgba(124, 58, 237, 0.08)"
+                : mode === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(255, 255, 255, 0.9)",
+            },
           ]}
         />
       </View>

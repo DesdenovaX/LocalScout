@@ -80,3 +80,7 @@ yarn-error.*
 /localscout*.png
 /test-window*.xml
 /test-window*.png
+
+# Release build outputs & local evidence (kept out of git)
+android/app/release/
+artifacts/

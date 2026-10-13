@@ -4,7 +4,7 @@ const expoConfig = require("eslint-config-expo/flat");
 
 module.exports = defineConfig([
   expoConfig,
-  globalIgnores(["dist/", "node_modules/", ".expo/", "android/", "ios/", "coverage/", "test-artifacts/", "temp/", "tmp/"]),
+  globalIgnores(["dist/", "node_modules/", ".expo/", ".codex-test-logs/", "artifacts/", "android/", "ios/", "coverage/", "test-artifacts/", "temp/", "tmp/"]),
   {
     files: [
       "src/components/map/MapView.tsx",

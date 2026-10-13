@@ -11,11 +11,27 @@ import { requestPhotoCleanup, usePlacesStore } from "../store/placesStore";
 import { getDataGeneration, isDataGenerationCurrent } from "../services/dataMaintenance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
-import { Check, FileText, ImagePlus, LocateFixed, MapPin, Phone, Plus, Save, Tags, Trash2, Type, X, Zap, ZapOff } from "lucide-react-native";
+import {
+  Check,
+  FileText,
+  ImagePlus,
+  LocateFixed,
+  MapPin,
+  Phone,
+  Plus,
+  RefreshCw,
+  Save,
+  Tags,
+  Trash2,
+  Type,
+  X,
+  Zap,
+  ZapOff,
+} from "lucide-react-native";
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -28,10 +44,10 @@ import { LocalScoutMap } from "../components/map/MapView";
 import { useCamera } from "../hooks/useCamera";
 import { getCanonicalCategory, getCategoryDisplayLabel } from "../services/categoryLabels";
 import { getMissingPlaceField } from "../services/placeForm";
-import { enrichLocationCountry, getCurrentLocation } from "../services/location";
-import { translateTermAndCache } from "../services/termTranslations";
+import { distanceMeters, enrichLocationCountry, getCurrentLocation } from "../services/location";
+import { translateTermsAndCache } from "../services/termTranslations";
 import { getFuzzySuggestions } from "../services/fuzzyMatch";
-import { extractPlaceDetailsFromPhoto } from "../services/photoExtraction";
+import { extractPlaceDetailsFromPhoto, extractPlaceDetailsFromPhotos, type ExtractedPlacePhotoDetails } from "../services/photoExtraction";
 import { getPlacePhoneNumbers, normalizePhoneNumbers } from "../services/placePhones";
 import { getLocalizedSuggestionTerms } from "../services/suggestionTerms";
 import { formatCustomTerm, getTermCompactIdentityKey } from "../services/termFormatting";
@@ -43,6 +59,12 @@ import { useTagsStore } from "../store/tagsStore";
 import { useTheme } from "../theme";
 import { Place, PlaceLocation } from "../types/place";
 import { TabsParamList } from "../navigation/AppNavigator";
+import { hasPlacePhotoEvidence, isManualPhotoVerified, samePlaceName, type ManualPhotoProof } from "../services/manualPlaces";
+import { confirmDelete } from "../services/confirmDelete";
+import { ConfirmationDialog } from "../components/ui/ConfirmationDialog";
+import { PhotoIdentityReview } from "../components/ui/PhotoIdentityReview";
+import { dismissManualPlaceVerification } from "../services/notifications";
+import { BOTTOM_DOCK_BOTTOM_GAP, BOTTOM_TAB_HEIGHT, getBottomDockStyle } from "../navigation/bottomDock";
 
 type Props = BottomTabScreenProps<TabsParamList, "AddPlace">;
 type PhotoTarget = "place" | "menu";
@@ -52,11 +74,15 @@ const CAMERA_ZOOM_PRESETS = [0, 0.2, 0.35, 0.5];
 type CameraFlash = "off" | "auto" | "on";
 type ReturnTabName = NonNullable<NonNullable<TabsParamList["AddPlace"]>["returnTo"]>;
 type CameraShot = {
+  live?: boolean;
+  captureLocation?: PlaceLocation;
   uri: string;
   target: PhotoTarget;
   id: string;
 };
 type PhotoReview = {
+  live?: boolean;
+  captureLocation?: PlaceLocation;
   id: string;
   uri: string;
   originalUri: string;
@@ -72,6 +98,11 @@ type CropGestureMode = "move" | "draw" | "topLeft" | "topRight" | "bottomLeft" |
 export function AddPlaceScreen({ route, navigation }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, mode, typography, spacing, radius, elevation, elevation3d } = useTheme();
+  const insets = useSafeAreaInsets();
+  const tabBarStyle = useMemo(
+    () => getBottomDockStyle({ bottomInset: insets.bottom, mode, glow: colors.glow, raised: elevation.raised }),
+    [colors.glow, elevation.raised, insets.bottom, mode]
+  );
   const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
   const formScrollRef = useRef<ScrollView | null>(null);
   const centerActionRef = useRef<() => void>(() => undefined);
@@ -96,8 +127,30 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   );
   const editing = snapshotEditing ?? (loadedEditing && loadedEditing.placeId === editingPlaceId ? loadedEditing.place : undefined);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [manualEntry, setManualEntry] = useState(false);
+  const [photoProofs, setPhotoProofs] = useState<ManualPhotoProof[]>([]);
+  const [verificationPhotoRemoved, setVerificationPhotoRemoved] = useState(false);
+  const [identityReviews, setIdentityReviews] = useState<{ uri: string; details: ExtractedPlacePhotoDetails; captureLocation?: PlaceLocation; generation: number; oldName: string; oldLocation?: PlaceLocation }[]>([]);
+  const [manualPhotoName, setManualPhotoName] = useState("");
+  const [usePhotoLocation, setUsePhotoLocation] = useState(false);
+  const photoCaptureLocations = useRef(new Map<string, PlaceLocation>());
+  const attachedPhotos = useRef(photos);
+  attachedPhotos.current = photos;
+  const reserveVerificationSlot = manualEntry && (editing ? editing.needsPhotoVerification === true : photoProofs.length === 0);
+  const handledManualRequest = useRef<number | undefined>(undefined);
+  const handledVerificationRequest = useRef<string | undefined>(undefined);
+  const initializedEditingRequest = useRef<string | undefined>(undefined);
+  const [preparedEditingRequest, setPreparedEditingRequest] = useState<string | undefined>(undefined);
   const [location, setLocation] = useState<PlaceLocation | undefined>();
+  const [locationStatus, setLocationStatus] = useState("");
+  const [mapCameraTarget, setMapCameraTarget] = useState<{ location: PlaceLocation; request: number }>();
+  const focusMapLocation = useCallback((nextLocation: PlaceLocation) => {
+    setLocation(nextLocation);
+    setMapCameraTarget((current) => ({ location: nextLocation, request: (current?.request ?? 0) + 1 }));
+  }, []);
   const [placeName, setPlaceName] = useState("");
+  const formIdentity = useRef({ name: placeName, location, manualEntry });
+  formIdentity.current = { name: placeName, location, manualEntry };
   const [keywordInput, setKeywordInput] = useState("");
   const [keywords, setKeywords] = useState<string[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -112,6 +165,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   const [locating, setLocating] = useState(false);
   const [formScrollEnabled, setFormScrollEnabled] = useState(true);
   const [extractingPhotoInfo, setExtractingPhotoInfo] = useState(false);
+  const [retryingPhotoInfo, setRetryingPhotoInfo] = useState(false);
   const [photoInfoStatus, setPhotoInfoStatus] = useState("");
   const [formStatus, setFormStatus] = useState("");
   const [saving, setSaving] = useState(false);
@@ -138,7 +192,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     () => [...managedCategories, ...managedTags, ...categories, ...keywords],
     [managedCategories, managedTags, categories, keywords]
   );
-  const suggestions = useMemo(() => getFuzzySuggestions(keywordInput, 5, managedCategories), [keywordInput, managedCategories]);
+  const suggestions = getFuzzySuggestions(keywordInput, 5, managedCategories);
   const visiblePhotoSuggestedCategories = useMemo(
     () => getLocalizedSuggestionTerms(photoSuggestedCategories, i18n.language),
     [i18n.language, photoSuggestedCategories]
@@ -157,6 +211,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
         id: photoReview.id,
         uri: photoReview.originalUri,
         target: photoReview.target,
+        live: photoReview.live,
       },
       ...pendingPhotoReviews,
     ];
@@ -346,11 +401,11 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   }, [cameraZoom]);
 
   useEffect(() => {
-    navigation.setOptions({ tabBarStyle: cameraActive ? { display: "none" } : undefined });
+    navigation.setOptions({ tabBarStyle: cameraActive ? { ...tabBarStyle, display: "none" } : tabBarStyle });
     return () => {
-      navigation.setOptions({ tabBarStyle: undefined });
+      navigation.setOptions({ tabBarStyle });
     };
-  }, [cameraActive, navigation]);
+  }, [cameraActive, navigation, tabBarStyle]);
 
   const scrollToTop = useCallback((animated = false) => {
     requestAnimationFrame(() => formScrollRef.current?.scrollTo({ y: 0, animated }));
@@ -381,6 +436,8 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   // not populate the new draft's fields. Declared before its first use.
   const photoOwner = useRef({});
   const draftGeneration = useRef(0);
+  const photoExtractionsInFlight = useRef(0);
+  const photoRetryInFlight = useRef(false);
   const saveInFlight = useRef(false);
   const bumpDraftGeneration = () => {
     draftGeneration.current += 1;
@@ -389,13 +446,24 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   const resetForm = useCallback(() => {
     // CR-11: invalidate any in-flight OCR against this draft.
     bumpDraftGeneration();
+    photoExtractionsInFlight.current = 0;
+    photoRetryInFlight.current = false;
     releasePhotos(photoOwner.current);
     void requestPhotoCleanup();
     saveInFlight.current = false;
     setPhotos([]);
+    setManualEntry(false);
+    setPhotoProofs([]);
+    setVerificationPhotoRemoved(false);
+    setIdentityReviews([]);
+    setUsePhotoLocation(false);
+    photoCaptureLocations.current.clear();
+    setPreparedEditingRequest(undefined);
     setMenuPhotos([]);
     setPhotoSourceTarget(undefined);
     setLocation(undefined);
+    setLocationStatus("");
+    setMapCameraTarget(undefined);
     setPlaceName("");
     setKeywordInput("");
     setKeywords([]);
@@ -411,6 +479,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     setLocating(false);
     setFormScrollEnabled(true);
     setExtractingPhotoInfo(false);
+    setRetryingPhotoInfo(false);
     setPhotoInfoStatus("");
     setFormStatus("");
     setSaving(false);
@@ -443,16 +512,26 @@ export function AddPlaceScreen({ route, navigation }: Props) {
   const finishAddFlow = useCallback(() => {
     const returnTab = getReturnTab();
     resetForm();
-    navigation.setParams({ placeId: undefined, returnTo: undefined });
+    navigation.setParams({ placeId: undefined, returnTo: undefined, pinnedLocation: undefined, manualRequest: undefined, verificationRequest: undefined });
     navigateToReturnTab(navigation, returnTab);
   }, [getReturnTab, navigation, resetForm]);
 
   useEffect(() => {
     if (editing) {
+      const request = `${editing.id}:${route.params?.verificationRequest ?? "edit"}`;
+      if (initializedEditingRequest.current === request) return;
+      initializedEditingRequest.current = request;
+      bumpDraftGeneration();
+      photoExtractionsInFlight.current = 0;
+      photoRetryInFlight.current = false;
+      setExtractingPhotoInfo(false);
+      setRetryingPhotoInfo(false);
+      setPhotoInfoStatus("");
       for (const uri of [...editing.photos, ...(editing.menuPhotos ?? [])]) retainPhoto(photoOwner.current, uri);
       setPhotos(editing.photos);
+      setManualEntry(editing.addedManually === true);
       setMenuPhotos(editing.menuPhotos ?? []);
-      setLocation(editing.location);
+      focusMapLocation(editing.location);
       setPlaceName(editing.name ?? "");
       setKeywords(editing.keywords);
       setCategories(editing.categories);
@@ -462,16 +541,29 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       setOpenTime(editing.workingHours?.open ?? "");
       setCloseTime(editing.workingHours?.close ?? "");
       setAiNamedPlace(false);
+      setPreparedEditingRequest(request);
       scrollToTop(false);
     } else if (route.params?.placeId) {
       resetForm();
+    } else {
+      initializedEditingRequest.current = undefined;
     }
-  }, [editing, resetForm, route.params?.placeId, scrollToTop]);
+  }, [editing, focusMapLocation, resetForm, route.params?.placeId, route.params?.verificationRequest, scrollToTop]);
+
+  useEffect(() => {
+    const request = route.params?.manualRequest;
+    const pinnedLocation = route.params?.pinnedLocation;
+    if (request === undefined || !pinnedLocation || request === handledManualRequest.current || editingPlaceId) return;
+    handledManualRequest.current = request;
+    resetForm();
+    setManualEntry(true);
+    focusMapLocation(pinnedLocation);
+  }, [editingPlaceId, focusMapLocation, resetForm, route.params?.manualRequest, route.params?.pinnedLocation]);
 
   useFocusEffect(
     useCallback(() => {
       scrollToTop(false);
-      if (editing || location) {
+      if (editing || location || route.params?.pinnedLocation) {
         return undefined;
       }
       let canceled = false;
@@ -485,7 +577,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       })
         .then((currentLocation) => {
           if (!canceled && currentLocation) {
-            setLocation(currentLocation);
+            focusMapLocation(currentLocation);
           }
         })
         .finally(() => {
@@ -496,15 +588,16 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       return () => {
         canceled = true;
       };
-    }, [editing, location, scrollToTop])
+    }, [editing, focusMapLocation, location, route.params?.pinnedLocation, scrollToTop])
   );
 
   const startCamera = async (target: PhotoTarget = "place") => {
     if (getPhotoCount(target, photos, menuPhotos) >= 5) {
       return;
     }
+    const generation = draftGeneration.current;
     const cameraPermission = permission?.granted ? permission : await requestPermission();
-    if (cameraPermission.granted) {
+    if (cameraPermission.granted && generation === draftGeneration.current) {
       setCameraZoom(0);
       setCameraTarget(target);
       setCameraShots([]);
@@ -513,47 +606,141 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     }
   };
 
+  useEffect(() => {
+    const request = route.params?.verificationRequest;
+    if (!editing || !request || preparedEditingRequest !== `${editing.id}:${request}` || handledVerificationRequest.current === request) return;
+    handledVerificationRequest.current = request;
+    if (editing.needsPhotoVerification) void startCamera("place");
+  });
+
+  const applyPhotoDetails = (details: ExtractedPlacePhotoDetails) => {
+    const extractedName = details.placeName;
+    if (extractedName) {
+      setPlaceName((current) => {
+        if (current.trim()) return current;
+        setAiNamedPlace(true);
+        return extractedName;
+      });
+    }
+    if (details.phoneNumbers?.length) {
+      setPhoneNumbers((current) => mergePhoneNumberFields(current, details.phoneNumbers ?? []));
+    }
+    if (details.categories?.length) {
+      const suggested = mergeTerms([], details.categories, true, canonicalTermPool);
+      setPhotoSuggestedCategories((current) => mergeSuggestionTerms(current, suggested, categories, canonicalTermPool));
+    }
+    if (details.keywords?.length) {
+      const suggested = mergeTerms([], details.keywords, false, canonicalTermPool);
+      setPhotoSuggestedKeywords((current) => mergeSuggestionTerms(current, suggested, keywords, canonicalTermPool));
+    }
+    return Boolean(details.placeName || details.phoneNumbers?.length || details.categories?.length || details.keywords?.length);
+  };
+
+  const queuePhotoIdentity = (uri: string, details: ExtractedPlacePhotoDetails, generation: number) => {
+    if (!attachedPhotos.current.includes(uri)) return;
+    const currentIdentity = formIdentity.current;
+    const captureLocation = photoCaptureLocations.current.get(uri);
+    if (currentIdentity.manualEntry && !hasPlacePhotoEvidence(details)) {
+      setPhotoInfoStatus(t("add.photoVerificationRejected"));
+      return;
+    }
+    if (currentIdentity.manualEntry || (details.placeName && currentIdentity.name.trim() && !samePlaceName(currentIdentity.name, details.placeName))) {
+      setIdentityReviews((current) => [...current.filter((review) => review.uri !== uri),
+        { uri, details, captureLocation, generation, oldName: currentIdentity.name, oldLocation: currentIdentity.location }]);
+      setPhotoInfoStatus(t("add.photoIdentityPending"));
+    }
+  };
+
+  const resolvePhotoIdentity = (choice: "old" | "photo" | "manual") => {
+    const review = identityReviews[0];
+    if (!review) return;
+    const name = choice === "old" ? review.oldName : choice === "photo" ? review.details.placeName ?? "" : manualPhotoName.trim();
+    if (!name.trim()) return;
+    if (review.generation === draftGeneration.current && attachedPhotos.current.includes(review.uri)) {
+      const nextLocation = usePhotoLocation && review.captureLocation
+        ? { ...review.captureLocation, address: review.details.address } : review.oldLocation;
+      setPlaceName(name);
+      if (nextLocation) focusMapLocation(nextLocation);
+      if (hasPlacePhotoEvidence(review.details) && review.captureLocation) {
+        const proof = { uri: review.uri, name, location: review.captureLocation };
+        setPhotoProofs((current) => [...current.filter((item) => item.uri !== review.uri), proof]);
+        setPhotoInfoStatus(t(isManualPhotoVerified([proof], [review.uri], name, nextLocation) ? "add.photoVerificationReady" : "add.photoVerificationLocation"));
+      } else if (manualEntry) {
+        setPhotoInfoStatus(t("add.photoVerificationLiveRequired"));
+      }
+    }
+    setIdentityReviews((current) => current.slice(1));
+    setUsePhotoLocation(false);
+  };
+
+  const dismissPhotoIdentity = () => {
+    setIdentityReviews((current) => current.slice(1));
+    setUsePhotoLocation(false);
+    setPhotoInfoStatus(t("add.photoIdentityCancelled"));
+  };
+
   const readPhotoDetails = async (uri: string) => {
+    if (photoRetryInFlight.current) return;
     const generation = draftGeneration.current;
+    const extractionOwner = {};
+    retainPhoto(extractionOwner, uri);
+    photoExtractionsInFlight.current += 1;
     setExtractingPhotoInfo(true);
     setPhotoInfoStatus(t("add.photoExtracting"));
     try {
       const details = await extractPlaceDetailsFromPhoto(uri, i18n.language);
       // CR-11: the extraction can outlive cancel/save/reset or land in a
       // different draft; only the owning generation may deliver results.
-      if (draftGeneration.current !== generation) {
+      if (draftGeneration.current !== generation || !attachedPhotos.current.includes(uri)) {
         return;
       }
-      const hasExtractedIdentity = Boolean(details.placeName || details.phoneNumbers?.length);
-      const extractedName = details.placeName;
-
-      if (extractedName) {
-        setPlaceName((current) => {
-          if (current.trim()) {
-            return current;
-          }
-          setAiNamedPlace(true);
-          return extractedName ?? current;
-        });
-      }
-      if (details.phoneNumbers?.length) {
-        setPhoneNumbers((current) => mergePhoneNumberFields(current, details.phoneNumbers ?? []));
-      }
-      if (details.categories?.length) {
-        const suggested = mergeTerms([], details.categories ?? [], true, canonicalTermPool);
-        setPhotoSuggestedCategories((current) => mergeSuggestionTerms(current, suggested, categories, canonicalTermPool));
-      }
-      if (details.keywords?.length) {
-        const suggested = mergeTerms([], details.keywords ?? [], false, canonicalTermPool);
-        setPhotoSuggestedKeywords((current) => mergeSuggestionTerms(current, suggested, keywords, canonicalTermPool));
-      }
-      setPhotoInfoStatus(hasExtractedIdentity ? t("add.photoExtracted") : t("add.photoExtractFailed"));
+      setPhotoInfoStatus(applyPhotoDetails(details) ? t("add.photoExtracted") : t("add.photoExtractFailed"));
+      queuePhotoIdentity(uri, details, generation);
     } catch {
       if (draftGeneration.current === generation) {
         setPhotoInfoStatus(t("add.photoExtractFailed"));
       }
     } finally {
+      releasePhotos(extractionOwner);
+      void requestPhotoCleanup();
       if (draftGeneration.current === generation) {
+        photoExtractionsInFlight.current -= 1;
+        setExtractingPhotoInfo(photoExtractionsInFlight.current > 0);
+      }
+    }
+  };
+
+  const retryAllPhotoDetails = async () => {
+    const allPhotos = Array.from(new Set([...photos, ...menuPhotos]));
+    if (!allPhotos.length || photoExtractionsInFlight.current > 0 || photoRetryInFlight.current || saveInFlight.current) return;
+    const generation = draftGeneration.current;
+    const extractionOwner = {};
+    allPhotos.forEach((uri) => retainPhoto(extractionOwner, uri));
+    photoRetryInFlight.current = true;
+    setRetryingPhotoInfo(true);
+    setExtractingPhotoInfo(true);
+    setPhotoInfoStatus(t("add.photosExtracting"));
+    try {
+      const details = await extractPlaceDetailsFromPhotos(allPhotos, i18n.language);
+      if (draftGeneration.current !== generation) return;
+      setPhotoInfoStatus(applyPhotoDetails(details) ? t("add.photoExtracted") : t("add.photosExtractFailed"));
+      // A combined menu/gallery result cannot serve as proof for a live photo.
+      // Recheck each candidate against its own accepted image and capture GPS.
+      const nameConflict = details.placeName && formIdentity.current.name.trim() && !samePlaceName(formIdentity.current.name, details.placeName);
+      for (const uri of photos.filter((photo, index) => photoCaptureLocations.current.has(photo) || (nameConflict && index === 0))) {
+        const candidate = await extractPlaceDetailsFromPhoto(uri, i18n.language);
+        if (draftGeneration.current !== generation) return;
+        queuePhotoIdentity(uri, candidate, generation);
+      }
+      if (manualEntry && !photos.some((photo) => photoCaptureLocations.current.has(photo))) setPhotoInfoStatus(t("add.photoVerificationLiveRequired"));
+    } catch {
+      if (draftGeneration.current === generation) setPhotoInfoStatus(t("add.photosExtractFailed"));
+    } finally {
+      releasePhotos(extractionOwner);
+      void requestPhotoCleanup();
+      if (draftGeneration.current === generation) {
+        photoRetryInFlight.current = false;
+        setRetryingPhotoInfo(false);
         setExtractingPhotoInfo(false);
       }
     }
@@ -561,12 +748,12 @@ export function AddPlaceScreen({ route, navigation }: Props) {
 
   // Default `id` is only generated when the function is called (from onPress), not on every render.
   // eslint-disable-next-line react-hooks/purity
-  const openPhotoReview = async (uri: string, target: PhotoTarget, id = `${Date.now()}-${Math.random().toString(36).slice(2)}`) => {
+  const openPhotoReview = async (uri: string, target: PhotoTarget, id = `${Date.now()}-${Math.random().toString(36).slice(2)}`, live = false, captureLocation?: PlaceLocation) => {
     try {
       const normalizedUri = await normalizePhotoForReview(uri);
-      setPhotoReview({ id, uri: normalizedUri, originalUri: uri, target, cropMode: "crop" });
+      setPhotoReview({ id, uri: normalizedUri, originalUri: uri, target, live, captureLocation, cropMode: "crop" });
     } catch {
-      setPhotoReview({ id, uri, originalUri: uri, target, cropMode: "crop" });
+      setPhotoReview({ id, uri, originalUri: uri, target, live, captureLocation, cropMode: "crop" });
     }
   };
 
@@ -578,11 +765,15 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     setCameraCapturing(true);
     setFormStatus("");
     try {
+      const generation = draftGeneration.current;
+      const locationRequest = target === "place" ? getCurrentLocation({ preferFresh: true, requireAccurate: true, requiredAccuracy: 75, timeoutMs: 10000 }).catch(() => undefined) : Promise.resolve(undefined);
       const uri = await captureRaw();
+      const captureLocation = await locationRequest;
+      if (generation !== draftGeneration.current) return;
       if (!uri) {
         return;
       }
-      setCameraShots((current) => [...current, { uri, target, id: `${Date.now()}-${current.length}` }].slice(0, remainingSlots));
+      setCameraShots((current) => [...current, { uri, target, live: true, captureLocation, id: `${Date.now()}-${current.length}` }].slice(0, remainingSlots));
     } finally {
       setCameraCapturing(false);
     }
@@ -597,10 +788,12 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     setCameraShots([]);
     setCameraShotPreviewOpen(false);
     setCameraActive(false);
-    await openPhotoReview(firstShot.uri, firstShot.target, firstShot.id);
+    await openPhotoReview(firstShot.uri, firstShot.target, firstShot.id, firstShot.live, firstShot.captureLocation);
   };
 
-  const removeCameraShot = (id: string) => {
+  const removeCameraShot = async (id: string) => {
+    const generation = draftGeneration.current;
+    if (!await confirmDelete(t, t("add.photoTargetPlace")) || generation !== draftGeneration.current) return;
     setCameraShots((current) => {
       const next = current.filter((shot) => shot.id !== id);
       if (!next.length) {
@@ -618,12 +811,14 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     if (!selected) {
       return;
     }
-    const currentShot: CameraShot = { id: photoReview.id, uri: photoReview.originalUri, target: photoReview.target };
+    const currentShot: CameraShot = { id: photoReview.id, uri: photoReview.originalUri, target: photoReview.target, live: photoReview.live, captureLocation: photoReview.captureLocation };
     setPendingPhotoReviews((current) => [currentShot, ...current.filter((shot) => shot.id !== id)]);
-    await openPhotoReview(selected.uri, selected.target, selected.id);
+    await openPhotoReview(selected.uri, selected.target, selected.id, selected.live, selected.captureLocation);
   };
 
   const deleteReviewShot = async (id: string) => {
+    const generation = draftGeneration.current;
+    if (!await confirmDelete(t, t("add.photoTargetPlace")) || generation !== draftGeneration.current) return;
     if (photoReviewSaving) {
       return;
     }
@@ -631,7 +826,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       const nextShot = pendingPhotoReviews[0];
       setPendingPhotoReviews((current) => current.slice(1));
       if (nextShot) {
-        await openPhotoReview(nextShot.uri, nextShot.target, nextShot.id);
+        await openPhotoReview(nextShot.uri, nextShot.target, nextShot.id, nextShot.live, nextShot.captureLocation);
       } else {
         setPhotoReview(undefined);
       }
@@ -669,13 +864,17 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       return;
     }
     const { target } = photoReview;
-    const ocrUri = photoReview.crop ? photoReview.uri : photoReview.originalUri;
+    if (target === "place" && !photoReview.live && reserveVerificationSlot && photos.length >= 4) {
+      setFormStatus(t("add.verificationPhotoSlot"));
+      setPhotoReview(undefined);
+      return;
+    }
     const nextQueuedShot = pendingPhotoReviews[0];
     if (getPhotoCount(target, photos, menuPhotos) >= 5) {
       setPhotoReview(undefined);
       setPendingPhotoReviews((current) => current.slice(1));
       if (nextQueuedShot) {
-        await openPhotoReview(nextQueuedShot.uri, nextQueuedShot.target, nextQueuedShot.id);
+        await openPhotoReview(nextQueuedShot.uri, nextQueuedShot.target, nextQueuedShot.id, nextQueuedShot.live, nextQueuedShot.captureLocation);
       }
       return;
     }
@@ -715,7 +914,9 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       setMenuPhotos((current) => [...current, storedUri].slice(0, 5));
     } else {
       setPhotos((current) => [...current, storedUri].slice(0, 5));
+      if (photoReview.live && photoReview.captureLocation) photoCaptureLocations.current.set(storedUri, photoReview.captureLocation);
     }
+    if (photoGeneration !== draftGeneration.current) return;
     setPhotoReview(undefined);
     if (nextQueuedShot) {
       setPendingPhotoReviews((current) => current.slice(1));
@@ -733,10 +934,10 @@ export function AddPlaceScreen({ route, navigation }: Props) {
         }
       });
     if (target === "place") {
-      void readPhotoDetails(ocrUri);
+      void readPhotoDetails(storedUri);
     }
     if (nextQueuedShot) {
-      void openPhotoReview(nextQueuedShot.uri, nextQueuedShot.target, nextQueuedShot.id);
+      void openPhotoReview(nextQueuedShot.uri, nextQueuedShot.target, nextQueuedShot.id, nextQueuedShot.live, nextQueuedShot.captureLocation);
     }
   };
 
@@ -761,7 +962,9 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     }, [clearCenterAction, setCenterAction])
   );
 
-  const removePhoto = (uri: string, target: PhotoTarget = "place") => {
+  const removePhoto = async (uri: string, target: PhotoTarget = "place") => {
+    const generation = draftGeneration.current;
+    if (!await confirmDelete(t, t(target === "place" ? "add.photoTargetPlace" : "add.photoTargetMenu")) || generation !== draftGeneration.current) return;
     releasePhoto(photoOwner.current, uri);
     void requestPhotoCleanup();
     if (target === "menu") {
@@ -769,23 +972,41 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       return;
     }
     setPhotos((current) => current.filter((photo) => photo !== uri));
+    if (manualEntry && editing?.photos.includes(uri)) setVerificationPhotoRemoved(true);
+    attachedPhotos.current = attachedPhotos.current.filter((photo) => photo !== uri);
+    photoCaptureLocations.current.delete(uri);
+    setPhotoProofs((current) => current.filter((proof) => proof.uri !== uri));
+    setIdentityReviews((current) => current.filter((review) => review.uri !== uri));
   };
 
   const locateMe = async () => {
+    const generation = draftGeneration.current;
+    setLocationStatus("");
     setLocating(true);
     try {
       const currentLocation = await getCurrentLocation({
-        preferFast: true,
+        preferFast: false,
         preferFresh: true,
         maxCacheAgeMs: 15_000,
         requiredAccuracy: 75,
         timeoutMs: 10_000,
       });
+      if (generation !== draftGeneration.current) {
+        return;
+      }
       if (currentLocation) {
-        setLocation(currentLocation);
+        focusMapLocation(currentLocation);
+      } else {
+        setLocationStatus(t("add.locationUnavailable"));
+      }
+    } catch {
+      if (generation === draftGeneration.current) {
+        setLocationStatus(t("add.locationUnavailable"));
       }
     } finally {
-      setLocating(false);
+      if (generation === draftGeneration.current) {
+        setLocating(false);
+      }
     }
   };
 
@@ -834,7 +1055,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
         return true;
       });
       return () => subscription.remove();
-    }, [cameraActive, closeAddFlow, photoReview, previewPhotoUri, saving, showClosePicker, showOpenPicker])
+    }, [cameraActive, closeAddFlow, photoReview, previewPhotoUri, saving, showClosePicker, showOpenPicker, setPhotoReview])
   );
 
   const cancel = closeAddFlow;
@@ -856,11 +1077,15 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     setKeywordInput("");
   };
 
-  const removeCategory = (value: string) => {
+  const removeCategory = async (value: string) => {
+    const generation = draftGeneration.current;
+    if (!await confirmDelete(t, value) || generation !== draftGeneration.current) return;
     setCategories((current) => current.filter((category) => category !== value));
   };
 
-  const removeKeyword = (value: string) => {
+  const removeKeyword = async (value: string) => {
+    const generation = draftGeneration.current;
+    if (!await confirmDelete(t, value) || generation !== draftGeneration.current) return;
     setKeywords((current) => current.filter((keyword) => keyword !== value));
   };
 
@@ -872,7 +1097,9 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     setPhoneNumbers((current) => (current.length >= 8 ? current : [...current, ""]));
   };
 
-  const removePhoneField = (index: number) => {
+  const removePhoneField = async (index: number) => {
+    const generation = draftGeneration.current;
+    if (!await confirmDelete(t, phoneNumbers[index] || t("add.removePhone")) || generation !== draftGeneration.current) return;
     setPhoneNumbers((current) => {
       const next = current.filter((_, currentIndex) => currentIndex !== index);
       return next.length ? next : [""];
@@ -883,6 +1110,8 @@ export function AddPlaceScreen({ route, navigation }: Props) {
     if (!editing) {
       return;
     }
+    const generation = draftGeneration.current;
+    if (!await confirmDelete(t, editing.name || t("appName")) || generation !== draftGeneration.current) return;
     // CR-04: await the durable delete; on failure stay on the edit screen
     // with the place intact and a retryable error instead of navigating away.
     try {
@@ -897,7 +1126,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
 
   const save = async () => {
     Keyboard.dismiss();
-    if (saving || saveInFlight.current) {
+    if (saving || saveInFlight.current || photoExtractionsInFlight.current > 0 || photoRetryInFlight.current || identityReviews.length > 0) {
       return;
     }
     // A place is filed by its category: the Directory, search and the
@@ -907,6 +1136,8 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       photoCount: photos.length,
       hasLocation: Boolean(location),
       categoryCount: categories.length + (keywordInput.trim() ? 1 : 0),
+      manualEntry,
+      name: placeName,
     });
     if (missingField) {
       setFormStatus(t(missingField));
@@ -932,8 +1163,13 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       payloadCategories.forEach(addManagedCategory);
       payloadKeywords.forEach(addManagedTag);
       const payloadPhoneNumbers = normalizePhoneNumbers(phoneNumbers);
+      const existingVerificationIntact = editing?.needsPhotoVerification === false && !verificationPhotoRemoved &&
+        photos.some((uri) => editing.photos.includes(uri)) && samePlaceName(editing.name ?? "", placeName) &&
+        distanceMeters(editing.location, location) <= 100;
       const payload = {
         name: placeName.trim() || undefined,
+        addedManually: manualEntry,
+        needsPhotoVerification: manualEntry && !existingVerificationIntact && !isManualPhotoVerified(photoProofs, photos, placeName, location),
         photos,
         menuPhotos,
         location: locationWithCountry,
@@ -951,13 +1187,12 @@ export function AddPlaceScreen({ route, navigation }: Props) {
       // the old behavior of showing "saved" before persistence completed.
       if (editing) {
         await updatePlace(editing.id, payload);
+        if (editing.needsPhotoVerification && !payload.needsPhotoVerification) void dismissManualPlaceVerification(editing.id).catch(() => undefined);
       } else {
         await addPlace(payload);
       }
       if (generation !== draftGeneration.current || !isDataGenerationCurrent(dataGeneration)) return;
-      void Promise.all(uniqueTerms([...payloadCategories, ...payloadKeywords]).map((term) => translateTermAndCache(term))).catch(
-        () => undefined
-      );
+      void translateTermsAndCache(uniqueTerms([...payloadCategories, ...payloadKeywords]));
       void refreshLinks().catch(() => undefined);
       showMessage(t("add.saved"));
       finishAddFlow();
@@ -1139,6 +1374,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
               </ScrollView>
             </View>
           </View>
+          <ConfirmationDialog active={cameraShotPreviewOpen} />
         </Modal>
       </View>
     );
@@ -1241,10 +1477,13 @@ export function AddPlaceScreen({ route, navigation }: Props) {
               setPlaceName(value);
               setAiNamedPlace(false);
             }}
-            placeholder={t("add.placeNameOptional")}
+            placeholder={t(manualEntry ? "add.placeName" : "add.placeNameOptional")}
             wrapperStyle={styles.compactField}
             style={styles.compactFieldInput}
           />
+          {manualEntry ? (
+            <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs, textAlign: isRtl ? "right" : "left" }}>{t("add.manualHint")}</Text>
+          ) : null}
           <View
             style={[
               styles.miniMap,
@@ -1254,6 +1493,8 @@ export function AddPlaceScreen({ route, navigation }: Props) {
           >
             <LocalScoutMap
               center={location}
+              cameraCenter={mapCameraTarget?.location}
+              cameraRequest={mapCameraTarget?.request}
               mini
               onGestureEnd={() => setFormScrollEnabled(true)}
               onGestureStart={() => setFormScrollEnabled(false)}
@@ -1283,6 +1524,11 @@ export function AddPlaceScreen({ route, navigation }: Props) {
           >
             {t("add.locationHint")}
           </Text>
+          {locationStatus ? (
+            <Text style={{ color: colors.warning, fontFamily: font.medium, fontSize: typography.size.xs, textAlign: isRtl ? "right" : "left" }}>
+              {locationStatus}
+            </Text>
+          ) : null}
         </View>
         <View
           style={[
@@ -1303,6 +1549,16 @@ export function AddPlaceScreen({ route, navigation }: Props) {
             <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.md, flex: 1 }}>
               {t("add.addPhoto")}
             </Text>
+            <Button
+              title={t("add.retryAllPhotos")}
+              onPress={() => void retryAllPhotoDetails()}
+              variant="quiet"
+              icon={<RefreshCw size={14} />}
+              loading={retryingPhotoInfo}
+              disabled={!photos.length && !menuPhotos.length || saving || photoReviewSaving || extractingPhotoInfo && !retryingPhotoInfo}
+              style={styles.photoRetryButton}
+              compact
+            />
           </View>
           <View style={[styles.photoTargetActions, { gap: spacing.sm }]}>
             <Button
@@ -1323,25 +1579,9 @@ export function AddPlaceScreen({ route, navigation }: Props) {
             />
           </View>
           <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs }}>{t("add.photoLimit")}</Text>
-          {extractingPhotoInfo || photoInfoStatus ? (
-            <View style={[styles.statusRow, { gap: spacing.sm }]}>
-              {extractingPhotoInfo ? <ActivityIndicator color={colors.primary} /> : null}
-              <Text
-                style={{
-                  color: extractingPhotoInfo ? colors.textMuted : colors.success,
-                  fontFamily: font.medium,
-                  fontSize: typography.size.sm,
-                  flex: 1,
-                  textAlign: isRtl ? "right" : "left",
-                }}
-              >
-                {photoInfoStatus}
-              </Text>
-            </View>
-          ) : null}
           {photos.length > 0 ? (
             <View style={[styles.photoRow, { gap: spacing.sm }]}>
-              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.sm, width: 64 }}>
+              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.xs, textAlign: isRtl ? "right" : "left" }}>
                 {t("add.photoTargetPlace")}
               </Text>
               <ScrollView
@@ -1372,7 +1612,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
           ) : null}
           {menuPhotos.length > 0 ? (
             <View style={[styles.photoRow, { gap: spacing.sm }]}>
-              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.sm, width: 64 }}>
+              <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.xs, textAlign: isRtl ? "right" : "left" }}>
                 {t("add.photoTargetMenu")}
               </Text>
               <ScrollView
@@ -1399,6 +1639,22 @@ export function AddPlaceScreen({ route, navigation }: Props) {
                   </View>
                 ))}
               </ScrollView>
+            </View>
+          ) : null}
+          {extractingPhotoInfo || photoInfoStatus ? (
+            <View style={[styles.statusRow, { gap: spacing.sm }]}>
+              {extractingPhotoInfo ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+              <Text
+                style={{
+                  color: extractingPhotoInfo ? colors.textMuted : photoInfoStatus === t("add.photoExtracted") ? colors.success : colors.warning,
+                  fontFamily: font.medium,
+                  fontSize: typography.size.xs,
+                  flex: 1,
+                  textAlign: isRtl ? "right" : "left",
+                }}
+              >
+                {photoInfoStatus}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -1635,7 +1891,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
             title={t("common.save")}
             onPress={save}
             loading={saving}
-            disabled={saving}
+            disabled={saving || extractingPhotoInfo || identityReviews.length > 0}
             icon={<Save size={18} color={colors.primary} />}
             style={styles.formActionButton}
           />
@@ -1649,6 +1905,19 @@ export function AddPlaceScreen({ route, navigation }: Props) {
           />
         ) : null}
       </ScrollView>
+      <Modal visible={identityReviews.length > 0 && !photoReview && !cameraActive && !photoSourceTarget} transparent animationType="fade" onRequestClose={dismissPhotoIdentity}>
+        <View style={[styles.photoSourceOverlay, { backgroundColor: colors.overlayStrong }]}>
+          {identityReviews[0] ? (
+            <PhotoIdentityReview key={identityReviews[0].uri + ':' + identityReviews[0].generation}
+              uri={identityReviews[0].uri} oldName={identityReviews[0].oldName}
+              photoName={identityReviews[0].details.placeName || ""} address={identityReviews[0].details.address}
+              oldLocation={identityReviews[0].oldLocation} captureLocation={identityReviews[0].captureLocation}
+              usePhotoLocation={usePhotoLocation} onLocationChange={setUsePhotoLocation}
+              manualName={manualPhotoName} onManualNameChange={setManualPhotoName}
+              onConfirm={resolvePhotoIdentity} onCancel={dismissPhotoIdentity} />
+          ) : null}
+        </View>
+      </Modal>
       <Modal visible={Boolean(previewPhotoUri)} transparent animationType="fade" onRequestClose={() => setPreviewPhotoUri(undefined)}>
         <View style={[styles.previewOverlay, { backgroundColor: colors.overlayStrong }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewPhotoUri(undefined)} />
@@ -1699,6 +1968,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
             />
             <Button
               title={t("add.gallery")}
+              disabled={photoSourceTarget === "place" && reserveVerificationSlot && photos.length >= 4}
               onPress={async () => {
                 const target = photoSourceTarget;
                 setPhotoSourceTarget(undefined);
@@ -1714,6 +1984,9 @@ export function AddPlaceScreen({ route, navigation }: Props) {
               icon={<Plus size={18} color={colors.primary} />}
               compact
             />
+            {photoSourceTarget === "place" && reserveVerificationSlot && photos.length >= 4 ? (
+              <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.xs, textAlign: "center" }}>{t("add.verificationPhotoSlot")}</Text>
+            ) : null}
           </View>
         </Pressable>
       </Modal>
@@ -1961,6 +2234,7 @@ export function AddPlaceScreen({ route, navigation }: Props) {
               </View>
             </View>
           </SafeAreaView>
+          <ConfirmationDialog active={Boolean(photoReview)} />
         </GestureHandlerRootView>
       </Modal>
     </SafeAreaView>
@@ -2217,9 +2491,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   photoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 104,
+    alignItems: "stretch",
+  },
+  photoRetryButton: {
+    width: 124,
+    maxWidth: "62%",
   },
   photoTargetActions: {
     flexDirection: "row",
@@ -2238,7 +2514,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   photoStripScroll: {
-    flex: 1,
+    width: "100%",
   },
   photoContentRow: {
     flexDirection: "row",
@@ -2434,7 +2710,7 @@ const styles = StyleSheet.create({
     top: 7,
   },
   form: {
-    paddingBottom: 32,
+    paddingBottom: BOTTOM_TAB_HEIGHT + BOTTOM_DOCK_BOTTOM_GAP + 8,
   },
   formHeader: {
     minHeight: 48,

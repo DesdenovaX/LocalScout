@@ -25,9 +25,21 @@ type ButtonProps = {
  * The Pressable is the single face: one gradient, one border, one soft shadow,
  * and compressed press physics. Never add an inner rim, shelf, or socket.
  */
-export function Button({ title, onPress, variant = "primary", icon, loading, disabled, style, compact, iconOnly, wrapText }: ButtonProps) {
+export function Button({
+  title,
+  onPress,
+  variant = "primary",
+  icon,
+  loading,
+  disabled,
+  style,
+  compact,
+  iconOnly,
+  wrapText,
+}: ButtonProps) {
   const { mode, typography, spacing, radius, elevation3d } = useTheme();
   const { i18n } = useTranslation();
+  const hasArabicText = /[\u0590-\u08FF]/.test(title);
   const font = i18n.language === "ar" ? typography.fonts.ar.semiBold : typography.fonts.en.semiBold;
   const palette = getButtonPalette(variant, mode);
   const textColor = palette.text;
@@ -72,9 +84,23 @@ export function Button({ title, onPress, variant = "primary", icon, loading, dis
         {loading ? <ActivityIndicator color={textColor} /> : iconNode}
         {!iconOnly ? (
           <Text
+            adjustsFontSizeToFit={compact}
             maxFontSizeMultiplier={1}
+            minimumFontScale={compact ? 0.7 : 1}
             numberOfLines={wrapText ? undefined : compact ? 1 : 2}
-            style={[styles.text, wrapText && styles.wrappingText, { color: textColor, fontFamily: font, fontSize: compact ? typography.size.xs : typography.size.sm }]}
+            style={[
+              styles.text,
+              wrapText && styles.wrappingText,
+              {
+                color: textColor,
+                fontFamily: font,
+                fontSize: compact ? typography.size.xs : typography.size.sm,
+                // Arabic glyphs can extend beyond Android's measured text advance.
+                paddingHorizontal: hasArabicText ? 6 : 0,
+                paddingVertical: hasArabicText ? 2 : 0,
+                writingDirection: hasArabicText ? "rtl" : "ltr",
+              },
+            ]}
           >
             {title}
           </Text>
@@ -156,6 +182,7 @@ const styles = StyleSheet.create({
     minHeight: 42,
   },
   content: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -167,6 +194,7 @@ const styles = StyleSheet.create({
     flexDirection: "column",
   },
   text: {
+    flexShrink: 1,
     textAlign: "center",
   },
   wrappingText: {

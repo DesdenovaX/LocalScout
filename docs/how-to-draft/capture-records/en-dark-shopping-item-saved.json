@@ -1,0 +1,188 @@
+{
+  "name": "en-dark-shopping-item-saved",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "1 item",
+      "text": "1 item",
+      "bounds": "[42,163][588,210]",
+      "enabled": "true"
+    },
+    {
+      "label": "My Lists",
+      "text": "My Lists",
+      "bounds": "[42,212][588,313]",
+      "enabled": "true"
+    },
+    {
+      "label": "Explorer Mode",
+      "text": "Explorer Mode",
+      "bounds": "[680,215][903,262]",
+      "enabled": "true"
+    },
+    {
+      "label": "Explorer Mode",
+      "text": "",
+      "bounds": "[916,203][1038,274]",
+      "enabled": "true"
+    },
+    {
+      "label": "Select list",
+      "text": "",
+      "bounds": "[42,340][886,471]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekend",
+      "text": "Weekend",
+      "bounds": "[168,353][789,408]",
+      "enabled": "true"
+    },
+    {
+      "label": "Notifications on",
+      "text": "Notifications on",
+      "bounds": "[168,410][789,457]",
+      "enabled": "true"
+    },
+    {
+      "label": "Turn notifications off",
+      "text": "",
+      "bounds": "[907,340][1038,471]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee",
+      "text": "Coffee",
+      "bounds": "[81,561][467,619]",
+      "enabled": "true"
+    },
+    {
+      "label": "Turn this item notifications off",
+      "text": "",
+      "bounds": "[899,557][999,657]",
+      "enabled": "true"
+    },
+    {
+      "label": "Qty",
+      "text": "Qty",
+      "bounds": "[107,708][163,755]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 cup",
+      "text": "1 cup",
+      "bounds": "[179,699][305,765]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe",
+      "text": "Cafe",
+      "bounds": "[434,711][507,753]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[520,709][975,754]",
+      "enabled": "true"
+    },
+    {
+      "label": "Show Saved Places",
+      "text": "",
+      "bounds": "[81,837][297,931]",
+      "enabled": "true"
+    },
+    {
+      "label": "Complete",
+      "text": "",
+      "bounds": "[315,837][531,931]",
+      "enabled": "true"
+    },
+    {
+      "label": "Edit",
+      "text": "",
+      "bounds": "[549,837][765,931]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "",
+      "bounds": "[783,837][999,931]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

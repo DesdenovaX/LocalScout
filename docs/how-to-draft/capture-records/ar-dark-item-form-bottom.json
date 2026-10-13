@@ -1,0 +1,326 @@
+{
+  "name": "ar-dark-item-form-bottom",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "1 عنصر",
+      "text": "1 عنصر",
+      "bounds": "[42,163][625,217]",
+      "enabled": "true"
+    },
+    {
+      "label": "قوايمي",
+      "text": "قوايمي",
+      "bounds": "[42,219][625,337]",
+      "enabled": "true"
+    },
+    {
+      "label": "وضع المستكشف",
+      "text": "وضع المستكشف",
+      "bounds": "[717,223][903,277]",
+      "enabled": "true"
+    },
+    {
+      "label": "وضع المستكشف",
+      "text": "",
+      "bounds": "[916,215][1038,286]",
+      "enabled": "true"
+    },
+    {
+      "label": "Select list",
+      "text": "",
+      "bounds": "[42,364][886,495]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekend",
+      "text": "Weekend",
+      "bounds": "[168,372][789,432]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإشعارات مفعلة",
+      "text": "الإشعارات مفعلة",
+      "bounds": "[168,434][789,487]",
+      "enabled": "true"
+    },
+    {
+      "label": "إيقاف إشعارات القائمة",
+      "text": "",
+      "bounds": "[907,364][1038,495]",
+      "enabled": "true"
+    },
+    {
+      "label": "Bottom Sheet",
+      "text": "",
+      "bounds": "[0,1067][1080,2424]",
+      "enabled": "true"
+    },
+    {
+      "label": "Bottom sheet handle",
+      "text": "",
+      "bounds": "[0,1067][1080,1133]",
+      "enabled": "true"
+    },
+    {
+      "label": "Bottom Sheet",
+      "text": "",
+      "bounds": "[0,1133][1080,2424]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل العنصر",
+      "text": "تعديل العنصر",
+      "bounds": "[42,1175][1038,1265]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة إلى Weekend",
+      "text": "إضافة إلى Weekend",
+      "bounds": "[42,1307][1038,1370]",
+      "enabled": "true"
+    },
+    {
+      "label": "ضيف مفتاح API من الإعدادات لتفعيل الإدخال الصوتي",
+      "text": "ضيف مفتاح API من الإعدادات لتفعيل الإدخال الصوتي",
+      "bounds": "[42,1412][1038,1475]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee",
+      "text": "Coffee",
+      "bounds": "[86,1522][648,1643]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 cup",
+      "text": "1 cup",
+      "bounds": "[757,1519][994,1645]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "",
+      "bounds": "[42,1690][202,1800]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[86,1713][157,1776]",
+      "enabled": "true"
+    },
+    {
+      "label": "محل بقالة",
+      "text": "",
+      "bounds": "[223,1690][446,1802]",
+      "enabled": "true"
+    },
+    {
+      "label": "محل بقالة",
+      "text": "محل بقالة",
+      "bounds": "[267,1713][400,1778]",
+      "enabled": "true"
+    },
+    {
+      "label": "الأولوية",
+      "text": "الأولوية",
+      "bounds": "[42,1845][776,1908]",
+      "enabled": "true"
+    },
+    {
+      "label": "عادية",
+      "text": "",
+      "bounds": "[42,1924][401,2029]",
+      "enabled": "true"
+    },
+    {
+      "label": "عادية",
+      "text": "عادية",
+      "bounds": "[212,1950][286,2003]",
+      "enabled": "true"
+    },
+    {
+      "label": "عالية",
+      "text": "",
+      "bounds": "[417,1924][776,2029]",
+      "enabled": "true"
+    },
+    {
+      "label": "عالية",
+      "text": "عالية",
+      "bounds": "[587,1949][660,2003]",
+      "enabled": "true"
+    },
+    {
+      "label": "ميعاد",
+      "text": "",
+      "bounds": "[797,1919][1038,2029]",
+      "enabled": "true"
+    },
+    {
+      "label": "ميعاد",
+      "text": "ميعاد",
+      "bounds": "[863,1942][972,2007]",
+      "enabled": "true"
+    },
+    {
+      "label": "حفظ",
+      "text": "",
+      "bounds": "[42,2070][530,2206]",
+      "enabled": "true"
+    },
+    {
+      "label": "حفظ",
+      "text": "حفظ",
+      "bounds": "[229,2102][343,2176]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[551,2070][1038,2206]",
+      "enabled": "true"
+    },
+    {
+      "label": "إلغاء",
+      "text": "إلغاء",
+      "bounds": "[743,2102][846,2176]",
+      "enabled": "true"
+    },
+    {
+      "label": "Coffee",
+      "text": "Coffee",
+      "bounds": "[81,585][467,643]",
+      "enabled": "true"
+    },
+    {
+      "label": "إيقاف إشعارات العنصر",
+      "text": "",
+      "bounds": "[899,581][999,681]",
+      "enabled": "true"
+    },
+    {
+      "label": "كمية",
+      "text": "كمية",
+      "bounds": "[107,733][177,787]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 cup",
+      "text": "1 cup",
+      "bounds": "[193,723][319,798]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cafe",
+      "text": "Cafe",
+      "bounds": "[448,739][521,781]",
+      "enabled": "true"
+    },
+    {
+      "label": "كافيه",
+      "text": "كافيه",
+      "bounds": "[534,737][975,782]",
+      "enabled": "true"
+    },
+    {
+      "label": "لسه مفيش مكان محفوظ",
+      "text": "",
+      "bounds": "[81,870][297,964]",
+      "enabled": "false"
+    },
+    {
+      "label": "تم",
+      "text": "",
+      "bounds": "[315,870][531,964]",
+      "enabled": "true"
+    },
+    {
+      "label": "تعديل",
+      "text": "",
+      "bounds": "[549,870][765,964]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف",
+      "text": "",
+      "bounds": "[783,870][999,964]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "صوت",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "صوت",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "صوت",
+      "text": "صوت",
+      "bounds": "[506,2284][576,2313]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

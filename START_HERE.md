@@ -1,8 +1,12 @@
 # Local Scout - Current Handoff
 
-Last updated: 2026-09-03
+Last updated: 2026-10-13
 
 This file is the first thing a future Codex session should read. The old Phase 1-only bootstrap instructions are obsolete. The app is now an Expo SDK 57 React Native app with a local-first architecture, SQLite-backed place storage, bilingual UI, AI-assisted extraction, private Google Drive backup, and Android device testing workflow.
+
+Current release source: **1.0.6 / Android code 8**. The publisher confirmed that 1.0.5 / code 7 was uploaded to Google Play. Read `RELEASE_PREPARATION_1.0.6.md` and `RELEASE_NOTES_1.0.6.md` for the current release handoff. The publisher will generate the AAB; do not create it unless explicitly asked. Older APKs and validation reports retain their original version identities.
+
+Settings → How to now includes 27 offline English/Egyptian Arabic guides and 121 steps, with search, screenshot highlights, image zoom, and a beginner Google AI Studio key guide. Native reader: `src/components/HowToGuides.tsx`; content: `src/content/howTo/`; 107 bundled WebP images: `assets/how-to/`. The app builds from these checked-in assets without Python or the review server. `docs/how-to-draft/` is the editable review source; use `scripts/package-how-to-guides.cjs` only when regenerating native guide content.
 
 Before changing Expo APIs or packages, read the exact SDK 57 docs:
 
@@ -22,7 +26,7 @@ The app is still local-first. Network access is used for map tiles, Google AI/Ge
 
 ## Current Tech Stack
 
-- Expo `~57.0.19`
+- Expo `~57.0.28`
 - React `19.2.3`
 - React Native `0.86.3`
 - TypeScript `~6.0.3`
@@ -45,6 +49,8 @@ Run checks:
 
 ```bash
 npm run typecheck
+npm run lint
+npx expo install --check
 npm run doctor
 npm run security:audit
 ```
@@ -157,7 +163,7 @@ Current backup behavior:
 - Google Drive Backup signs in with Google and writes to Drive `appDataFolder`
 - Google Drive backup is treated as private cloud backup protected by Google sign-in
 - Google Drive backup needs a **Web** OAuth client ID in `.env.local` (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) plus an Android client for the package and signing SHA-1; an Android client alone fails with DEVELOPER_ERROR (see GOOGLE_DRIVE_BACKUP_SETUP.md)
-- A passphrase is optional: without one the backup is encrypted with the device secure key, so it only restores on this device; with one it restores anywhere (see GOOGLE_DRIVE_BACKUP_SETUP.md)
+- Android 10+ local backups automatically create Downloads/LocalScout, without a folder picker. Backups and a recovery key survive uninstall. Local Restore finds the latest backup and its key automatically; after reinstall, Android's SAF picker opens at Downloads/LocalScout and asks the user to authorize that folder once. The grant persists until uninstall or revocation. Native operations use only recognized backup/key files in that folder. No All files access or legacy storage permission is requested. Android 9 and earlier also authorize this folder before their first backup. Legacy app-private backups are copied and re-encrypted with the public folder key on startup. Keep the folder private: anyone with its backups and recovery key can restore the data. Both local and Drive retain one manual and one automatic backup; cleanup runs only after the replacement has saved successfully. Drive backups use a recovery key in the same private Drive folder and restore with the same Google account (see GOOGLE_DRIVE_BACKUP_SETUP.md).
 - Share Entries is separate from Backup; shared files merge imported entries into the current device data
 - Backup payload includes a serialized SQLite database snapshot with places, indexed terms, managed categories/tags, shopping lists/items, and durable JSON state
 - Backup payload may also include compressed photo/menu-photo data for portability
@@ -206,7 +212,7 @@ Implemented or partially implemented:
 - Place details with photos, menu photos, call/WhatsApp actions, quality/price ratings, notes, edit/delete
 - Multiple shopping lists with per-list notifications
 - Shopping item add flow with text and voice popup, quantity, priority color indicator, suggested shop category, saved-place button
-- Settings screen with grouped pages, appearance/language, AI settings, backup/restore/share, manage categories/tags
+- Settings screen with grouped pages, appearance/language, AI settings, offline How-to guides, backup/restore/share, manage categories/tags
 - Reset Data settings page with targeted clears for places, categories, tags, shopping lists, and a factory reset
 - Manage Categories & Tags with separate categories/tags views and bilingual labels
 - Proximity notifications for matching shopping list items

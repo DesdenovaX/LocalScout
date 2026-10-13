@@ -69,7 +69,7 @@ test("SearchResults computes each distance once and sorts on the cached value", 
 
 test("DirectoryScreen reloads on semantic or places-identity change", () => {
   const source = read("src/screens/DirectoryScreen.tsx");
-  const effectBlock = source.slice(source.indexOf("directorySignature"), source.indexOf("directorySignature") + 2200);
+  const effectBlock = source.slice(source.indexOf("const directorySignature"), source.indexOf("const categoryEntries = useMemo("));
   // Assignment edits can change directory entries without changing counts, so
   // the effect intentionally observes the places snapshot identity as well as
   // the semantic signature (review-regression state, f590260).

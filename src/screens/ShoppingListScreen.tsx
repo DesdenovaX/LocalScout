@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { confirmDelete } from "../services/confirmDelete";
+import { ConfirmationDialog } from "../components/ui/ConfirmationDialog";
 import {
   ActivityIndicator,
   Alert,
@@ -20,7 +22,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   BellOff,
   BellRing,
-  Check,
   ChevronDown,
   Compass,
   MapPin,
@@ -94,7 +95,7 @@ export function ShoppingListScreen() {
   const [serviceName, setServiceName] = useState("");
   const [quantity, setQuantity] = useState("");
   const [linkedKeyword, setLinkedKeyword] = useState<string | undefined>();
-  const [priority, setPriority] = useState<ShoppingPriority>("medium");
+  const [priority, setPriority] = useState<ShoppingPriority>("normal");
   const [dueDate, setDueDate] = useState<Date | undefined>();
   const [showDate, setShowDate] = useState(false);
   const [apiEnabled, setApiEnabled] = useState(false);
@@ -118,7 +119,7 @@ export function ShoppingListScreen() {
   }, [allItems]);
   const activeItems = useMemo(() => allItems.filter((item) => item.listId === activeList?.id), [activeList?.id, allItems]);
   const hasAnyListItems = allItems.length > 0;
-  const suggestions = useMemo(() => getShoppingCategorySuggestions(serviceName), [serviceName]);
+  const suggestions = getShoppingCategorySuggestions(serviceName);
 
   const listDisplayName = useCallback(
     (list: ShoppingList) => (list.id === DEFAULT_SHOPPING_LIST_ID && list.name === "Home" ? t("shopping.defaultListName") : list.name),
@@ -131,7 +132,7 @@ export function ShoppingListScreen() {
     setServiceName("");
     setQuantity("");
     setLinkedKeyword(undefined);
-    setPriority("medium");
+    setPriority("normal");
     setDueDate(undefined);
     setShowDate(false);
     setEditingItem(undefined);
@@ -208,6 +209,7 @@ export function ShoppingListScreen() {
         if (cleanItems.length === 1) {
           setServiceName(cleanItems[0].serviceName);
           setQuantity(cleanItems[0].quantity ?? "");
+          setPriority(cleanItems[0].priority);
           setLinkedKeyword(getBestShoppingCategory(cleanItems[0].serviceName, cleanItems[0].linkedKeyword));
           setVoiceStatus(t("shopping.voiceReady"));
           setVoiceModalOpen(false);
@@ -219,7 +221,7 @@ export function ShoppingListScreen() {
             serviceName: item.serviceName,
             quantity: item.quantity,
             linkedKeyword: getBestShoppingCategory(item.serviceName, item.linkedKeyword),
-            priority,
+            priority: item.priority,
           })),
           isCurrent
         );
@@ -233,7 +235,7 @@ export function ShoppingListScreen() {
         setVoiceProcessing(false);
       }
     },
-    [priority, resetForm, saveDrafts, t]
+    [resetForm, saveDrafts, t]
   );
 
   const voice = useVoiceInput(handleVoiceResult, { silenceMs: 3_000, endGraceMs: 3_000 });
@@ -264,19 +266,20 @@ export function ShoppingListScreen() {
   }, [closeVoiceModal, sheetOpen, voiceModalOpen]);
 
   const getPriorityColor = useCallback(
-    (value: ShoppingPriority) => (value === "high" ? colors.danger : value === "medium" ? colors.warning : colors.success),
-    [colors.danger, colors.success, colors.warning]
+    (value: ShoppingPriority) => (value === "high" ? colors.danger : colors.success),
+    [colors.danger, colors.success]
   );
 
   useEffect(() => {
     if (!sheetOpen || !voiceModalOpen || !voice.isRecording || !voice.transcript.trim()) {
       return;
     }
-    const parsed = splitShoppingQuantity(voice.transcript);
-    if (!parsed.name) {
+    const parsed = normalizeVoiceShoppingDraft({ serviceName: voice.transcript });
+    if (!parsed.serviceName) {
       return;
     }
-    setServiceName(parsed.name);
+    setServiceName(parsed.serviceName);
+    setPriority(parsed.priority);
     setLinkedKeyword(undefined);
     setVoiceStatus("");
     if (parsed.quantity) {
@@ -521,7 +524,7 @@ export function ShoppingListScreen() {
       return;
     }
     if (!hasAnyListItems) {
-      Alert.alert(t("shopping.explorerNeedsItemsTitle"), t("shopping.explorerNeedsItemsBody"));
+      Alert.alert(t("shopping.explorerNeedsItemsTitle"), t("shopping.explorerNeedsItemsBody"), [{ text: t("common.done") }]);
       setExplorerModeEnabled(false);
       return;
     }
@@ -611,10 +614,9 @@ export function ShoppingListScreen() {
             <Switch
               accessibilityRole="switch"
               accessibilityLabel={t("shopping.explorerTitle")}
-              accessibilityState={{ disabled: !hasAnyListItems && !explorerModeEnabled, checked: explorerModeEnabled }}
+              accessibilityState={{ checked: explorerModeEnabled }}
               value={explorerModeEnabled}
               onValueChange={toggleExplorerMode}
-              disabled={!hasAnyListItems && !explorerModeEnabled}
               thumbColor={explorerModeEnabled ? "#FFFFFF" : mode === "dark" ? colors.textMuted : "#FFFFFF"}
               trackColor={{ false: colors.borderStrong, true: colors.primary }}
             />
@@ -846,6 +848,7 @@ export function ShoppingListScreen() {
                 }
                 accessibilityRole="switch"
                 accessibilityState={{ checked: item.notificationsEnabled }}
+                accessibilityHint={t("shopping.itemPriority", { priority: t(`shopping.priority.${item.priority}`) })}
                 hitSlop={8}
                 onPress={() => {
                   void handleToggleItemNotifications(item);
@@ -853,28 +856,20 @@ export function ShoppingListScreen() {
                 style={({ pressed }) => [
                   styles.itemBellButton,
                   {
-                    backgroundColor: item.notificationsEnabled ? colors.successSoft : colors.backgroundTint,
-                    borderColor: item.notificationsEnabled ? colors.success : colors.border,
+                    backgroundColor: item.notificationsEnabled
+                      ? item.priority === "high" ? colors.dangerSoft : colors.successSoft
+                      : colors.backgroundTint,
+                    borderColor: getPriorityColor(item.priority),
                     borderRadius: radius.sm,
                     opacity: pressed ? 0.64 : 1,
                   },
                 ]}
               >
                 {!item.notificationsEnabled ? (
-                  <BellOff size={18} color={colors.textMuted} />
+                  <BellOff size={18} color={getPriorityColor(item.priority)} />
                 ) : (
-                  <BellRing size={18} color={colors.success} />
+                  <BellRing size={18} color={getPriorityColor(item.priority)} />
                 )}
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.itemPriorityBadge,
-                    {
-                      backgroundColor: getPriorityColor(item.priority),
-                      borderColor: mode === "dark" ? colors.backgroundAlt : "#FFFFFF",
-                    },
-                  ]}
-                />
               </Pressable>
             </View>
             <View style={[styles.itemInlineMeta, { gap: 7 }]}>
@@ -932,7 +927,7 @@ export function ShoppingListScreen() {
               />
               <Button
                 title={t("shopping.complete")}
-                onPress={() => completeItem(item.id)}
+                onPress={async () => { if (await confirmDelete(t, item.serviceName)) completeItem(item.id); }}
                 variant="success"
                 icon={<SquareCheckBig size={18} color={colors.success} />}
                 style={styles.itemBottomIconButton}
@@ -950,7 +945,7 @@ export function ShoppingListScreen() {
               />
               <Button
                 title={t("common.delete")}
-                onPress={() => removeItem(item.id)}
+                onPress={async () => { if (await confirmDelete(t, item.serviceName)) removeItem(item.id); }}
                 variant="danger"
                 icon={<Trash2 size={17} color={colors.danger} />}
                 style={styles.itemBottomIconButton}
@@ -1035,13 +1030,11 @@ export function ShoppingListScreen() {
             <View style={styles.priorityGroup}>
               <Text style={{ color: colors.text, fontFamily: font.semiBold, fontSize: typography.size.sm }}>{t("shopping.priority")}</Text>
               <View style={styles.priorityOptions}>
-                {["high", "medium", "low"].map((value) => {
+                {(["normal", "high"] as const).map((value) => {
                   const palette =
                     value === "high"
                       ? { color: colors.danger, soft: colors.dangerSoft }
-                      : value === "medium"
-                        ? { color: colors.warning, soft: colors.warningSoft }
-                        : { color: colors.success, soft: colors.successSoft };
+                      : { color: colors.success, soft: colors.successSoft };
                   const selected = priority === value;
                   return (
                     <Pressable
@@ -1049,19 +1042,23 @@ export function ShoppingListScreen() {
                       accessibilityRole="radio"
                       accessibilityLabel={t(`shopping.priority.${value}`)}
                       accessibilityState={{ selected }}
-                      onPress={() => setPriority(value as ShoppingPriority)}
+                      onPress={() => setPriority(value)}
                       style={({ pressed }) => [
                         styles.priorityChip,
                         {
-                          backgroundColor: selected ? palette.color : palette.soft,
+                          backgroundColor: selected ? palette.soft : colors.backgroundTint,
                           borderColor: palette.color,
+                          borderWidth: selected ? 2 : 1,
                           opacity: pressed ? 0.75 : 1,
                           shadowColor: palette.color,
                           transform: [{ scale: pressed ? 0.94 : 1 }],
                         },
                       ]}
                     >
-                      {selected ? <Check size={18} color={mode === "dark" ? colors.textInverse : colors.text} strokeWidth={3} /> : null}
+                      <BellRing size={16} color={palette.color} />
+                      <Text style={{ color: palette.color, fontFamily: selected ? font.semiBold : font.regular, fontSize: typography.size.xs }}>
+                        {t(`shopping.priority.${value}`)}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -1075,7 +1072,7 @@ export function ShoppingListScreen() {
               style={styles.dueDateCompactButton}
             />
           </View>
-          {dueDate ? <Button title={t("shopping.clearDueDate")} onPress={() => setDueDate(undefined)} variant="ghost" compact /> : null}
+          {dueDate ? <Button title={t("shopping.clearDueDate")} onPress={async () => { if (await confirmDelete(t, t("shopping.clearDueDate"))) setDueDate(undefined); }} variant="ghost" compact /> : null}
           {dueDate && activeList?.notificationsEnabled ? (
             <Text style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: typography.size.sm }}>
               {t("permissions.notificationsBody")}
@@ -1181,8 +1178,9 @@ export function ShoppingListScreen() {
                       accessibilityLabel={t("common.delete")}
                       disabled={lists.length <= 1}
                       icon={<Trash2 size={17} />}
-                      onPress={(event) => {
+                      onPress={async (event) => {
                         event.stopPropagation();
+                        if (!await confirmDelete(t, list.name)) return;
                         const removed = removeList(list.id);
                         if (!removed) {
                           setListStatus(t("shopping.keepOneList"));
@@ -1198,6 +1196,7 @@ export function ShoppingListScreen() {
             })}
           </Pressable>
         </Pressable>
+        <ConfirmationDialog active={listPickerOpen} />
       </Modal>
       <Modal visible={listModalMode !== undefined} transparent animationType="fade" onRequestClose={closeListModal}>
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
@@ -1720,6 +1719,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   itemTopRow: {
+    direction: "ltr",
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
@@ -1735,15 +1735,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
-  },
-  itemPriorityBadge: {
-    position: "absolute",
-    right: -2,
-    bottom: -2,
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    borderWidth: 2,
   },
   itemNameStack: {
     flexDirection: "row",
@@ -1858,8 +1849,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   priorityChip: {
-    width: 44,
+    flex: 1,
+    minWidth: 72,
     height: 40,
+    paddingHorizontal: 8,
+    flexDirection: "row",
+    gap: 5,
     borderWidth: 1,
     borderRadius: 20,
     alignItems: "center",

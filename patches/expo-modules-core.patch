@@ -1,0 +1,31 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index 3e6abc037512c5916bda8c80256de47ac77ebfaf..eb5e3026f9d6de2b7a74932e3e79052da63035bb 100644
+--- a/android/build.gradle
++++ b/android/build.gradle	
+@@ -293,18 +293,19 @@ def generateStubPCHTask = tasks.register("generateStubPCH") {
+ 
+           def stubHeaderPath = stubHeader.absolutePath.replace('\\', '/')
+ 
+-          def cmd = entry.command
+-            // Replace the forced-include path: `-Xclang -include -Xclang <path>/cmake_pch.hxx`
+-            .replaceAll(/-Xclang -include -Xclang [^\s]+cmake_pch\.hxx(?=\s)/, java.util.regex.Matcher.quoteReplacement("-Xclang -include -Xclang ${stubHeaderPath}"))
+-            // Replace the source file operand: `<path>/cmake_pch.hxx.cxx`
+-            .replaceAll(/[^\s]+cmake_pch\.hxx\.cxx/, java.util.regex.Matcher.quoteReplacement(stubHeaderPath))
++          def args = org.apache.tools.ant.types.Commandline.translateCommandline(entry.command).toList()
++          for (int i = 0; i < args.size(); i++) {
++            if (args[i].endsWith("cmake_pch.hxx") || args[i].endsWith("cmake_pch.hxx.cxx")) {
++              args[i] = stubHeaderPath
++            }
++          }
+ 
+-          def process = new ProcessBuilder(cmd.split(" ").toList())
++          def process = new ProcessBuilder(args)
+             .directory(new File(entry.directory))
+             .redirectErrorStream(true)
+             .start()
+           if (process.waitFor() != 0) {
+-            throw new GradleException("Stub PCH generation failed: ${process.inputStream.text}")
++            throw new GradleException("Stub PCH generation failed: ${process.inputStream.text}\nCommand used: ${args}")
+           }
+         }
+ 

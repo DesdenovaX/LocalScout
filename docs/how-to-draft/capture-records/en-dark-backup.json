@@ -1,0 +1,248 @@
+{
+  "name": "en-dark-backup",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Back",
+      "text": "",
+      "bounds": "[42,184][158,300]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup & Restore",
+      "text": "Backup & Restore",
+      "bounds": "[178,191][1038,292]",
+      "enabled": "true"
+    },
+    {
+      "label": "Local backup folder",
+      "text": "Local backup folder",
+      "bounds": "[131,431][949,492]",
+      "enabled": "true"
+    },
+    {
+      "label": "Downloads/LocalScout",
+      "text": "Downloads/LocalScout",
+      "bounds": "[131,513][949,568]",
+      "enabled": "true"
+    },
+    {
+      "label": "Created automatically on Android 10+. Backups and the recovery key stay here after uninstalling LocalScout.",
+      "text": "Created automatically on Android 10+. Backups and the recovery key stay here after uninstalling LocalScout.",
+      "bounds": "[131,589][949,732]",
+      "enabled": "true"
+    },
+    {
+      "label": "This folder contains private data. Anyone with the backups and recovery key can restore them. Keep both together and keep the folder safe.",
+      "text": "This folder contains private data. Anyone with the backups and recovery key can restore them. Keep both together and keep the folder safe.",
+      "bounds": "[131,753][949,878]",
+      "enabled": "true"
+    },
+    {
+      "label": "Automatic backups",
+      "text": "Automatic backups",
+      "bounds": "[131,1009][949,1070]",
+      "enabled": "true"
+    },
+    {
+      "label": "Back up locally",
+      "text": "Back up locally",
+      "bounds": "[132,1130][807,1185]",
+      "enabled": "true"
+    },
+    {
+      "label": "No automatic backup yet",
+      "text": "No automatic backup yet",
+      "bounds": "[132,1185][807,1232]",
+      "enabled": "true"
+    },
+    {
+      "label": "Back up to Google Drive",
+      "text": "Back up to Google Drive",
+      "bounds": "[132,1308][807,1363]",
+      "enabled": "true"
+    },
+    {
+      "label": "No automatic backup yet",
+      "text": "No automatic backup yet",
+      "bounds": "[132,1363][807,1410]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup frequency",
+      "text": "Backup frequency",
+      "bounds": "[131,1469][949,1524]",
+      "enabled": "true"
+    },
+    {
+      "label": "Daily",
+      "text": "",
+      "bounds": "[132,1567][310,1669]",
+      "enabled": "true"
+    },
+    {
+      "label": "Daily",
+      "text": "Daily",
+      "bounds": "[176,1590][264,1645]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekly",
+      "text": "",
+      "bounds": "[330,1567][550,1669]",
+      "enabled": "true"
+    },
+    {
+      "label": "Weekly",
+      "text": "Weekly",
+      "bounds": "[374,1590][505,1645]",
+      "enabled": "true"
+    },
+    {
+      "label": "Monthly",
+      "text": "",
+      "bounds": "[572,1567][806,1669]",
+      "enabled": "true"
+    },
+    {
+      "label": "Monthly",
+      "text": "Monthly",
+      "bounds": "[616,1590][761,1645]",
+      "enabled": "true"
+    },
+    {
+      "label": "Keeps one manual backup and one automatic backup in each destination. New backups replace the older backup of the same type.",
+      "text": "Keeps one manual backup and one automatic backup in each destination. New backups replace the older backup of the same type.",
+      "bounds": "[131,1710][949,1835]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup",
+      "text": "",
+      "bounds": "[87,1922][530,2090]",
+      "enabled": "true"
+    },
+    {
+      "label": "Backup",
+      "text": "Backup",
+      "bounds": "[241,2012][375,2067]",
+      "enabled": "true"
+    },
+    {
+      "label": "Restore",
+      "text": "",
+      "bounds": "[551,1922][993,2090]",
+      "enabled": "true"
+    },
+    {
+      "label": "Restore",
+      "text": "Restore",
+      "bounds": "[704,2012][841,2067]",
+      "enabled": "true"
+    },
+    {
+      "label": "Share Entries",
+      "text": "",
+      "bounds": "[87,2132][530,2300]",
+      "enabled": "true"
+    },
+    {
+      "label": "Share Entries",
+      "text": "Share Entries",
+      "bounds": "[189,2222][427,2277]",
+      "enabled": "true"
+    },
+    {
+      "label": "Import Shared Entries",
+      "text": "",
+      "bounds": "[551,2132][993,2300]",
+      "enabled": "true"
+    },
+    {
+      "label": "Import Shared Entries",
+      "text": "Import Shared Entries",
+      "bounds": "[578,2222][966,2277]",
+      "enabled": "true"
+    },
+    {
+      "label": "1 saved places on this device.",
+      "text": "1 saved places on this device.",
+      "bounds": "[86,2342][994,2361]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "",
+      "bounds": "[40,2193][241,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Map",
+      "text": "Map",
+      "bounds": "[45,2279][234,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "",
+      "bounds": "[240,2193][440,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Shopping",
+      "text": "Shopping",
+      "bounds": "[245,2279][434,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[441,2193][641,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "",
+      "bounds": "[468,2194][615,2341]",
+      "enabled": "true"
+    },
+    {
+      "label": "Add",
+      "text": "Add",
+      "bounds": "[510,2289][573,2318]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "",
+      "bounds": "[641,2193][841,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Directory",
+      "text": "Directory",
+      "bounds": "[646,2279][835,2314]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "",
+      "bounds": "[841,2193][1042,2343]",
+      "enabled": "true"
+    },
+    {
+      "label": "Settings",
+      "text": "Settings",
+      "bounds": "[846,2279][1035,2314]",
+      "enabled": "true"
+    }
+  ]
+}

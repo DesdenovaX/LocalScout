@@ -1,0 +1,62 @@
+{
+  "name": "en-light-place-menu",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "light",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Notes",
+      "text": "",
+      "bounds": "[421,412][1014,533]",
+      "enabled": "true"
+    },
+    {
+      "label": "Notes",
+      "text": "Notes",
+      "bounds": "[523,444][983,499]",
+      "enabled": "true"
+    },
+    {
+      "label": "Share via WhatsApp",
+      "text": "",
+      "bounds": "[421,538][1014,659]",
+      "enabled": "true"
+    },
+    {
+      "label": "Share via WhatsApp",
+      "text": "Share via WhatsApp",
+      "bounds": "[523,570][983,625]",
+      "enabled": "true"
+    },
+    {
+      "label": "Edit",
+      "text": "",
+      "bounds": "[421,664][1014,785]",
+      "enabled": "true"
+    },
+    {
+      "label": "Edit",
+      "text": "Edit",
+      "bounds": "[523,696][983,751]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "",
+      "bounds": "[421,812][1014,933]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete",
+      "text": "Delete",
+      "bounds": "[523,844][983,899]",
+      "enabled": "true"
+    }
+  ]
+}

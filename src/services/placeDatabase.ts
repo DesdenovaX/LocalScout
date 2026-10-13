@@ -14,7 +14,7 @@ import { deletePhotoFileIfUnreferenced, sweepUnreferencedPhotos } from "./photos
 export const PLACE_DATABASE_NAME = LOCAL_SCOUT_DATABASE_NAME;
 
 const SCHEMA_VERSION = "1";
-const PLACE_TERMS_REPAIR_META_KEY = "place_terms_repair:v3";
+const PLACE_TERMS_REPAIR_META_KEY = "place_terms_repair:v4";
 const DEFAULT_PAGE_SIZE = 80;
 const MAX_PAGE_SIZE = 500;
 const DEFAULT_MAP_PLACE_LIMIT = 1_000;
@@ -23,6 +23,8 @@ const MAX_MAP_PLACE_LIMIT = 10_000;
 type PlaceRow = {
   id: string;
   payload_json?: string | null;
+  added_manually?: number | null;
+  needs_photo_verification?: number | null;
   name?: string | null;
   display_name?: string | null;
   latitude?: number | null;
@@ -54,7 +56,6 @@ type DirectoryTermRow = {
   type: DirectoryEntryType;
   count: number;
   latest_updated_at: string;
-  place_ids_json?: string;
 };
 
 type CountRow = {
@@ -121,7 +122,9 @@ const PLACE_COLUMNS = [
 const MAP_PLACE_COLUMNS = `
   id, name, display_name, latitude, longitude, address, country_code,
   phone_number, phone_numbers_json, photos_json, menu_photos_json,
-  categories_json, keywords_json, created_at, updated_at
+  categories_json, keywords_json, created_at, updated_at,
+  CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.addedManually') ELSE 0 END AS added_manually,
+  CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.needsPhotoVerification') ELSE 0 END AS needs_photo_verification
 `;
 
 const PLACE_COLUMN_MIGRATIONS = [
@@ -468,7 +471,8 @@ export async function deletePlaceFromDatabase(id: string) {
   const unreferenced: string[] = [];
   await db.withExclusiveTransactionAsync(async (txn) => {
     const row = await txn.getFirstAsync<{ photos_json: string | null; menu_photos_json: string | null }>(
-      "SELECT photos_json, menu_photos_json FROM places WHERE id = ?", [id]
+      "SELECT photos_json, menu_photos_json FROM places WHERE id = ?",
+      [id]
     );
     if (!row) return;
     await txn.runAsync("DELETE FROM places WHERE id = ?", [id]);
@@ -519,9 +523,9 @@ export async function loadDirectoryEntriesFromPlaceDatabase(language: string, ty
        pt.term AS term,
        pt.type AS type,
        COUNT(DISTINCT pt.place_id) AS count,
-       MAX(pt.updated_at) AS latest_updated_at,
-       '[' || GROUP_CONCAT('"' || REPLACE(pt.place_id, '"', '""') || '"') || ']' AS place_ids_json
+       MAX(pt.updated_at) AS latest_updated_at
      FROM place_terms pt
+     INNER JOIN places p ON p.id = pt.place_id
      ${type ? "WHERE pt.type = ?" : ""}
      GROUP BY pt.type, pt.compact_term
      ORDER BY CASE pt.type WHEN 'category' THEN 0 ELSE 1 END ASC, pt.term COLLATE NOCASE ASC`,
@@ -598,6 +602,16 @@ export async function loadNearbyPlacesFromDatabase(center: PlaceLocation, radius
     .sort((a, b) => a.distance - b.distance)
     .map((entry) => entry.place)
     .slice(0, safeLimit(limit, 1000));
+}
+
+export async function hasUnverifiedManualPlacesInDatabase() {
+  await ensurePlaceDatabase();
+  const db = await getPlaceDatabase();
+  const row = await db.getFirstAsync<{ id: string }>(
+    `SELECT id FROM places WHERE CASE WHEN json_valid(payload_json)
+     THEN json_extract(payload_json, '$.needsPhotoVerification') ELSE 0 END = 1 LIMIT 1`
+  );
+  return Boolean(row);
 }
 
 export async function loadMapPlacesFromDatabase(options: LoadMapPlacesOptions = {}) {
@@ -865,6 +879,14 @@ async function rebuildMissingPlaceTerms(db: SQLite.SQLiteDatabase) {
     return;
   }
 
+  // Older database sessions could leave term rows behind when foreign key
+  // cascades were unavailable. Remove them so Directory counts only include
+  // places its result query can actually show.
+  await db.runAsync(
+    `DELETE FROM place_terms
+     WHERE NOT EXISTS (SELECT 1 FROM places p WHERE p.id = place_terms.place_id)`
+  );
+
   // Advance by primary key even when a place legitimately produces no terms.
   // v3 also revisits databases incorrectly marked complete by the old repair.
   let afterId: string | null = null;
@@ -893,7 +915,8 @@ async function backfillPlacePhotoReferences(db: SQLite.SQLiteDatabase) {
   let afterId = "";
   while (true) {
     const rows = await db.getAllAsync<{ id: string; photos_json: string | null; menu_photos_json: string | null }>(
-      "SELECT id, photos_json, menu_photos_json FROM places WHERE id > ? ORDER BY id LIMIT 500", [afterId]
+      "SELECT id, photos_json, menu_photos_json FROM places WHERE id > ? ORDER BY id LIMIT 500",
+      [afterId]
     );
     if (!rows.length) break;
     await db.withExclusiveTransactionAsync(async (txn) => {
@@ -1000,7 +1023,6 @@ function termRowToDirectoryEntry(row: DirectoryTermRow, language: string): Direc
     type: row.type,
     label,
     searchTerms,
-    placeIds: parseStringArray(row.place_ids_json),
     count: Number(row.count) || 0,
     latestUpdatedAt: row.latest_updated_at ?? "",
   };
@@ -1026,6 +1048,8 @@ function mapRowToPlace(row: MapPlaceRow): Place {
   return {
     id: row.id,
     name: row.name?.trim() || row.display_name?.trim() || undefined,
+    addedManually: row.added_manually === 1,
+    needsPhotoVerification: row.needs_photo_verification === 1,
     photos: parseStringArray(row.photos_json ?? undefined),
     menuPhotos: parseStringArray(row.menu_photos_json ?? undefined),
     location: {

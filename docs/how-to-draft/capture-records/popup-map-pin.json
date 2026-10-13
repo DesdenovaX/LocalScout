@@ -1,0 +1,146 @@
+{
+  "name": "popup-map-pin",
+  "date": "2026-10-13",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "LocalScout",
+      "text": "LocalScout",
+      "bounds": "[48,180][1008,264]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[1124,168][1232,276]",
+      "enabled": "true"
+    },
+    {
+      "label": "بحث بالصوت",
+      "text": "",
+      "bounds": "[93,327][207,441]",
+      "enabled": "true"
+    },
+    {
+      "label": "بحث",
+      "text": "بحث",
+      "bounds": "[231,315][1124,453]",
+      "enabled": "true"
+    },
+    {
+      "label": "حدد موقعي",
+      "text": "",
+      "bounds": "[1112,450][1232,570]",
+      "enabled": "true"
+    },
+    {
+      "label": "إرجاع الشمال",
+      "text": "",
+      "bounds": "[1112,594][1232,714]",
+      "enabled": "true"
+    },
+    {
+      "label": "افتح أنماط الخريطة",
+      "text": "",
+      "bounds": "[1112,738][1232,858]",
+      "enabled": "true"
+    },
+    {
+      "label": "Showing a Map created with MapLibre. Scroll by dragging two fingers. Zoom by pinching two fingers.",
+      "text": "",
+      "bounds": "[21,363][1259,2853]",
+      "enabled": "true"
+    },
+    {
+      "label": "Attribution icon. Activate to show attribution dialog.",
+      "text": "",
+      "bounds": "[1184,2778][1247,2841]",
+      "enabled": "true"
+    },
+    {
+      "label": "استكشف القريب",
+      "text": "",
+      "bounds": "[93,2412][1187,2574]",
+      "enabled": "true"
+    },
+    {
+      "label": "استكشف القريب",
+      "text": "استكشف القريب",
+      "bounds": "[168,2458][1073,2529]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[45,2589][283,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[56,2688][272,2727]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[283,2589][521,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[294,2688][510,2727]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[521,2589][759,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "",
+      "bounds": "[556,2592][724,2760]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة",
+      "text": "إضافة",
+      "bounds": "[594,2701][685,2734]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[759,2589][997,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[770,2688][986,2727]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[997,2589][1235,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[1008,2688][1224,2727]",
+      "enabled": "true"
+    }
+  ]
+}

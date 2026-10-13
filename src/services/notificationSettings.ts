@@ -4,6 +4,7 @@ export type ProximityNotificationSound = "default" | "custom";
 
 export type ProximityNotificationSettings = {
   rangeMeters: number;
+  rangeIsCustom: boolean;
   sound: ProximityNotificationSound;
   customSoundUri?: string;
   customSoundName?: string;
@@ -21,6 +22,7 @@ export const PROXIMITY_SOUND_OPTIONS: {
 ];
 
 const RANGE_KEY = "proximity_notification_range_meters";
+const RANGE_CUSTOM_KEY = "proximity_notification_range_custom";
 const SOUND_KEY = "proximity_notification_sound";
 const CUSTOM_SOUND_URI_KEY = "proximity_notification_custom_sound_uri";
 const CUSTOM_SOUND_NAME_KEY = "proximity_notification_custom_sound_name";
@@ -29,8 +31,11 @@ const DEFAULT_SOUND: ProximityNotificationSound = "default";
 const DEFAULT_SOUND_FILE = "localscout_default.mp3";
 
 export function getProximityNotificationSettings(): ProximityNotificationSettings {
+  const rangeMeters = getProximityNotificationRange();
+  const storedCustomSelection = storage.getBoolean(RANGE_CUSTOM_KEY);
   return {
-    rangeMeters: getProximityNotificationRange(),
+    rangeMeters,
+    rangeIsCustom: storedCustomSelection ?? !PROXIMITY_RANGE_OPTIONS.some((option) => option === rangeMeters),
     sound: getProximityNotificationSound(),
     customSoundUri: getProximityNotificationCustomSoundUri(),
     customSoundName: getProximityNotificationCustomSoundName(),
@@ -42,8 +47,9 @@ export function getProximityNotificationRange() {
   return sanitizeRangeMeters(stored);
 }
 
-export function saveProximityNotificationRange(rangeMeters: number) {
+export function saveProximityNotificationRange(rangeMeters: number, isCustom = false) {
   storage.set(RANGE_KEY, sanitizeRangeMeters(rangeMeters));
+  storage.set(RANGE_CUSTOM_KEY, isCustom);
 }
 
 export function getProximityNotificationSound() {

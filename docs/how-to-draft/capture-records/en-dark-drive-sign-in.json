@@ -1,0 +1,62 @@
+{
+  "name": "en-dark-drive-sign-in",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Sign in Use your Google Account. The account will be added to this device and available to other Google apps.Learn more about using your account",
+      "text": "Sign in Use your Google Account. The account will be added to this device and available to other Google apps.Learn more about using your account",
+      "bounds": "[0,142][1080,2173]",
+      "enabled": "true"
+    },
+    {
+      "label": "Sign in",
+      "text": "Sign in",
+      "bounds": "[446,394][632,475]",
+      "enabled": "true"
+    },
+    {
+      "label": "Use your Google Account. The account will be added to this device and available to other Google apps.",
+      "text": "Use your Google Account. The account will be added to this device and available to other Google apps.",
+      "bounds": "[68,501][1013,680]",
+      "enabled": "true"
+    },
+    {
+      "label": "Learn more about using your account",
+      "text": "Learn more about using your account",
+      "bounds": "[170,685][910,748]",
+      "enabled": "true"
+    },
+    {
+      "label": "Forgot email?",
+      "text": "Forgot email?",
+      "bounds": "[52,1003][304,1058]",
+      "enabled": "true"
+    },
+    {
+      "label": "Create account",
+      "text": "Create account",
+      "bounds": "[42,1205][354,1304]",
+      "enabled": "true"
+    },
+    {
+      "label": "Sign in Use your Google Account. The account will be added to this device and available to other Google apps.Learn more about using your account",
+      "text": "Sign in Use your Google Account. The account will be added to this device and available to other Google apps.Learn more about using your account",
+      "bounds": "[0,144][1050,294]",
+      "enabled": "true"
+    },
+    {
+      "label": "NEXT",
+      "text": "NEXT",
+      "bounds": "[796,2203][1027,2329]",
+      "enabled": "true"
+    }
+  ]
+}

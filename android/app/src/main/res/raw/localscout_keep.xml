@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expo resolves this notification sound by its JavaScript-provided name.
+     It has no static R.raw reference for the resource shrinker to follow. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/localscout_default" />

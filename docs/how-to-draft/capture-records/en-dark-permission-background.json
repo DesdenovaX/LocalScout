@@ -1,0 +1,86 @@
+{
+  "name": "en-dark-permission-background",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Location permission",
+      "text": "",
+      "bounds": "[0,142][1080,289]",
+      "enabled": "true"
+    },
+    {
+      "label": "Navigate up",
+      "text": "",
+      "bounds": "[42,142][189,289]",
+      "enabled": "true"
+    },
+    {
+      "label": "LocalScout",
+      "text": "LocalScout",
+      "bounds": "[408,570][672,641]",
+      "enabled": "true"
+    },
+    {
+      "label": "Location access for this app",
+      "text": "Location access for this app",
+      "bounds": "[63,844][1038,895]",
+      "enabled": "true"
+    },
+    {
+      "label": "Allow all the time",
+      "text": "Allow all the time",
+      "bounds": "[221,987][539,1044]",
+      "enabled": "true"
+    },
+    {
+      "label": "Allow only while using the app",
+      "text": "Allow only while using the app",
+      "bounds": "[221,1181][780,1238]",
+      "enabled": "true"
+    },
+    {
+      "label": "Ask every time or allow when you share",
+      "text": "Ask every time or allow when you share",
+      "bounds": "[221,1375][950,1432]",
+      "enabled": "true"
+    },
+    {
+      "label": "Don’t allow",
+      "text": "Don’t allow",
+      "bounds": "[221,1569][426,1626]",
+      "enabled": "true"
+    },
+    {
+      "label": "Use precise location",
+      "text": "Use precise location",
+      "bounds": "[84,1739][461,1796]",
+      "enabled": "true"
+    },
+    {
+      "label": "When precise location is off, apps can access your approximate location",
+      "text": "When precise location is off, apps can access your approximate location",
+      "bounds": "[84,1796][817,1890]",
+      "enabled": "true"
+    },
+    {
+      "label": "See all LocalScout permissions",
+      "text": "See all LocalScout permissions",
+      "bounds": "[42,2006][554,2057]",
+      "enabled": "true"
+    },
+    {
+      "label": "See all apps with this permission",
+      "text": "See all apps with this permission",
+      "bounds": "[42,2200][580,2251]",
+      "enabled": "true"
+    }
+  ]
+}

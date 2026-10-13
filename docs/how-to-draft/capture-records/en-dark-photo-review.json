@@ -1,0 +1,80 @@
+{
+  "name": "en-dark-photo-review",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "Review photo",
+      "text": "Review photo",
+      "bounds": "[42,179][902,241]",
+      "enabled": "true"
+    },
+    {
+      "label": "Cancel",
+      "text": "",
+      "bounds": "[923,153][1038,268]",
+      "enabled": "true"
+    },
+    {
+      "label": "Delete photo",
+      "text": "",
+      "bounds": "[126,1844][189,1907]",
+      "enabled": "true"
+    },
+    {
+      "label": "Full photo",
+      "text": "",
+      "bounds": "[42,2025][530,2162]",
+      "enabled": "true"
+    },
+    {
+      "label": "Full photo",
+      "text": "Full photo",
+      "bounds": "[198,2066][374,2121]",
+      "enabled": "true"
+    },
+    {
+      "label": "Crop",
+      "text": "",
+      "bounds": "[551,2025][1038,2162]",
+      "enabled": "true"
+    },
+    {
+      "label": "Crop",
+      "text": "Crop",
+      "bounds": "[751,2066][838,2121]",
+      "enabled": "true"
+    },
+    {
+      "label": "Retake",
+      "text": "",
+      "bounds": "[42,2183][530,2319]",
+      "enabled": "true"
+    },
+    {
+      "label": "Retake",
+      "text": "Retake",
+      "bounds": "[224,2224][347,2279]",
+      "enabled": "true"
+    },
+    {
+      "label": "Use photo",
+      "text": "",
+      "bounds": "[551,2183][1038,2319]",
+      "enabled": "true"
+    },
+    {
+      "label": "Use photo",
+      "text": "Use photo",
+      "bounds": "[703,2224][886,2279]",
+      "enabled": "true"
+    }
+  ]
+}

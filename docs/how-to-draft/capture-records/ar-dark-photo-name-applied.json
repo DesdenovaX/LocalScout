@@ -1,0 +1,237 @@
+{
+  "name": "ar-dark-photo-name-applied",
+  "date": "2026-10-13",
+  "serial": "emulator-5554",
+  "origin": "live emulator capture",
+  "language": "ar",
+  "theme": "dark",
+  "dimensions": [
+    1280,
+    2856
+  ],
+  "controls": [
+    {
+      "label": "إلغاء",
+      "text": "",
+      "bounds": "[48,207][156,315]",
+      "enabled": "true"
+    },
+    {
+      "label": "الموقع: complete. اسم المكان: complete. التصنيفات والعلامات: incomplete.",
+      "text": "",
+      "bounds": "[180,204][504,318]",
+      "enabled": "true"
+    },
+    {
+      "label": "إضافة مكان",
+      "text": "إضافة مكان",
+      "bounds": "[938,180][1232,282]",
+      "enabled": "true"
+    },
+    {
+      "label": "موقع، صور، تفاصيل.",
+      "text": "موقع، صور، تفاصيل.",
+      "bounds": "[954,288][1232,342]",
+      "enabled": "true"
+    },
+    {
+      "label": "المكان والموقع",
+      "text": "المكان والموقع",
+      "bounds": "[180,423][1181,505]",
+      "enabled": "true"
+    },
+    {
+      "label": "STARBUCKS COFFEE",
+      "text": "STARBUCKS COFFEE",
+      "bounds": "[150,532][1130,675]",
+      "enabled": "true"
+    },
+    {
+      "label": "أدخل اسم المكان وتصنيفه. الصورة اختيارية، ويمكنك تأكيد المكان بصورة مباشرة عندما تكون بالقرب منه.",
+      "text": "أدخل اسم المكان وتصنيفه. الصورة اختيارية، ويمكنك تأكيد المكان بصورة مباشرة عندما تكون بالقرب منه.",
+      "bounds": "[99,702][1181,822]",
+      "enabled": "true"
+    },
+    {
+      "label": "Showing a Map created with MapLibre. Scroll by dragging two fingers. Zoom by pinching two fingers.",
+      "text": "",
+      "bounds": "[102,849][1178,1215]",
+      "enabled": "true"
+    },
+    {
+      "label": "Attribution icon. Activate to show attribution dialog.",
+      "text": "",
+      "bounds": "[1103,1140][1166,1203]",
+      "enabled": "true"
+    },
+    {
+      "label": "حدد موقعي",
+      "text": "",
+      "bounds": "[1004,879][1148,1023]",
+      "enabled": "true"
+    },
+    {
+      "label": "اضغط على الخريطة المصغرة لتحديد الدبوس، أو استخدم تحديد موقعي لمكانك الحالي.",
+      "text": "اضغط على الخريطة المصغرة لتحديد الدبوس، أو استخدم تحديد موقعي لمكانك الحالي.",
+      "bounds": "[99,1242][1181,1350]",
+      "enabled": "true"
+    },
+    {
+      "label": "الصورة",
+      "text": "الصورة",
+      "bounds": "[180,1498][785,1580]",
+      "enabled": "true"
+    },
+    {
+      "label": "إعادة",
+      "text": "",
+      "bounds": "[809,1476][1181,1602]",
+      "enabled": "true"
+    },
+    {
+      "label": "إعادة",
+      "text": "إعادة",
+      "bounds": "[965,1502][1079,1576]",
+      "enabled": "true"
+    },
+    {
+      "label": "المكان",
+      "text": "",
+      "bounds": "[99,1626][628,1752]",
+      "enabled": "true"
+    },
+    {
+      "label": "المكان",
+      "text": "المكان",
+      "bounds": "[329,1652][463,1726]",
+      "enabled": "true"
+    },
+    {
+      "label": "المنيو",
+      "text": "",
+      "bounds": "[652,1626][1181,1752]",
+      "enabled": "true"
+    },
+    {
+      "label": "المنيو",
+      "text": "المنيو",
+      "bounds": "[885,1652][1013,1726]",
+      "enabled": "true"
+    },
+    {
+      "label": "حتى ٥ للمكان و٥ للمنيو.",
+      "text": "حتى ٥ للمكان و٥ للمنيو.",
+      "bounds": "[99,1776][1181,1836]",
+      "enabled": "true"
+    },
+    {
+      "label": "المكان",
+      "text": "المكان",
+      "bounds": "[99,1860][1181,1922]",
+      "enabled": "true"
+    },
+    {
+      "label": "حذف الصورة",
+      "text": "",
+      "bounds": "[291,1964][393,2066]",
+      "enabled": "true"
+    },
+    {
+      "label": "الصورة دي للاقتراحات بس. تأكيد المكان محتاج صورة مباشرة لواجهته ومعاها موقع GPS وقت التصوير.",
+      "text": "الصورة دي للاقتراحات بس. تأكيد المكان محتاج صورة مباشرة لواجهته ومعاها موقع GPS وقت التصوير.",
+      "bounds": "[99,2282][1181,2402]",
+      "enabled": "true"
+    },
+    {
+      "label": "التصنيفات والعلامات",
+      "text": "التصنيفات والعلامات",
+      "bounds": "[180,2528][1127,2610]",
+      "enabled": "true"
+    },
+    {
+      "label": "التصنيف مطلوب",
+      "text": "*",
+      "bounds": "[1151,2528][1181,2610]",
+      "enabled": "true"
+    },
+    {
+      "label": "اكتب كلمة أو تصنيف",
+      "text": "اكتب كلمة أو تصنيف",
+      "bounds": "[150,2637][1130,2780]",
+      "enabled": "true"
+    },
+    {
+      "label": "اقتراحات من الصورة",
+      "text": "اقتراحات من الصورة",
+      "bounds": "[99,2807][1181,2784]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "",
+      "bounds": "[45,2592][283,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الخريطة",
+      "text": "الخريطة",
+      "bounds": "[56,2691][272,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "",
+      "bounds": "[283,2592][521,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "احتياجاتي",
+      "text": "احتياجاتي",
+      "bounds": "[294,2691][510,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "التقاط",
+      "text": "",
+      "bounds": "[521,2592][759,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "التقاط",
+      "text": "",
+      "bounds": "[556,2594][724,2762]",
+      "enabled": "true"
+    },
+    {
+      "label": "التقاط",
+      "text": "التقاط",
+      "bounds": "[590,2697][689,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "",
+      "bounds": "[759,2592][997,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الدليل",
+      "text": "الدليل",
+      "bounds": "[770,2691][986,2730]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "",
+      "bounds": "[997,2592][1235,2763]",
+      "enabled": "true"
+    },
+    {
+      "label": "الإعدادات",
+      "text": "الإعدادات",
+      "bounds": "[1008,2691][1224,2730]",
+      "enabled": "true"
+    }
+  ],
+  "inputKind": "gallery-fixture"
+}

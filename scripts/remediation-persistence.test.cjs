@@ -92,7 +92,7 @@ test("term repair advances past 2501 termless candidates and revisits the old ma
       return db.prepare(q).all(...p);
     },
     withExclusiveTransactionAsync: async (f) => f(wrapper),
-    runAsync: async (q, p) => db.prepare(q).run(...p),
+    runAsync: async (q, p = []) => db.prepare(q).run(...p),
   };
   const api = functions("src/services/placeDatabase.ts", ["PLACE_TERMS_REPAIR_META_KEY", "rebuildMissingPlaceTerms"], {
     selectPlaceColumns: () => "p.*",
@@ -105,7 +105,7 @@ test("term repair advances past 2501 termless candidates and revisits the old ma
     await api.rebuildMissingPlaceTerms(wrapper);
     assert.equal(reads, 4);
     assert.equal(db.prepare("SELECT count(*) n FROM place_terms").get().n, 1250);
-    assert.equal(db.prepare("SELECT value FROM meta WHERE key=?").get("place_terms_repair:v3").value, "1");
+    assert.equal(db.prepare("SELECT value FROM meta WHERE key=?").get(api.PLACE_TERMS_REPAIR_META_KEY).value, "1");
   } finally {
     db.close();
   }

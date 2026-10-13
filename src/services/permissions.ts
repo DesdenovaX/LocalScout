@@ -1,5 +1,4 @@
 import { Camera } from "expo-camera";
-import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
@@ -53,17 +52,8 @@ export async function runInitialPermissionSetup() {
 
   const setupRequests = [
     () => requestIfAllowed(Camera.getCameraPermissionsAsync, Camera.requestCameraPermissionsAsync, true),
-    () =>
-      requestIfAllowed(
-        () => ImagePicker.getMediaLibraryPermissionsAsync(false),
-        () => ImagePicker.requestMediaLibraryPermissionsAsync(false),
-        true
-      ),
     async () => {
-      const foreground = await requestIfAllowed(Location.getForegroundPermissionsAsync, Location.requestForegroundPermissionsAsync, true);
-      if (foreground.granted) {
-        await requestIfAllowed(Location.getBackgroundPermissionsAsync, Location.requestBackgroundPermissionsAsync, true);
-      }
+      await requestIfAllowed(Location.getForegroundPermissionsAsync, Location.requestForegroundPermissionsAsync, true);
     },
     () => requestIfAllowed(Notifications.getPermissionsAsync, Notifications.requestPermissionsAsync, true),
   ];
@@ -80,13 +70,6 @@ export async function runInitialPermissionSetup() {
 
 export function requestCameraPermission() {
   return requestFeaturePermission(Camera.getCameraPermissionsAsync, Camera.requestCameraPermissionsAsync);
-}
-
-export function requestMediaLibraryPermission() {
-  return requestFeaturePermission(
-    () => ImagePicker.getMediaLibraryPermissionsAsync(false),
-    () => ImagePicker.requestMediaLibraryPermissionsAsync(false)
-  );
 }
 
 export function requestForegroundLocationPermission() {

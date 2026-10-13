@@ -227,6 +227,6 @@ test("every place write path maintains the photo references, including restore",
     APP_SOURCE.indexOf("await ensureAppDatabaseAsync();", APP_SOURCE.indexOf("export async function restorePlacesTransaction"))
   );
   assert.match(restore, /await ensurePlaceDatabase\(\)/, "restore must prepare the places schema itself");
-  assert.match(restore, /await writePlace\(txn, place as Place\)/, "restore must write places through the shared writer");
+  assert.match(restore, /await writePlace\(txn, normalized\)/, "restore must write normalized places through the shared writer");
   assert.doesNotMatch(restore, /ensureAppDatabaseAsync\(\)/, "the app-database initializer is not the places initializer");
 });

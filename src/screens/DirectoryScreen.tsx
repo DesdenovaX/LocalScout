@@ -1,8 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -12,42 +11,21 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import { Image } from "expo-image";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useTranslation } from "react-i18next";
-import {
-  Car,
-  CheckCircle,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Coffee,
-  Cookie,
-  Dumbbell,
-  Filter,
-  Flame,
-  Glasses,
-  Leaf,
-  MapPin,
-  Pill,
-  Scissors,
-  Search,
-  Shirt,
-  ShoppingCart,
-  Store,
-  Tag,
-  Tv,
-  Utensils,
-  Wrench,
-  X,
-} from "lucide-react-native";
-import { Button } from "../components/ui/Button";
+import { CheckCircle, ChevronLeft, ChevronRight, Clock, Filter, Flame, Leaf, MapPin, Search, Store, Tag, X } from "lucide-react-native";
+import { Button, getButtonPalette } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
 import { MixedLanguageText } from "../components/ui/MixedLanguageText";
 import { useDevRenderTimer } from "../hooks/useDevRenderTimer";
 import { DirectoryEntry, getCachedDirectoryEntries } from "../services/directoryIndex";
+import { getCategoryIcon } from "../services/categoryIcons";
 import { getCategoryBilingualLabel, getCategoryBilingualParts, getCategoryDisplayLabel } from "../services/categoryLabels";
+import { translateTermsAndCache } from "../services/termTranslations";
 import { getPlaceDisplayName, getPlaceSearchTerms } from "../services/placeLabels";
 import { getTermCompactIdentityKey } from "../services/termFormatting";
 import { countPlacesInDatabase, loadDirectoryEntriesFromPlaceDatabase, queryDirectoryPlacesFromDatabase } from "../services/placeDatabase";
@@ -63,25 +41,6 @@ type IconTone = {
   foreground: string;
 };
 
-export function getCategoryIcon(label: string) {
-  const norm = label.toLowerCase().trim();
-  if (hasAny(norm, ["pharmacy", "medicine", "health", "صيدلية", "دواء", "علاج"])) return Pill;
-  if (hasAny(norm, ["supermarket", "grocery", "market", "vegetable", "fruit", "بقالة", "سوبر", "خضروات", "خضار"])) {
-    return ShoppingCart;
-  }
-  if (hasAny(norm, ["bakery", "bread", "pastry", "مخبز", "خبز", "عيش"])) return Cookie;
-  if (hasAny(norm, ["cafe", "coffee", "tea", "كافيه", "قهوة", "شاي"])) return Coffee;
-  if (hasAny(norm, ["gym", "fitness", "sports", "جيم", "لياقة", "رياضة"])) return Dumbbell;
-  if (hasAny(norm, ["restaurant", "food", "مطعم", "طعام", "اكل", "أكل"])) return Utensils;
-  if (hasAny(norm, ["barber", "salon", "beauty", "حلاق", "تجميل", "شعر"])) return Scissors;
-  if (hasAny(norm, ["repair", "workshop", "plumbing", "electrician", "صيانة", "ورشة", "سباكة", "كهرباء"])) return Wrench;
-  if (hasAny(norm, ["optics", "glasses", "نظارات"])) return Glasses;
-  if (hasAny(norm, ["tailor", "clothing", "خياطة", "ملابس"])) return Shirt;
-  if (hasAny(norm, ["electronics", "device", "إلكترونيات", "الكترونيات", "أجهزة", "اجهزة"])) return Tv;
-  if (hasAny(norm, ["car", "tire", "سيارات", "بنشر", "كاوتش"])) return Car;
-  return Store;
-}
-
 export function getTagIcon(label: string) {
   const norm = label.toLowerCase().trim();
   if (hasAny(norm, ["tobacco", "smoke", "vape", "تبغ", "سجائر", "شيشة"])) return Flame;
@@ -93,6 +52,7 @@ export function getTagIcon(label: string) {
 }
 
 export function DirectoryScreen() {
+  const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<TabsParamList, "Directory">>();
@@ -100,7 +60,6 @@ export function DirectoryScreen() {
   const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
   const textAlign = i18n.language === "ar" ? "right" : "left";
   const isArabic = i18n.language === "ar";
-
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
@@ -129,11 +88,15 @@ export function DirectoryScreen() {
   // CR-19: key page requests to a filter generation; stale-generation page
   // results are discarded instead of appended to a different result set.
   const directoryRequestGeneration = useRef(0);
+  const filterSignature = JSON.stringify([query, selectedCategory, selectedTags, selectedLetter, i18n.language]);
+  const activeFilterSignature = useRef(filterSignature);
+  useLayoutEffect(() => {
+    activeFilterSignature.current = filterSignature;
+  }, [filterSignature]);
 
   useEffect(() => {
     let cancelled = false;
     directoryRequestGeneration.current += 1;
-    setDirectoryLoading(true);
 
     // Capture the current store state for the empty-database fallback.
     const currentPlaces = usePlacesStore.getState().places;
@@ -158,11 +121,6 @@ export function DirectoryScreen() {
           setDirectoryEntries(getCachedDirectoryEntries(currentPlaces, currentCategories, currentTags, i18n.language));
           setPlaceCount(currentPlaces.length);
         }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setDirectoryLoading(false);
-        }
       });
 
     return () => {
@@ -171,20 +129,29 @@ export function DirectoryScreen() {
     // Assignment edits can change directory counts without changing the
     // number of places, so observe the places snapshot as well.
   }, [directorySignature, i18n.language, places]);
-  const categoryEntries = useMemo(() => directoryEntries.filter((entry) => entry.type === "category"), [directoryEntries]);
-  const tagEntries = useMemo(() => directoryEntries.filter((entry) => entry.type === "tag"), [directoryEntries]);
-  const topCategoryEntries = useMemo(
-    () => [...categoryEntries].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 10),
-    [categoryEntries]
-  );
-  const topTagEntries = useMemo(() => tagEntries.slice(0, 12), [tagEntries]);
+  const categoryEntries = directoryEntries
+    .filter((entry) => entry.type === "category")
+    .map((entry) => ({ ...entry, label: getCategoryDisplayLabel(entry.keyword, i18n.language) }));
+  const tagEntries = directoryEntries
+    .filter((entry) => entry.type === "tag")
+    .map((entry) => ({ ...entry, label: getCategoryDisplayLabel(entry.keyword, i18n.language) }));
+  const topCategoryEntries = [...categoryEntries].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 10);
+  const topTagEntries = tagEntries.slice(0, 12);
   const alphabet = useMemo(() => getAlphabet(isArabic), [isArabic]);
 
   useEffect(() => {
+    if (directoryEntries.length === 0) return;
+    void translateTermsAndCache(directoryEntries.map((entry) => entry.keyword));
+  }, [directoryEntries]);
+
+  useEffect(() => {
     let cancelled = false;
+    const generation = ++directoryRequestGeneration.current;
     const pageSize = 100;
+    setDirectoryLoading(true);
+    setDirectoryLoadingMore(false);
+    setDirectoryHasMore(false);
     const timeout = setTimeout(() => {
-      setDirectoryLoading(true);
       queryDirectoryPlacesFromDatabase({
         query,
         category: selectedCategory,
@@ -194,13 +161,13 @@ export function DirectoryScreen() {
         limit: pageSize,
       })
         .then((nextPlaces) => {
-          if (!cancelled) {
+          if (!cancelled && directoryRequestGeneration.current === generation) {
             setFilteredPlaces(nextPlaces);
             setDirectoryHasMore(nextPlaces.length === pageSize);
           }
         })
         .catch(() => {
-          if (!cancelled) {
+          if (!cancelled && directoryRequestGeneration.current === generation) {
             setFilteredPlaces(
               filterPlacesInMemory(places, {
                 query,
@@ -217,7 +184,7 @@ export function DirectoryScreen() {
           }
         })
         .finally(() => {
-          if (!cancelled) {
+          if (!cancelled && directoryRequestGeneration.current === generation) {
             setDirectoryLoading(false);
           }
         });
@@ -226,6 +193,7 @@ export function DirectoryScreen() {
     return () => {
       cancelled = true;
       clearTimeout(timeout);
+      if (directoryRequestGeneration.current === generation) directoryRequestGeneration.current += 1;
     };
   }, [alphabet, i18n.language, managedCategories, places, query, selectedCategory, selectedLetter, selectedTags, t]);
 
@@ -251,6 +219,7 @@ export function DirectoryScreen() {
     setDirectoryLoadingMore(true);
     const pageSize = 100;
     const generation = directoryRequestGeneration.current;
+    const requestFilterSignature = filterSignature;
     queryDirectoryPlacesFromDatabase({
       query,
       category: selectedCategory,
@@ -261,7 +230,7 @@ export function DirectoryScreen() {
       offset: filteredPlaces.length,
     })
       .then((nextPlaces) => {
-        if (directoryRequestGeneration.current !== generation) {
+        if (directoryRequestGeneration.current !== generation || activeFilterSignature.current !== requestFilterSignature) {
           // CR-19: the filter changed while this page was in flight; its
           // rows belong to the previous result set and must be discarded.
           return;
@@ -274,17 +243,22 @@ export function DirectoryScreen() {
         setDirectoryHasMore(nextPlaces.length === pageSize);
       })
       .catch(() => {
-        if (directoryRequestGeneration.current === generation) {
+        if (directoryRequestGeneration.current === generation && activeFilterSignature.current === requestFilterSignature) {
           setDirectoryHasMore(false);
         }
       })
-      .finally(() => setDirectoryLoadingMore(false));
+      .finally(() => {
+        if (directoryRequestGeneration.current === generation && activeFilterSignature.current === requestFilterSignature) {
+          setDirectoryLoadingMore(false);
+        }
+      });
   }, [
     alphabet,
     directoryHasMore,
     directoryLoading,
     directoryLoadingMore,
     filteredPlaces.length,
+    filterSignature,
     i18n.language,
     query,
     selectedCategory,
@@ -353,8 +327,7 @@ export function DirectoryScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={["top", "left", "right"]}>
       <View style={[styles.header, { paddingHorizontal: spacing.md, paddingTop: spacing.sm }]}>
-        <Text style={[styles.eyebrow, { color: colors.primary, fontFamily: font.semiBold, textAlign }]}>{t("directory.subtitle")}</Text>
-        <View style={[styles.titleRow, isArabic && styles.rowReverse]}>
+        <View style={styles.titleRow}>
           <Text style={[styles.title, { color: colors.text, fontFamily: font.bold, textAlign }]}>{t("directory.title")}</Text>
           <Text style={[styles.summary, { color: colors.textMuted, fontFamily: font.medium, textAlign }]}>
             {t("directory.summary", {
@@ -372,14 +345,14 @@ export function DirectoryScreen() {
               {
                 backgroundColor: colors.surfaceGlassStrong,
                 borderColor: isSearchFocused ? colors.primary : colors.border,
-                borderRadius: radius.lg,
+                borderRadius: radius.md,
                 shadowColor: isSearchFocused ? colors.primary : colors.shadow,
                 shadowOpacity: isSearchFocused ? 0.2 : 0.11,
                 shadowRadius: isSearchFocused ? 20 : 14,
               },
             ]}
           >
-            <Search size={19} color={isSearchFocused ? colors.primary : colors.textMuted} />
+            <Search size={17} color={isSearchFocused ? colors.primary : colors.textMuted} />
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -413,8 +386,8 @@ export function DirectoryScreen() {
               accessibilityLabel={t("directory.filter")}
               icon={<Filter size={18} />}
               onPress={openFilterModal}
-              size={52}
-              radius={radius.lg}
+              size={44}
+              radius={radius.md}
             />
             {activeFilterCount > 0 ? (
               <View pointerEvents="none" style={[styles.filterBadge, { backgroundColor: colors.surfaceGlassStrong }]}>
@@ -440,7 +413,7 @@ export function DirectoryScreen() {
         onEndReached={loadMoreDirectoryPlaces}
         onEndReachedThreshold={0.55}
         style={styles.placesList}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 104 }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 104 }]}
         ListHeaderComponent={
           <View style={styles.discoveryContent}>
             {topCategoryEntries.length > 0 ? (
@@ -468,7 +441,7 @@ export function DirectoryScreen() {
                       onPress={() => setSelectedCategory((current) => (current === item.keyword ? undefined : item.keyword))}
                     />
                   )}
-                  contentContainerStyle={[styles.horizontalRail, { gap: spacing.sm }]}
+                  contentContainerStyle={[styles.horizontalRail, { gap: spacing.xs }]}
                 />
               </View>
             ) : null}
@@ -526,7 +499,7 @@ export function DirectoryScreen() {
                     style={[
                       styles.alphabetItem,
                       {
-                        backgroundColor: selected ? colors.primary : colors.surfaceGlass,
+                        backgroundColor: selected ? colors.primaryGlass : colors.surfaceGlass,
                         borderColor: selected ? colors.primary : colors.border,
                         shadowColor: selected ? colors.primary : colors.shadow,
                       },
@@ -535,7 +508,7 @@ export function DirectoryScreen() {
                     <Text
                       numberOfLines={1}
                       style={{
-                        color: selected ? colors.textInverse : colors.textMuted,
+                        color: selected ? colors.primary : colors.textMuted,
                         fontFamily: selected ? font.bold : font.medium,
                         fontSize: letter === alphabet[0] ? 11 : 12,
                         textAlign: "center",
@@ -657,40 +630,74 @@ export function DirectoryScreen() {
 }
 
 function AllCategoryCard({ count, onPress, selected }: { count: number; onPress: () => void; selected: boolean }) {
-  const { colors, typography, radius } = useTheme();
+  const { colors, mode, typography, radius } = useTheme();
   const { t, i18n } = useTranslation();
-  const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
+  const palette = getButtonPalette(selected ? "primary" : "quiet", mode);
+  const countLabel = getPlaceCountLabel(count, i18n.language);
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`${t("directory.allLetters")}, ${t("directory.placeCount", { count })}`}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.categoryCard,
         {
-          backgroundColor: selected ? colors.primary : colors.surfaceGlassStrong,
-          borderColor: selected ? colors.primary : colors.border,
-          borderRadius: radius.lg,
-          shadowColor: selected ? colors.primary : colors.shadow,
-          shadowOpacity: pressed ? 0.05 : selected ? 0.2 : 0.1,
-          shadowRadius: pressed ? 6 : 14,
-          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.98 : 1 }],
+          backgroundColor: mode === "dark" ? "#201634" : "#F5F1FF",
+          borderColor: palette.border,
+          borderRadius: radius.md,
+          shadowColor: palette.glow,
+          shadowOpacity: pressed ? 0.06 : 0.2,
+          shadowRadius: pressed ? 4 : 11,
+          shadowOffset: { width: 0, height: pressed ? 1 : 6 },
+          elevation: pressed ? 2 : 6,
+          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.97 : 1 }],
         },
       ]}
     >
-      <View style={[styles.categoryIconPlate, { backgroundColor: selected ? "rgba(255,255,255,0.18)" : colors.primarySoft }]}>
-        <Store size={19} color={selected ? colors.textInverse : colors.primary} strokeWidth={2.3} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={palette.gradient}
+        start={{ x: 0.18, y: 0 }}
+        end={{ x: 0.82, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.categoryCardTop}>
+        <View style={[styles.categoryIconPlate, { backgroundColor: selected ? "rgba(255,255,255,0.2)" : colors.primarySoft }]}>
+          <Store size={16} color={selected ? palette.text : colors.primary} strokeWidth={2.3} />
+        </View>
+        <View style={styles.categoryTextBlock}>
+          <Text
+            numberOfLines={1}
+            style={[styles.categoryLabel, { color: selected ? palette.text : colors.text, fontFamily: typography.fonts.en.semiBold }]}
+          >
+            All
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.categorySecondaryLabel,
+              {
+                color: selected ? "rgba(255,255,255,0.84)" : colors.textMuted,
+                fontFamily: typography.fonts.ar.medium,
+                writingDirection: "rtl",
+                textAlign: "left",
+              },
+            ]}
+          >
+            الكل
+          </Text>
+        </View>
       </View>
-      <Text
-        numberOfLines={1}
-        style={[styles.categoryLabel, { color: selected ? colors.textInverse : colors.text, fontFamily: font.semiBold }]}
-      >
-        {t("directory.allLetters")}
-      </Text>
-      <Text style={[styles.categoryCount, { color: selected ? colors.textInverse : colors.textMuted, fontFamily: font.medium }]}>
-        {t("directory.placeCount", { count })}
-      </Text>
+      <View style={[styles.categoryCountField, { backgroundColor: selected ? "rgba(255,255,255,0.17)" : colors.primarySoft }]}>
+        <Text
+          style={[styles.categoryCount, { color: selected ? palette.text : colors.primary, fontFamily: typography.fonts.en.bold }]}
+          numberOfLines={1}
+        >
+          {countLabel}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -706,73 +713,99 @@ function DirectoryCategoryCard({
   selected: boolean;
   tone: IconTone;
 }) {
-  const { colors, typography, radius } = useTheme();
+  const { colors, mode, typography, radius } = useTheme();
   const { t, i18n } = useTranslation();
-  const font = i18n.language === "ar" ? typography.fonts.ar : typography.fonts.en;
   const Icon = useMemo(() => getCategoryIcon(entry.label), [entry.label]);
-  const { english, arabic } = useMemo(() => getCategoryBilingualParts(entry.keyword), [entry.keyword]);
-  const isArabic = i18n.language === "ar";
-  const primaryLabel = isArabic ? arabic || english : english || arabic;
-  const secondaryLabel = isArabic ? english : arabic;
+  const { english, arabic } = getCategoryBilingualParts(entry.keyword);
+  const primaryLabel = english || arabic;
+  const secondaryLabel = arabic || english;
   const showSecondary = Boolean(secondaryLabel && secondaryLabel !== primaryLabel);
+  const countLabel = getPlaceCountLabel(entry.count, i18n.language);
+  const palette = getButtonPalette(selected ? "primary" : "quiet", mode);
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`${primaryLabel}, ${t("directory.placeCount", { count: entry.count })}`}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.categoryCard,
         {
-          backgroundColor: selected ? colors.categoryGlass : colors.surfaceGlassStrong,
-          borderColor: selected ? colors.category : colors.border,
-          borderRadius: radius.lg,
-          shadowColor: selected ? colors.category : colors.shadow,
-          shadowOpacity: pressed ? 0.05 : selected ? 0.2 : 0.1,
-          shadowRadius: pressed ? 6 : 14,
-          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.98 : 1 }],
+          backgroundColor: mode === "dark" ? "#201634" : "#F5F1FF",
+          borderColor: palette.border,
+          borderRadius: radius.md,
+          shadowColor: palette.glow,
+          shadowOpacity: pressed ? 0.06 : 0.2,
+          shadowRadius: pressed ? 4 : 11,
+          shadowOffset: { width: 0, height: pressed ? 1 : 6 },
+          elevation: pressed ? 2 : 6,
+          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.97 : 1 }],
         },
       ]}
     >
-      <View style={[styles.categoryIconPlate, { backgroundColor: selected ? colors.categorySoft : tone.background }]}>
-        {/* eslint-disable-next-line react-hooks/static-components */}
-        <Icon size={19} color={tone.foreground} strokeWidth={2.3} />
-      </View>
-      <View style={styles.categoryTextBlock}>
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.categoryLabel,
-            {
-              color: selected ? colors.category : colors.text,
-              fontFamily: isArabic ? typography.fonts.ar.semiBold : typography.fonts.en.semiBold,
-              writingDirection: isArabic ? "rtl" : "ltr",
-            },
-          ]}
-        >
-          {primaryLabel}
-        </Text>
-        {showSecondary ? (
+      <LinearGradient
+        pointerEvents="none"
+        colors={palette.gradient}
+        start={{ x: 0.18, y: 0 }}
+        end={{ x: 0.82, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.categoryCardTop}>
+        <View style={[styles.categoryIconPlate, { backgroundColor: selected ? "rgba(255,255,255,0.2)" : tone.background }]}>
+          {/* eslint-disable-next-line react-hooks/static-components */}
+          <Icon size={16} color={selected ? palette.text : tone.foreground} strokeWidth={2.3} />
+        </View>
+        <View style={styles.categoryTextBlock}>
           <Text
             numberOfLines={1}
             style={[
-              styles.categorySecondaryLabel,
+              styles.categoryLabel,
               {
-                color: colors.textMuted,
-                fontFamily: isArabic ? typography.fonts.en.medium : typography.fonts.ar.medium,
-                writingDirection: isArabic ? "ltr" : "rtl",
+                color: selected ? palette.text : colors.text,
+                fontFamily: typography.fonts.en.semiBold,
+                textAlign: "left",
+                writingDirection: "ltr",
               },
             ]}
           >
-            {secondaryLabel}
+            {primaryLabel}
           </Text>
-        ) : null}
+          {showSecondary ? (
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.categorySecondaryLabel,
+                {
+                  color: selected ? "rgba(255,255,255,0.84)" : colors.textMuted,
+                  fontFamily: typography.fonts.ar.medium,
+                  textAlign: "left",
+                  writingDirection: "rtl",
+                },
+              ]}
+            >
+              {secondaryLabel}
+            </Text>
+          ) : null}
+        </View>
       </View>
-      <Text style={[styles.categoryCount, { color: colors.textMuted, fontFamily: font.medium }]} numberOfLines={1}>
-        {t("directory.placeCount", { count: entry.count })}
-      </Text>
+      <View style={[styles.categoryCountField, { backgroundColor: selected ? "rgba(255,255,255,0.17)" : colors.primarySoft }]}>
+        <Text
+          style={[styles.categoryCount, { color: selected ? palette.text : colors.primary, fontFamily: typography.fonts.en.bold }]}
+          numberOfLines={1}
+        >
+          {countLabel}
+        </Text>
+      </View>
     </Pressable>
   );
+}
+
+function getPlaceCountLabel(count: number, language: string) {
+  if (language === "ar") {
+    return `${count} ${count === 1 ? "مكان" : "أماكن"}`;
+  }
+  return `${count} ${count === 1 ? "place" : "places"}`;
 }
 
 function DirectoryTagChip({
@@ -786,16 +819,17 @@ function DirectoryTagChip({
   selected: boolean;
   tone: IconTone;
 }) {
-  const { colors, typography, spacing, radius } = useTheme();
+  const { colors, mode, typography, spacing, radius } = useTheme();
   const { i18n } = useTranslation();
   const Icon = useMemo(() => getTagIcon(entry.label), [entry.label]);
-  const { english, arabic } = useMemo(() => getCategoryBilingualParts(entry.keyword), [entry.keyword]);
+  const { english, arabic } = getCategoryBilingualParts(entry.keyword);
   const isArabic = i18n.language === "ar";
   const primaryLabel = isArabic ? arabic || english : english || arabic;
   const secondaryLabel = isArabic ? english : arabic;
   const showSecondary =
     Boolean(secondaryLabel && primaryLabel) &&
     getTermCompactIdentityKey(secondaryLabel || "") !== getTermCompactIdentityKey(primaryLabel || "");
+  const palette = getButtonPalette(selected ? "secondary" : "quiet", mode);
 
   return (
     <Pressable
@@ -805,25 +839,34 @@ function DirectoryTagChip({
       style={({ pressed }) => [
         styles.tagChip,
         {
-          backgroundColor: selected ? tone.background : colors.surfaceGlassStrong,
-          borderColor: selected ? tone.foreground : colors.border,
+          backgroundColor: mode === "dark" ? "#201634" : "#F5F1FF",
+          borderColor: palette.border,
           borderRadius: radius.md,
-          shadowColor: selected ? tone.foreground : colors.shadow,
-          shadowOpacity: pressed ? 0.04 : selected ? 0.18 : 0.08,
-          shadowRadius: pressed ? 4 : 10,
           gap: spacing.xs,
-          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.98 : 1 }],
+          shadowColor: palette.glow,
+          shadowOpacity: pressed ? 0.05 : 0.17,
+          shadowRadius: pressed ? 3 : 9,
+          shadowOffset: { width: 0, height: pressed ? 1 : 5 },
+          elevation: pressed ? 2 : 5,
+          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.97 : 1 }],
         },
       ]}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={palette.gradient}
+        start={{ x: 0.18, y: 0 }}
+        end={{ x: 0.82, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
       {/* Icon is memoized above (useMemo on entry.label) — stable reference. */}
       {/* eslint-disable-next-line react-hooks/static-components */}
-      <Icon size={16} color={selected ? tone.foreground : colors.textMuted} />
+      <Icon size={16} color={selected ? palette.text : colors.textMuted} />
       <View style={styles.tagTextBlock}>
         <Text
           numberOfLines={1}
           style={{
-            color: selected ? tone.foreground : colors.text,
+            color: selected ? palette.text : colors.text,
             fontFamily: isArabic ? typography.fonts.ar.semiBold : typography.fonts.en.semiBold,
             fontSize: 12.5,
             lineHeight: 15,
@@ -837,7 +880,7 @@ function DirectoryTagChip({
           <Text
             numberOfLines={1}
             style={{
-              color: selected ? tone.foreground : colors.textMuted,
+              color: selected ? "rgba(255,255,255,0.84)" : colors.textMuted,
               fontFamily: isArabic ? typography.fonts.en.medium : typography.fonts.ar.medium,
               fontSize: 11.5,
               lineHeight: 14,
@@ -854,7 +897,7 @@ function DirectoryTagChip({
 }
 
 const PremiumDirectoryPlaceCard = memo(function PremiumDirectoryPlaceCard({ place, onPress }: { place: Place; onPress: () => void }) {
-  const { colors, typography, radius } = useTheme();
+  const { colors, mode, typography, radius, elevation3d } = useTheme();
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
   const font = isArabic ? typography.fonts.ar : typography.fonts.en;
@@ -875,18 +918,34 @@ const PremiumDirectoryPlaceCard = memo(function PremiumDirectoryPlaceCard({ plac
         styles.placeCard,
         isArabic && styles.rowReverse,
         {
-          backgroundColor: colors.surfaceGlassStrong,
-          borderColor: colors.border,
+          backgroundColor: mode === "dark" ? "#221A3B" : "#FFFFFF",
+          borderColor: mode === "dark" ? colors.borderStrong : colors.glassBorder,
           borderRadius: radius.lg,
-          shadowColor: colors.shadow,
-          shadowOpacity: pressed ? 0.05 : 0.12,
-          shadowRadius: pressed ? 7 : 18,
-          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.988 : 1 }],
+          shadowColor: colors.glow,
+          shadowOpacity: pressed ? 0.05 : elevation3d.resting.shadowOpacity,
+          shadowRadius: pressed ? 6 : elevation3d.resting.shadowRadius,
+          shadowOffset: { width: 0, height: pressed ? 2 : 8 },
+          elevation: pressed ? elevation3d.pressed.elevation : elevation3d.resting.elevation,
+          transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? 0.985 : 1 }],
         },
       ]}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={mode === "dark" ? ["#342750", "#281E43", "#1D1635"] : ["#FFFFFF", "#FBF8FF", "#F3ECFF"]}
+        start={{ x: 0.12, y: 0 }}
+        end={{ x: 0.88, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
       {place.photos[0] ? (
-        <Image source={{ uri: place.photos[0] }} style={[styles.placeThumbnail, { borderRadius: radius.md }]} />
+        <Image
+          source={{ uri: place.photos[0] }}
+          contentFit="cover"
+          allowDownscaling
+          cachePolicy="disk"
+          recyclingKey={place.photos[0]}
+          style={[styles.placeThumbnail, { borderRadius: radius.md }]}
+        />
       ) : (
         <View
           style={[
@@ -896,7 +955,7 @@ const PremiumDirectoryPlaceCard = memo(function PremiumDirectoryPlaceCard({ plac
           ]}
         >
           {/* eslint-disable-next-line react-hooks/static-components */}
-          <Icon size={25} color={colors.primary} strokeWidth={2.1} />
+          <Icon size={21} color={colors.primary} strokeWidth={2.1} />
         </View>
       )}
 
@@ -941,7 +1000,7 @@ const PremiumDirectoryPlaceCard = memo(function PremiumDirectoryPlaceCard({ plac
       </View>
 
       <View style={[styles.placeChevron, { backgroundColor: colors.primarySoft }]}>
-        <Chevron size={16} color={colors.primary} strokeWidth={2.5} />
+        <Chevron size={15} color={colors.primary} strokeWidth={2.5} />
       </View>
     </Pressable>
   );
@@ -969,7 +1028,7 @@ function FilterChip({ label, onPress, selected, tone }: { label: string; onPress
         styles.filterChip,
         {
           backgroundColor: selected ? tone.background : colors.surfaceGlass,
-          borderColor: selected ? tone.foreground : colors.glassBorder,
+          borderColor: selected ? tone.foreground : colors.border,
           borderRadius: radius.md,
           shadowColor: colors.shadow,
           opacity: pressed ? 0.78 : 1,
@@ -1107,19 +1166,11 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
   },
   header: {
-    gap: 3,
-    paddingBottom: 12,
-  },
-  eyebrow: {
-    fontSize: 12,
-    lineHeight: 17,
-    letterSpacing: 0.2,
+    gap: 2,
+    paddingBottom: 9,
   },
   titleRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: 12,
+    gap: 0,
   },
   title: {
     fontSize: 30,
@@ -1127,36 +1178,33 @@ const styles = StyleSheet.create({
     letterSpacing: -0.7,
   },
   summary: {
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 11,
-    lineHeight: 15,
-    paddingBottom: 3,
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 10,
+    marginTop: 8,
   },
   searchSurface: {
     flex: 1,
     minWidth: 0,
-    minHeight: 52,
+    minHeight: 44,
     borderWidth: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 7,
+    gap: 8,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 5,
   },
   searchInput: {
     flex: 1,
     minWidth: 0,
-    height: 50,
+    height: 42,
     paddingHorizontal: 0,
     paddingVertical: 0,
-    fontSize: 14,
+    fontSize: 13.5,
   },
   filterButtonWrap: {
     position: "relative",
@@ -1181,40 +1229,50 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   discoverySection: {
-    gap: 7,
-    marginTop: 6,
+    gap: 3,
+    marginTop: 7,
   },
   discoveryLabel: {
     paddingHorizontal: 16,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
   },
   horizontalRail: {
     paddingHorizontal: 16,
     paddingRight: 24,
-    paddingTop: 4,
+    paddingTop: 8,
     paddingBottom: 10,
   },
   categoryCard: {
-    width: 146,
-    minHeight: 112,
+    width: 168,
+    height: 108,
     borderWidth: 1,
-    padding: 12,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 7,
+    paddingHorizontal: 9,
+    paddingTop: 9,
+    flexDirection: "column",
+    alignItems: "stretch",
+    justifyContent: "space-between",
+    overflow: "hidden",
   },
   categoryIconPlate: {
-    width: 36,
-    height: 36,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
   },
+  categoryCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 53,
+  },
   categoryTextBlock: {
+    flex: 1,
     minWidth: 0,
+    gap: 1,
   },
   categoryLabel: {
-    marginTop: 8,
     fontSize: 13.5,
     lineHeight: 18,
     textAlign: "left",
@@ -1225,33 +1283,36 @@ const styles = StyleSheet.create({
     textAlign: "left",
   },
   categoryCount: {
-    marginTop: "auto",
-    paddingTop: 5,
-    fontSize: 10.5,
-    lineHeight: 13,
-    textAlign: "left",
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: "center",
+  },
+  categoryCountField: {
+    height: 29,
+    marginHorizontal: -9,
+    alignItems: "center",
+    justifyContent: "center",
   },
   tagChip: {
-    minHeight: 46,
+    minHeight: 40,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     flexDirection: "row",
     alignItems: "center",
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
+    overflow: "hidden",
   },
   tagTextBlock: {
     minWidth: 0,
-    maxWidth: 150,
+    maxWidth: 128,
   },
   resultsHeader: {
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
     gap: 12,
-    marginTop: 14,
-    marginBottom: 6,
+    marginTop: 9,
+    marginBottom: 4,
     paddingHorizontal: 16,
   },
   resultsTitle: {
@@ -1271,7 +1332,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 16,
     paddingTop: 3,
-    paddingBottom: 12,
+    paddingBottom: 7,
   },
   alphabetItem: {
     minWidth: 36,
@@ -1288,8 +1349,8 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 6,
+    paddingTop: 5,
+    paddingBottom: 5,
     alignItems: "flex-start",
   },
   sectionLetter: {
@@ -1305,20 +1366,21 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   placeCard: {
-    minHeight: 96,
+    minHeight: 76,
     marginHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 8,
     borderWidth: 1,
-    padding: 12,
+    padding: 8,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
+    gap: 9,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+    overflow: "hidden",
   },
   placeThumbnail: {
-    width: 72,
-    height: 72,
+    width: 56,
+    height: 56,
   },
   placeThumbnailFallback: {
     borderWidth: 1,
@@ -1354,7 +1416,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    marginTop: 3,
+    marginTop: 1,
     overflow: "hidden",
   },
   placeTag: {
@@ -1369,9 +1431,9 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
   placeChevron: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
   },

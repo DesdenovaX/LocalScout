@@ -1,0 +1,236 @@
+{
+  "name": "en-dark-due-date",
+  "date": "2026-10-12",
+  "serial": "emulator-5580",
+  "origin": "live emulator capture",
+  "language": "en",
+  "theme": "dark",
+  "dimensions": [
+    1080,
+    2424
+  ],
+  "controls": [
+    {
+      "label": "2026",
+      "text": "2026",
+      "bounds": "[204,625][342,716]",
+      "enabled": "true"
+    },
+    {
+      "label": "Mon, Oct 12",
+      "text": "Mon, Oct 12",
+      "bounds": "[225,695][707,800]",
+      "enabled": "true"
+    },
+    {
+      "label": "01 October 2026",
+      "text": "1",
+      "bounds": "[583,1105][675,1210]",
+      "enabled": "true"
+    },
+    {
+      "label": "02 October 2026",
+      "text": "2",
+      "bounds": "[675,1105][767,1210]",
+      "enabled": "true"
+    },
+    {
+      "label": "03 October 2026",
+      "text": "3",
+      "bounds": "[767,1105][859,1210]",
+      "enabled": "true"
+    },
+    {
+      "label": "04 October 2026",
+      "text": "4",
+      "bounds": "[215,1210][307,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "05 October 2026",
+      "text": "5",
+      "bounds": "[307,1210][399,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "06 October 2026",
+      "text": "6",
+      "bounds": "[399,1210][491,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "07 October 2026",
+      "text": "7",
+      "bounds": "[491,1210][583,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "08 October 2026",
+      "text": "8",
+      "bounds": "[583,1210][675,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "09 October 2026",
+      "text": "9",
+      "bounds": "[675,1210][767,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "10 October 2026",
+      "text": "10",
+      "bounds": "[767,1210][859,1315]",
+      "enabled": "true"
+    },
+    {
+      "label": "11 October 2026",
+      "text": "11",
+      "bounds": "[215,1315][307,1420]",
+      "enabled": "true"
+    },
+    {
+      "label": "12 October 2026",
+      "text": "12",
+      "bounds": "[307,1315][399,1420]",
+      "enabled": "true"
+    },
+    {
+      "label": "13 October 2026",
+      "text": "13",
+      "bounds": "[399,1315][491,1420]",
+      "enabled": "true"
+    },
+    {
+      "label": "14 October 2026",
+      "text": "14",
+      "bounds": "[491,1315][583,1420]",
+      "enabled": "true"
+    },
+    {
+      "label": "15 October 2026",
+      "text": "15",
+      "bounds": "[583,1315][675,1420]",
+      "enabled": "true"
+    },
+    {
+      "label": "16 October 2026",
+      "text": "16",
+      "bounds": "[675,1315][767,1420]",
+      "enabled": "true"
+    },
+    {
+      "label": "17 October 2026",
+      "text": "17",
+      "bounds": "[767,1315][859,1420]",
+      "enabled": "true"
+    },
+    {
+      "label": "18 October 2026",
+      "text": "18",
+      "bounds": "[215,1420][307,1525]",
+      "enabled": "true"
+    },
+    {
+      "label": "19 October 2026",
+      "text": "19",
+      "bounds": "[307,1420][399,1525]",
+      "enabled": "true"
+    },
+    {
+      "label": "20 October 2026",
+      "text": "20",
+      "bounds": "[399,1420][491,1525]",
+      "enabled": "true"
+    },
+    {
+      "label": "21 October 2026",
+      "text": "21",
+      "bounds": "[491,1420][583,1525]",
+      "enabled": "true"
+    },
+    {
+      "label": "22 October 2026",
+      "text": "22",
+      "bounds": "[583,1420][675,1525]",
+      "enabled": "true"
+    },
+    {
+      "label": "23 October 2026",
+      "text": "23",
+      "bounds": "[675,1420][767,1525]",
+      "enabled": "true"
+    },
+    {
+      "label": "24 October 2026",
+      "text": "24",
+      "bounds": "[767,1420][859,1525]",
+      "enabled": "true"
+    },
+    {
+      "label": "25 October 2026",
+      "text": "25",
+      "bounds": "[215,1525][307,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "26 October 2026",
+      "text": "26",
+      "bounds": "[307,1525][399,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "27 October 2026",
+      "text": "27",
+      "bounds": "[399,1525][491,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "28 October 2026",
+      "text": "28",
+      "bounds": "[491,1525][583,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "29 October 2026",
+      "text": "29",
+      "bounds": "[583,1525][675,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "30 October 2026",
+      "text": "30",
+      "bounds": "[675,1525][767,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "31 October 2026",
+      "text": "31",
+      "bounds": "[767,1525][859,1630]",
+      "enabled": "true"
+    },
+    {
+      "label": "Previous month",
+      "text": "",
+      "bounds": "[198,873][324,999]",
+      "enabled": "true"
+    },
+    {
+      "label": "Next month",
+      "text": "",
+      "bounds": "[756,873][882,999]",
+      "enabled": "true"
+    },
+    {
+      "label": "CANCEL",
+      "text": "CANCEL",
+      "bounds": "[516,1746][718,1888]",
+      "enabled": "true"
+    },
+    {
+      "label": "OK",
+      "text": "OK",
+      "bounds": "[718,1746][886,1888]",
+      "enabled": "true"
+    }
+  ]
+}
